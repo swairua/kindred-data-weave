@@ -266,10 +266,11 @@ export const groupVerdict = (
   mean: number | null,
   min: number | null,
   target: number,
+  marginMpa: number = ACCEPTANCE_MARGIN_MPA,
 ): GroupVerdict | null => {
   if (mean === null) return null;
   const meetsMean = mean >= target;
-  const meetsLowestCube = min !== null && min >= target - ACCEPTANCE_MARGIN_MPA;
+  const meetsLowestCube = min !== null && min >= target - marginMpa;
   return { meetsMean, meetsLowestCube, accepted: meetsMean && meetsLowestCube };
 };
 
@@ -343,6 +344,7 @@ const summarise = (
   label: string,
   nominalDays: number | null,
   target: number | null,
+  marginMpa: number = ACCEPTANCE_MARGIN_MPA,
 ): AgeGroup => {
   const mean = strengths.length ? strengths.reduce((a, b) => a + b, 0) / strengths.length : null;
   const min = strengths.length ? Math.min(...strengths) : null;
@@ -355,7 +357,7 @@ const summarise = (
     min,
     max: strengths.length ? Math.max(...strengths) : null,
     target,
-    verdict: target === null ? null : groupVerdict(mean, min, target),
+    verdict: target === null ? null : groupVerdict(mean, min, target, marginMpa),
   };
 };
 
@@ -369,6 +371,7 @@ const summarise = (
 export const buildAgeGroups = (
   rows: CompressiveCubeInput[],
   targets: MultiStandardTargets,
+  marginMpa: number = ACCEPTANCE_MARGIN_MPA,
 ): AgeGroupBreakdown => {
   const collect = (matches: (age: number) => boolean): number[] =>
     rows
@@ -403,6 +406,7 @@ export const buildAgeGroups = (
       bandLabel(band),
       band.nominalDays,
       target,
+      marginMpa,
     );
   });
 

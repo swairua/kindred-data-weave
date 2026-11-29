@@ -56,7 +56,7 @@ export interface FormulaSection {
   entries: FormulaEntry[];
 }
 
-export const FORMULAS_REFERENCE_VERSION = "2.2.0";
+export const FORMULAS_REFERENCE_VERSION = "2.3.0";
 
 export const FORMULAS_REFERENCE_TITLE = "Calculations and Formulas Reference";
 
@@ -422,7 +422,7 @@ export const FORMULA_SECTIONS: FormulaSection[] = [
   {
     testKey: "proctor",
     title: "Compaction (Proctor)",
-    standard: "BS 1377-4:1990, clause 3.3",
+    standard: "BS 1377-4:1990, clause 3.3 / ASTM D698 (selectable per project)",
     entries: [
       {
         heading: "Per-point densities and moisture",
@@ -442,6 +442,7 @@ export const FORMULA_SECTIONS: FormulaSection[] = [
           "A point with any missing measurement yields no densities rather than a partial result.",
           "The moisture content divides by the container tare: a tin weight entered one column over silently turns a 10% moisture content into several hundred per cent. A container tare of 0 g is legitimate (the recorded masses are then net of tin) and is not flagged.",
           "Entry checks flag a moisture content above 60% (implausible for a compacted soil), a dry density above the particle density, a mould tare of zero, and any point whose masses fail the physical checks - see proctorRowWarnings. These still print in the report.",
+          "The compaction effort used for the energy check comes from the project's selected standard: BS 1377-4 uses 3 layers x 27 blows with a 2.5 kg rammer dropped 300 mm; ASTM D698 uses 3 x 25 with 2.5 kg dropped 305 mm.",
         ],
         sourceModule: "proctorRecords",
         sourceFunctions: ["calculateProctorPoint", "proctorRowWarnings"],
@@ -490,7 +491,7 @@ export const FORMULA_SECTIONS: FormulaSection[] = [
   {
     testKey: "compressive",
     title: "Compressive Strength of Concrete Cubes",
-    standard: "BS EN 12390-3:2002 (testing) / BS EN 206 (conformity)",
+    standard: "BS EN 12390-3:2002 (testing) / BS EN 206 (conformity); ASTM C39 selectable per project",
     entries: [
       {
         heading: "Compressive strength",
@@ -571,6 +572,7 @@ export const FORMULA_SECTIONS: FormulaSection[] = [
         notes: [
           "The simple pass/fail tally is indicative only; conformity is judged on the group verdict above.",
           "Strength bands: < 7 very low, 7-20 low, 20-40 normal structural, > 40 high.",
+          "The 4 MPa lowest-cube margin is the BS EN 206/BS 8500 rule; under ASTM C39 the margin is 0 MPa and a cube below target fails the group.",
         ],
         sourceModule: "compressiveCalculations",
         sourceFunctions: ["groupVerdict", "getPassFailResults", "strengthCategory", "gainSummary", "ACCEPTANCE_MARGIN_MPA"],

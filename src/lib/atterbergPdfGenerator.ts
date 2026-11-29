@@ -7,6 +7,7 @@ import type {
   ShrinkageLimitTrial,
 } from "@/context/TestDataContext";
 import { calculateLogLinearRegression, calculateMoistureFromMass, getTrialMoisture } from "./atterbergCalculations";
+import { resolveStandard } from "./standards";
 import { fetchReportBrand } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -33,6 +34,8 @@ const extractBase64FromDataUrl = (dataUrl: string): string => {
 interface AtterbergPDFOptions {
   projectName?: string;
   clientName?: string;
+  /** Engineering standard resolved from the project; controls the printed reference. */
+  standard?: string;
   date?: string;
   projectState: AtterbergProjectState;
   records: AtterbergRecord[];
@@ -324,7 +327,7 @@ function drawRecordPage(
   y += 3;
 
   // ── Centered underlined title (desired style) ──
-  const title = "ATTERBERG LIMITS (BS 1377 PART 2, 4.3 : 1990)";
+  const title = `ATTERBERG LIMITS (${resolveStandard("atterberg", options.standard).pdfLabel})`;
   doc.setFontSize(10.5);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...COLORS.dark);

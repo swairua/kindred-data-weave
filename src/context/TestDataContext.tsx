@@ -31,6 +31,8 @@ export interface ProjectMetadata {
   labOrganization?: string;
   dateReported?: string;
   checkedBy?: string;
+  /** Resolved engineering standard for this project (per family at use time). */
+  standard?: string;
   currentProjectId?: number | null;
   contractor?: string;
   county?: string;

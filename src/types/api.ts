@@ -4,6 +4,8 @@ export interface ApiProjectRow {
   client_name: string | null;
   project_date: string | null;
   test_type?: string | null;
+  /** Canonical standard label from src/lib/standards.ts (nullable for older projects). */
+  standard?: string | null;
   sample_count?: number;
   created_at?: string;
   updated_at?: string;

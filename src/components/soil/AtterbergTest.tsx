@@ -1639,6 +1639,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         title: project.projectName || "Atterberg Limits Testing",
         projectName: project.projectName || projectState.projectName,
         clientName: project.clientName || projectState.clientName,
+        standard: project.standard,
         date: project.date,
         labOrganization: projectState.labOrganization,
         dateReported: projectState.dateReported,
@@ -1683,6 +1684,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
       await generateAtterbergPDF({
         projectName: project.projectName,
         clientName: project.clientName || projectState.clientName,
+        standard: project.standard,
         date: project.date,
         projectState,
         records: computedRecords,
@@ -1710,6 +1712,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
       await generateAtterbergPDF({
         projectName: project.projectName,
         clientName: project.clientName || projectState.clientName,
+        standard: project.standard,
         date: project.date,
         projectState,
         records: [record],

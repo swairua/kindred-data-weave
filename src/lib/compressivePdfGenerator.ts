@@ -24,6 +24,7 @@ import {
   type CompressiveCubeInput,
 } from "./compressiveCalculations";
 
+import { resolveStandard } from "./standards";
 import { fetchReportBrand, FALLBACK_COMPANY_DETAILS, type CompanyDetails } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -169,6 +170,8 @@ export interface CompressiveStrengthPdfOptions {
   testedBy?: string;
   checkedBy?: string;
   labOrganization?: string;
+  /** Engineering standard resolved from the project; controls the printed reference. */
+  standard?: string;
   /** Letterhead address lines, printed as text when no header images are configured. */
   labAddressLines?: string[];
   /** Signed on paper after issue; blank when not yet received. */
@@ -638,7 +641,7 @@ const drawTitleBlock = (
   cy += 5;
   d.setFontSize(10);
   d.setFont("times", "normal");
-  d.text("BS EN 12390 - 3 : 2002", TABLE_X + TABLE_W / 2, cy, { align: "center" });
+  d.text(resolveStandard("compressive", o.standard).pdfLabel, TABLE_X + TABLE_W / 2, cy, { align: "center" });
   // The standard reference stays above the blue frame, which starts just beneath it.
   const frameTop = cy + 2;
   const contentTop = frameTop + FRAME_PADDING;

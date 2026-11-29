@@ -21,6 +21,7 @@ import { registry } from "@/lib/testRegistry";
 import { toast } from "sonner";
 import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 import { confirmDemoProjectWrite } from "@/lib/demoMode";
+import { familyForTestKey, resolveStandard, STANDARDS } from "@/lib/standards";
 
 interface TestOption {
   key: string;
@@ -74,6 +75,8 @@ interface WizardState {
   projectName: string;
   clientName: string;
   projectDate: string;
+  /** Canonical engineering standard label stored on the project. */
+  standard: string;
   contractor: string;
   county: string;
   submittedBy: string;
@@ -113,6 +116,7 @@ const emptyState: WizardState = {
   projectName: "",
   clientName: "",
   projectDate: new Date().toISOString().split("T")[0],
+  standard: "",
   contractor: "",
   county: "",
   submittedBy: "",
@@ -253,6 +257,7 @@ const RecordTestWizard = () => {
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || prev.projectDate,
+          standard: fullProject.standard || prev.standard,
           contractor: fullProject.contractor || prev.contractor,
           county: fullProject.county || prev.county,
           submittedBy: fullProject.submitted_by || prev.submittedBy,
@@ -265,6 +270,7 @@ const RecordTestWizard = () => {
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || "",
+          standard: fullProject.standard || "",
           labOrganization: fullProject.lab_organization || "",
           dateReported: fullProject.date_reported || "",
           checkedBy: fullProject.checked_by || "",
@@ -375,6 +381,8 @@ const RecordTestWizard = () => {
   const isProctorTest = state.testKey === "proctor";
   const isAtterbergTest = state.testKey === "atterberg";
   const isCoringTest = state.testKey === "coring";
+  const projectStandardFamily = familyForTestKey(state.testKey) ?? "compressive";
+  const availableStandards = STANDARDS.filter((s) => s.family === projectStandardFamily);
   const steps = useMemo(() => getSteps(state.testKey), [state.testKey]);
   const projectLoadKey = `${state.material ?? ""}:${state.testKey ?? ""}:${projectsReloadKey}`;
 
@@ -502,6 +510,7 @@ const RecordTestWizard = () => {
       projectName: "",
       clientName: "",
       projectDate: "",
+      standard: resolveStandard(familyForTestKey(state.testKey) ?? "compressive").label,
       contractor: "",
       county: "",
       submittedBy: "",
@@ -536,6 +545,7 @@ const RecordTestWizard = () => {
         name: state.projectName.trim(),
         client_name: state.clientName.trim(),
         project_date: state.projectDate || null,
+        standard: state.standard || null,
         test_type: getExpectedTestType(state.testKey),
       };
 
@@ -570,6 +580,7 @@ const RecordTestWizard = () => {
         projectName: state.projectName.trim(),
         clientName: state.clientName.trim(),
         projectDate: state.projectDate,
+        standard: state.standard,
         currentProjectId: projectId,
         contractor: state.contractor,
         county: state.county,
@@ -609,6 +620,7 @@ const RecordTestWizard = () => {
           name: state.projectName.trim(),
           client_name: state.clientName.trim(),
           project_date: state.projectDate || null,
+          standard: state.standard || null,
           test_type: getExpectedTestType(state.testKey),
           contractor: state.contractor.trim(),
           county: state.county.trim(),
@@ -639,6 +651,7 @@ const RecordTestWizard = () => {
           name: state.projectName,
           client_name: state.clientName,
           project_date: state.projectDate,
+          standard: state.standard || null,
           contractor: state.contractor,
           county: state.county,
           test_type: getExpectedTestType(state.testKey),
@@ -770,11 +783,13 @@ const RecordTestWizard = () => {
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || prev.projectDate,
+          standard: fullProject.standard || prev.standard,
         }));
         testData.updateProjectMetadata({
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || "",
+          standard: fullProject.standard || "",
           currentProjectId: fullProject.id,
           contractor: test.contractor,
           county: fullProject.county || "",
@@ -794,6 +809,7 @@ const RecordTestWizard = () => {
             projectName: "",
             clientName: "",
             projectDate: "",
+            standard: "",
             currentProjectId: null,
             contractor: test.contractor,
             county: "",
@@ -837,6 +853,7 @@ const RecordTestWizard = () => {
       projectName: p.name,
       clientName: p.client_name || "",
       projectDate: p.project_date || prev.projectDate,
+      standard: p.standard || prev.standard,
       contractor: "",
       county: "",
     }));
@@ -845,6 +862,7 @@ const RecordTestWizard = () => {
       projectName: p.name,
       clientName: p.client_name || "",
       projectDate: p.project_date || "",
+      standard: p.standard || "",
     });
 
     // Background: load full project record to get contractor/county and sync into both state and context
@@ -856,6 +874,7 @@ const RecordTestWizard = () => {
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || prev.projectDate,
+          standard: fullProject.standard || prev.standard,
           contractor: fullProject.contractor || prev.contractor,
           county: fullProject.county || prev.county,
           submittedBy: fullProject.submitted_by || prev.submittedBy,
@@ -866,6 +885,7 @@ const RecordTestWizard = () => {
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || "",
+          standard: fullProject.standard || "",
           labOrganization: fullProject.lab_organization || "",
           dateReported: fullProject.date_reported || "",
           checkedBy: fullProject.checked_by || "",
@@ -1548,6 +1568,21 @@ const RecordTestWizard = () => {
                   onChange={(e) => update("clientName", e.target.value)}
                   placeholder="e.g. Kenya National Highways Authority"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="new-project-standard">Engineering standard</Label>
+                <Select value={state.standard || availableStandards[0]?.label} onValueChange={(value) => update("standard", value)}>
+                  <SelectTrigger id="new-project-standard"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {availableStandards.map((standard) => (
+                      <SelectItem key={standard.id} value={standard.label}>{standard.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Calculations and report references for this test family recompute using this standard.
+                </p>
               </div>
 
               {!isProctorTest && !isCompressiveStrengthTest && (

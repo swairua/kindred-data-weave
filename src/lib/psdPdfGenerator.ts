@@ -6,6 +6,7 @@ import {
   type HydrometerCalculations,
   type HydrometerInputs,
 } from "./gradingCalculations";
+import { resolveStandard } from "./standards";
 import { fetchReportBrand } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -127,6 +128,8 @@ export interface ParticleSizeDistributionPdfOptions {
   testedBy?: string;
   checkedBy?: string;
   labOrganization?: string;
+  /** Engineering standard resolved from the project; controls printed captions. */
+  standard?: string;
   record: PsdRecordView;
   grading: GradingCalculations;
   moistureCorrectedMass: number | null;
@@ -418,7 +421,7 @@ const drawSieveTable = (d: jsPDF, x: number, y: number, w: number, o: ParticleSi
   ];
   let cy = drawCells(d, x, y, TABLE_CAP_H, [{
     w,
-    text: "Wet & Dry Sieve Analysis to BS 1377 2:1990: 9.2/9.3/9.4",
+    text: `Wet & Dry Sieve Analysis to ${resolveStandard("grading", o.standard).pdfLabel}`,
     align: "center",
     bold: true,
     label: true,
@@ -756,7 +759,7 @@ const drawTitleBlock = (
   d.line(x, cy, x + w, cy);
 
   const line1 = "PARTICLE SIZE DISTRIBUTION";
-  const line2 = "BS 1377 2:1990: 9.2/9.3/9.4 & 9.5";
+  const line2 = resolveStandard("grading", o.standard).pdfLabel;
   d.setFont("helvetica", "bold");
   d.setFontSize(8);
   const size1 = fitText(d, line1, 33.5, 8, 5);

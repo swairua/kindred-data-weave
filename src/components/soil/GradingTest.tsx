@@ -689,6 +689,7 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
     date: project.projectDate || project.date,
     dateTested: record.dateTested,
     labOrganization: project.labOrganization,
+    standard: project.standard,
     dateReported: project.dateReported,
     checkedBy: project.checkedBy,
     testedBy: record.testedBy,

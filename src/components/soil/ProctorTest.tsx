@@ -94,9 +94,9 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
   const projectId = project.currentProjectId ?? null;
   const metadata = useMemo(() => testData.recordMetadata.proctor || {}, [testData.recordMetadata.proctor]);
   const metadataKey = JSON.stringify(metadata);
-  const [records, setRecords] = useState<ProctorRecord[]>(() => [emptyProctorRecord(metadata)]);
+  const [records, setRecords] = useState<ProctorRecord[]>(() => [emptyProctorRecord(metadata, project.standard)]);
   const [activeSampleIndex, setActiveSampleIndex] = useState(0);
-  const record = records[activeSampleIndex] ?? records[0] ?? emptyProctorRecord(metadata);
+  const record = records[activeSampleIndex] ?? records[0] ?? emptyProctorRecord(metadata, project.standard);
   const setRecord = (update: (current: ProctorRecord) => ProctorRecord) => {
     setRecords((current) => current.map((item, index) => index === activeSampleIndex ? update(item) : item));
   };
@@ -133,7 +133,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
     // so the first save creates a fresh row instead of overwriting the stored record.
     const isNewRecordLaunch = new URLSearchParams(location.search).get("newRecord") === "1";
     if (!projectId || isNewRecordLaunch) {
-      setRecords([emptyProctorRecord(metadata)]);
+      setRecords([emptyProctorRecord(metadata, project.standard)]);
       setActiveSampleIndex(0);
       setRecordId(null);
       setError(null);
@@ -144,7 +144,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
     }
 
     let active = true;
-    setRecords([{ ...emptyProctorRecord(metadata), type: "modified" }]);
+    setRecords([{ ...emptyProctorRecord(metadata, project.standard), type: "modified" }]);
     setActiveSampleIndex(0);
     setRecordId(null);
     setIsLoading(true);
@@ -295,7 +295,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
 
   const addSample = () => {
     const nextNumber = String(records.length + 1);
-    const nextRecord = { ...emptyProctorRecord(), label: `Sample ${nextNumber}`, type };
+    const nextRecord = { ...emptyProctorRecord(undefined, project.standard), label: `Sample ${nextNumber}`, type };
     setRecords((current) => [...current, nextRecord]);
     setActiveSampleIndex(records.length);
     setSaveStatus("idle");
@@ -419,6 +419,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
       date: project.projectDate || project.date,
       dateTested: sample.dateTested,
       labOrganization: project.labOrganization,
+      standard: project.standard,
       dateReported: project.dateReported,
       checkedBy: project.checkedBy,
       testedBy: sample.testedBy,

@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { resolveStandard } from "./standards";
 import { fetchReportBrand } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -79,6 +80,8 @@ export interface MoistureDensityPdfOptions {
   testedBy?: string;
   checkedBy?: string;
   labOrganization?: string;
+  /** Engineering standard resolved from the project; controls the printed reference. */
+  standard?: string;
   /** "standard" or "modified": which of the two compaction methods this sheet reports. */
   method: "standard" | "modified";
   record: McRecordView;
@@ -486,7 +489,8 @@ const drawTitleBlock = (
   d.setLineWidth(0.5);
   d.line(x, cy, x + w, cy);
   cy += 4;
-  const title = `DENSITY/MOISTURE CONTENT RELATIONSHIP (BS 1377 PART- 4, ${o.method === "standard" ? "3.3" : "3.5"} : 1990)`;
+  const standardRef = resolveStandard("proctor", o.standard).pdfLabel;
+  const title = `DENSITY/MOISTURE CONTENT RELATIONSHIP (${standardRef})`;
   const titleSize = fitText(d, title, w, 10.5, 7);
   d.setFontSize(titleSize);
   d.setFont("helvetica", "bold");

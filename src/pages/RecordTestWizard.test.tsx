@@ -364,6 +364,7 @@ describe("RecordTestWizard selection flow", () => {
     expect(labels).toEqual([
       "Project name *",
       "Client name *",
+      "Engineering standard",
       "Contractor *",
       "County *",
       "Submitted by",

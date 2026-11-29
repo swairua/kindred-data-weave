@@ -1,4 +1,5 @@
 import type { RecordMetadata } from "@/context/TestDataContext";
+import { effortForStandard } from "./standards";
 
 export interface ProctorLegacyPoint {
   moisture: string;
@@ -136,7 +137,10 @@ export const createProctorRows = (): ProctorRow[] => Array.from({ length: 6 }, (
 const STANDARD_EFFORT: ProctorEffort = { layers: "3", blowsPerLayer: "27", rammerMass: "2.5", dropHeight: "300" };
 const MODIFIED_EFFORT: ProctorEffort = { layers: "5", blowsPerLayer: "27", rammerMass: "4.5", dropHeight: "450" };
 
-export const emptyProctorRecord = (metadata: RecordMetadata = {}): ProctorRecord => ({
+export const emptyProctorRecord = (
+  metadata: RecordMetadata = {},
+  projectStandard?: string | null,
+): ProctorRecord => ({
   label: metadata.sampleId || "",
   sampleNumber: metadata.sampleNumber || "",
   sampleDepthFrom: metadata.sampleDepthFrom || "",
@@ -152,7 +156,7 @@ export const emptyProctorRecord = (metadata: RecordMetadata = {}): ProctorRecord
   modifiedMouldVolume: "1000",
   standardRows: createProctorRows(),
   modifiedRows: createProctorRows(),
-  standardEffort: { ...STANDARD_EFFORT },
+  standardEffort: { ...effortForStandard(projectStandard) },
   modifiedEffort: { ...MODIFIED_EFFORT },
   specificGravity: "2.0",
   airVoidsTarget: "5, 10",

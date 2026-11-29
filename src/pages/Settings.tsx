@@ -9,6 +9,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Loader2, Upload, X, Download } from "lucide-react";
@@ -16,7 +17,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { readRecord, updateRecord, listRecords, createRecord } from "@/lib/api";
 import { toast } from "sonner";
 import { uploadAdminImage, adminImageId, type AdminImageType as ImageType } from "@/lib/adminImageUpload";
+import { STANDARDS } from "@/lib/standards";
 import { downloadAdminImage } from "@/lib/downloadAdminImage";
+import { STANDARDS } from "@/lib/standards";
 import { adminImagePreviewUrl, adminImageVersion } from "@/lib/imageUtils";
 import { subscribeAdminImagesChanged } from "@/lib/adminImageEvents";
 import { invalidateCompanyDetails } from "@/hooks/useCompanyDetails";
@@ -86,6 +89,17 @@ const mapAdminImages = (rows: AdminImage[]): Record<ImageType, AdminImage | null
     }
   });
   return map;
+};
+
+const activeStandardLabels = (raw: unknown): string[] => {
+  if (Array.isArray(raw)) return raw.map(String);
+  if (typeof raw !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
 };
 
 const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
@@ -711,7 +725,20 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                   </div>
                   <div className="space-y-2">
                     <Label>Default Standard</Label>
-                    <Input name="default_standard" value={String(policyFormData.default_standard || "")} onChange={handleNestedChange(setPolicyFormData)} />
+                    <Select
+                      value={String(policyFormData.default_standard || STANDARDS[0].label)}
+                      onValueChange={(value) => setPolicyFormData((prev) => ({ ...prev, default_standard: value }))}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {STANDARDS.map((standard) => (
+                          <SelectItem key={standard.id} value={standard.label}>
+                            {standard.label} · {standard.family}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">Used when a project has no standard selected.</p>
                   </div>
                   <div className="space-y-2">
                     <Label>Compliance Mode</Label>
@@ -782,8 +809,27 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Label>Active Standards (JSON array)</Label>
-                    <Textarea name="active_standards" value={String(complianceFormData.active_standards || "")} onChange={handleNestedChange(setComplianceFormData)} placeholder='["BS EN 12390-3", "BS 1377-2", "ASTM D698"]' />
+                    <Label>Active Standards</Label>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      {STANDARDS.map((standard) => {
+                        const checked = activeStandardLabels(complianceFormData.active_standards).includes(standard.label);
+                        return (
+                          <label key={standard.id} className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={(value) => {
+                                const next = activeStandardLabels(complianceFormData.active_standards)
+                                  .filter((label) => label !== standard.label);
+                                if (value === true) next.push(standard.label);
+                                setComplianceFormData((prev) => ({ ...prev, active_standards: JSON.stringify(next) }));
+                              }}
+                            />
+                            <span>{standard.label} <span className="text-muted-foreground">({standard.family})</span></span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-muted-foreground">Standards offered when creating a project for each test family.</p>
                   </div>
                   <div className="space-y-2">
                     <Label>Required Fields (JSON)</Label>

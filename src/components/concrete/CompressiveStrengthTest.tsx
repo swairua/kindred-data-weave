@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useProject } from "@/context/ProjectContext";
 import { useTestData } from "@/context/TestDataContext";
 import { generateCompressiveStrengthPDF } from "@/lib/compressivePdfGenerator";
+import { resolveStandard, standardConstants } from "@/lib/standards";
 
 import { Label } from "@/components/ui/label";
 import { useTestReport } from "@/hooks/useTestReport";
@@ -18,7 +19,6 @@ import { saveCompressiveTest, listCompressiveCubes, listCompressiveTests, getCom
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  ACCEPTANCE_MARGIN_MPA,
   ageOf,
   buildAgeGroups,
   classBandTargets,
@@ -232,7 +232,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
           ...prev,
           labRef: prev.labRef || labRef,
           clientRef: prev.clientRef || clientRef,
-          reportNo: prev.reportNo || `CMT C - L${String(allTests.data?.length + 1 ?? 1).padStart(3, "0")}`,
+          reportNo: prev.reportNo || `CMT C - L${String((allTests.data?.length ?? 0) + 1).padStart(3, "0")}`,
         }));
       } catch {
         // Reference generation is a convenience; a failed lookup leaves the fields blank.
@@ -561,9 +561,11 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
    * separately, and anything outside every tolerance window is surfaced as "Other ages" rather
    * than being dropped on the floor.
    */
+  const compressiveStandard = resolveStandard("compressive", project.standard);
+  const acceptanceMarginMpa = Number(standardConstants("compressive", project.standard).acceptanceMarginMpa ?? 4);
   const ageGroups = useMemo(
-    () => buildAgeGroups(rows, effectiveMultiTargets),
-    [rows, effectiveMultiTargets],
+    () => buildAgeGroups(rows, effectiveMultiTargets, acceptanceMarginMpa),
+    [rows, effectiveMultiTargets, acceptanceMarginMpa],
   );
 
   const strengths = useMemo(
@@ -627,6 +629,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
         testedBy: testDetails.madeBy,
         checkedBy: project.checkedBy,
         labOrganization: project.labOrganization,
+        standard: compressiveStandard.label,
         record: buildRecordView(),
         rows: cubes,
       });
@@ -655,6 +658,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
         testedBy: testDetails.madeBy,
         checkedBy: project.checkedBy,
         labOrganization: project.labOrganization,
+        standard: compressiveStandard.label,
         record: buildRecordView(),
         rows: cubes,
         skipDownload: true,
@@ -988,7 +992,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
                       {group.verdict?.accepted
                         ? <span className="text-green-700 font-semibold">Group accepted</span>
                         : group.verdict?.meetsMean
-                          ? <span className="text-amber-700 font-semibold">Mean reached, but a cube is more than {ACCEPTANCE_MARGIN_MPA} MPa below target</span>
+                          ? <span className="text-amber-700 font-semibold">Mean reached, but a cube is more than {acceptanceMarginMpa} MPa below target</span>
                           : <span className="text-red-700 font-semibold">Group mean below target</span>}
                     </div>
                   </div>

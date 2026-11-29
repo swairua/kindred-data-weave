@@ -458,6 +458,7 @@ const Index = ({ initialTab }: IndexProps) => {
             checkedBy: fullProject.checked_by || "",
             contractor: fullProject.contractor || "",
             county: fullProject.county || "",
+            standard: fullProject.standard || "",
           });
           toast.success(`Loaded project: ${fullProject.name}`);
           log(`[Index] Successfully loaded project: ${fullProject.name}`);
@@ -521,6 +522,7 @@ const Index = ({ initialTab }: IndexProps) => {
             projectDate: project.project_date || "",
             contractor: (project as ProjectRecord).contractor || "",
             county: (project as ProjectRecord).county || "",
+            standard: project.standard || "",
           });
           toast.success(`Loaded project: ${project.name}`);
           log(`[Index] Successfully loaded project: ${project.name}`);

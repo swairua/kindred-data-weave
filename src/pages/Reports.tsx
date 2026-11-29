@@ -118,6 +118,7 @@ const Reports = () => {
         dateReported: project.dateReported,
         checkedBy: project.checkedBy,
         labOrganization: project.labOrganization,
+        standard: project.standard,
         record,
         rows: rows?.cubes ?? [],
       });
