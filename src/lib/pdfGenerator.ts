@@ -248,7 +248,8 @@ export const generateTestPDF = async (data: PDFData) => {
 
     // 3 columns for 4+ fields, fewer cells when there are only a couple of fields.
     const columnCount = data.fields.length <= 2 ? data.fields.length : 3;
-    const cellWidth = (pageWidth - PAGE_MARGIN * 2) / columnCount;
+    const summaryMargin = PAGE_MARGIN + 4;
+    const cellWidth = (pageWidth - summaryMargin * 2) / columnCount;
     const cellHeight = 8;
 
     doc.setFontSize(12);
@@ -268,7 +269,7 @@ export const generateTestPDF = async (data: PDFData) => {
       while (row.length < columnCount) row.push({ label: "", value: "" });
       if (y2 + cellHeight > contentBottom()) y2 = newPage() + 4;
       row.forEach((field, columnIndex) => {
-        const xPos = PAGE_MARGIN + columnIndex * cellWidth;
+        const xPos = summaryMargin + columnIndex * cellWidth;
         if (field.label) {
           doc.setFillColor(...COLORS.lightBg);
           doc.rect(xPos, y2, cellWidth, cellHeight, "F");
