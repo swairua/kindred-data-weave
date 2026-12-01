@@ -108,6 +108,7 @@ interface WizardState {
 }
 
 const STORAGE_KEY = "cransfield_record_wizard";
+const STEP_STORAGE_KEY = `${STORAGE_KEY}_step`;
 
 const emptyState: WizardState = {
   material: null,
@@ -214,7 +215,15 @@ const RecordTestWizard = () => {
     return defaults;
   });
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (initialMaterial !== null || initialTest !== null || projectIdFromParam !== null) return 0;
+    try {
+      const storedStep = Number(sessionStorage.getItem(STEP_STORAGE_KEY));
+      return Number.isInteger(storedStep) && storedStep >= 0 ? storedStep : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [, setStandardPolicyLoaded] = useState(false);
   const [pendingBackwardStep, setPendingBackwardStep] = useState<number | null>(null);
   const [projects, setProjects] = useState<ApiProjectRow[]>([]);
@@ -239,6 +248,14 @@ const RecordTestWizard = () => {
       // Storage can be full or disabled; the draft simply is not persisted.
     }
   }, [state]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STEP_STORAGE_KEY, String(step));
+    } catch {
+      // Progress simply is not persisted when session storage is unavailable.
+    }
+  }, [step]);
 
   // Preload project from URL parameter when component mounts
   useEffect(() => {
@@ -347,7 +364,7 @@ const RecordTestWizard = () => {
   }, [testData.testDefinitions]);
 
   useEffect(() => {
-    if (testData.testDefinitionsLoading) return;
+    if (testData.testDefinitionsLoading || testData.testDefinitionsError) return;
     const selectedDefinition = testData.testDefinitions.find(
       (definition) => definition.test_key === state.testKey && definition.category === state.material,
     );
@@ -748,6 +765,7 @@ const RecordTestWizard = () => {
     }
 
     sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STEP_STORAGE_KEY);
     toast.success(`Started ${tests.find((t) => t.key === state.testKey)?.name ?? "test"} record`);
     const fromExisting = finalProjectId !== null;
     const sourceParam = sourceProjectId !== null ? `&sourceProjectId=${sourceProjectId}` : "";
