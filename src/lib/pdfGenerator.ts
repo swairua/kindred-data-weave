@@ -114,13 +114,6 @@ function addProfessionalHeader(doc: jsPDF, data: PDFData, images: AdminImages, c
   doc.line(pageWidth / 2 - titleWidth / 2, y + 4.2, pageWidth / 2 + titleWidth / 2, y + 4.2);
   y += 8;
 
-  if (data.standard && !/^BS EN 12390\s*-\s*3\b/i.test(data.standard)) {
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...COLORS.dark);
-    doc.text(`Test performed to ${data.standard}`, pageWidth / 2, y + 2, { align: "center" });
-    y += 6;
-  }
   // Metadata in two columns. An unrecorded date shows a dash rather than
   // today's date: a report must not assert a test date that was never captured.
   // `dateTested` is preferred over `date` because `date` is the project date for

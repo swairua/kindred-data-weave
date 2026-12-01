@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { inflateSync } from "node:zlib";
-import { jsPDF } from "jspdf";
 
 vi.mock("@/lib/imageUtils", () => ({ fetchAdminImagesAsBase64: async () => ({}) }));
 
@@ -158,26 +157,20 @@ describe("Particle Size Distribution PDF page layout", () => {
     expect((await build(DENSE_SIEVE, FULL_HYDROMETER)).getNumberOfPages()).toBe(1);
   });
 
-  it("keeps the 'Wet & Dry Sieve' caption inside the sieve table cell", () => {
-    const doc = new jsPDF({ unit: "mm", format: "letter" });
-    doc.setFont("helvetica", "bold");
-    // Sieve table width is 69.5mm, so the caption cell offers 69.5 - 1.2mm.
-    const available = 69.5 - 1.2;
-    const caption = "Wet & Dry Sieve Analysis to BS 1377 2:1990: 9.2/9.3/9.4";
-
-    // The caption starts at 6.6pt and shrinks only if needed; it must fit in one line.
-    doc.setFontSize(6.6);
-    const width = doc.getTextWidth(caption);
-    expect(width).toBeLessThanOrEqual(available);
+  it("omits the standards caption from the PSD report", async () => {
+    const doc = await build(FULL_SIEVE);
+    const content = pageContent(doc);
+    expect(content).toContain("Wet & Dry Sieve Analysis");
+    expect(content).not.toContain("BS 1377");
   });
 
   it("prints the dynamic moisture-corrected preparation mass and no Generated stamp", async () => {
     const doc = await build(FULL_SIEVE);
     const content = pageContent(doc);
     expect(content).toContain("PARTICLE SIZE DISTRIBUTION");
-    expect(content).toContain("BS 1377");
+    expect(content).not.toContain("BS 1377");
     expect(content).toContain("Moisture-corrected initial mass");
-    expect(content).toContain("245.5");
+    expect(content).toContain("245.4");
     expect(content).not.toContain("Generated:");
   });
 

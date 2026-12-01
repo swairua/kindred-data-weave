@@ -71,13 +71,11 @@ const summaryOf = (() => {
 vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in print-pipeline tests"); }));
 
 describe("PDF print pipeline", () => {
-  it("omits the unwanted standard caption while keeping other standards", async () => {
-    for (const standard of ["BS EN 12390-3", "BS EN 12390-3:2009"]) {
-      const doc = await generateTestPDF({ title: "CPT", standard, skipDownload: true });
-      expect(doc.output()).not.toContain("Test performed to BS EN 12390-3");
+  it("omits the standards caption for every test standard", async () => {
+    for (const standard of ["BS EN 12390-3", "BS EN 12390-3:2009", "EN 12350-2"]) {
+      const doc = await generateTestPDF({ title: "Test", standard, skipDownload: true });
+      expect(doc.output()).not.toContain("Test performed to");
     }
-    const doc = await generateTestPDF({ title: "Slump", standard: "EN 12350-2", skipDownload: true });
-    expect(doc.output()).toContain("Test performed to EN 12350-2");
   });
 
   it("draws one divider after project details when a table follows directly", async () => {

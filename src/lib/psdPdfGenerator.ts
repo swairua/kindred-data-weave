@@ -6,7 +6,6 @@ import {
   type HydrometerCalculations,
   type HydrometerInputs,
 } from "./gradingCalculations";
-import { resolveStandard } from "./standards";
 import { fetchReportBrand } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -128,7 +127,6 @@ export interface ParticleSizeDistributionPdfOptions {
   testedBy?: string;
   checkedBy?: string;
   labOrganization?: string;
-  /** Engineering standard resolved from the project; controls printed captions. */
   standard?: string;
   record: PsdRecordView;
   grading: GradingCalculations;
@@ -421,7 +419,7 @@ const drawSieveTable = (d: jsPDF, x: number, y: number, w: number, o: ParticleSi
   ];
   let cy = drawCells(d, x, y, TABLE_CAP_H, [{
     w,
-    text: `Wet & Dry Sieve Analysis to ${resolveStandard("grading", o.standard).pdfLabel}`,
+    text: "Wet & Dry Sieve Analysis",
     align: "center",
     bold: true,
     label: true,
@@ -533,7 +531,7 @@ const drawHydroParams = (d: jsPDF, x: number, y: number, o: ParticleSizeDistribu
 const drawHydrometerTable = (d: jsPDF, x: number, y: number, w: number, o: ParticleSizeDistributionPdfOptions, rowH: number, targetBottom: number): number => {
   let cy = drawCells(d, x, y, TABLE_CAP_H, [{
     w,
-    text: "Hydrometer Analysis to BS 1377-2:1990:9.5",
+    text: "Hydrometer Analysis",
     align: "center",
     bold: true,
     label: true,
@@ -759,7 +757,6 @@ const drawTitleBlock = (
   d.line(x, cy, x + w, cy);
 
   const line1 = "PARTICLE SIZE DISTRIBUTION";
-  const line2 = resolveStandard("grading", o.standard).pdfLabel;
   d.setFont("helvetica", "bold");
   d.setFontSize(8);
   const size1 = fitText(d, line1, 33.5, 8, 5);
@@ -771,12 +768,6 @@ const drawTitleBlock = (
   d.setLineWidth(0.4);
   d.line(x + w / 2 - w1 / 2, cy + 0.7, x + w / 2 + w1 / 2, cy + 0.7);
 
-  const size2 = fitText(d, line2, 38.4, 8, 5);
-  d.setFontSize(size2);
-  cy += 3.1;
-  d.text(line2, x + w / 2, cy, { align: "center" });
-  const w2 = d.getTextWidth(line2);
-  d.line(x + w / 2 - w2 / 2, cy + 0.6, x + w / 2 + w2 / 2, cy + 0.6);
   return cy + 3.5;
 };
 
