@@ -7,9 +7,11 @@ export interface TestResultRow {
   payload_json?: unknown;
 }
 
-export const loadTestResult = async (projectId: number, testKey: string) => {
+export const loadTestResult = async (projectId: number, testKey: string, resultId?: number | null) => {
   const response = await listRecords<TestResultRow>("test_results", { limit: 5000, orderBy: "updated_at", direction: "DESC" });
-  return (response.data || []).find((row) => Number(row.project_id) === projectId && row.test_key === testKey) ?? null;
+  return (response.data || []).find((row) =>
+    Number(row.project_id) === projectId && row.test_key === testKey && (!resultId || Number(row.id) === resultId)
+  ) ?? null;
 };
 
 export const saveTestResult = async (projectId: number, recordId: number | null, data: Record<string, unknown>) => {

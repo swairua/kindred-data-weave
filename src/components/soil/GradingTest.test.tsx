@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import GradingTest from "@/components/soil/GradingTest";
 import { ProjectContext } from "@/context/ProjectContext";
@@ -15,6 +16,11 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/context/TestDataContext", () => ({
   useTestData: () => ({ recordMetadata: {} }),
 }));
+
+vi.mock("@/components/TestSection", async () => {
+  const { createElement, Fragment } = await import("react");
+  return { default: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children) };
+});
 
 // Ids and project ids are strings because that is what the PHP API returns: `api.php` uses a plain
 // `new mysqli(...)` and `hydrateRow()` only decodes `*_json` columns.
@@ -221,7 +227,7 @@ describe("GradingTest selected record", () => {
 
   it("loads the saved result ID from the project overview", async () => {
     const { container } = render(
-      <MemoryRouter initialEntries={["/tests?projectId=42&resultId=88#grading"]}>
+      <MemoryRouter initialEntries={["/tests?projectId=42&resultId=88&testKey=grading"]}>
         <ProjectContext.Provider value={{ projectName: "Grading project", clientName: "Client", date: "2026-06-12", dateReported: "2026-06-18", currentProjectId: 42 }}>
           <GradingTest testKey="grading" />
         </ProjectContext.Provider>

@@ -80,6 +80,27 @@ describe("Record test page layout", () => {
     expect(screen.queryByText(/Result 418 was not found for this project/)).not.toBeInTheDocument();
   });
 
+  it("restores the exact CPT result from query metadata when the hash is missing or stale", async () => {
+    indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
+    indexMocks.listRecords.mockResolvedValue({
+      data: [{
+        id: 418,
+        project_id: 59,
+        test_key: "cpt",
+        payload_json: { rows: [{ depth: "20", coneResistance: "18", sleeveFriction: "12", frictionRatio: "0.09", soilClass: "Sand" }] },
+      }],
+    });
+    indexMocks.fetchFullProject.mockResolvedValue({ id: 59, name: "CPT project" });
+
+    renderIndex("/tests?projectId=59&resultId=418&testKey=cpt#atterberg");
+
+    expect(await screen.findByText("CPT (Cone Penetration Test)")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("20")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("18")).toBeInTheDocument();
+    expect(screen.queryByText("Atterberg Limits Testing")).not.toBeInTheDocument();
+    expect(screen.queryByText("Particle Size Distribution Testing")).not.toBeInTheDocument();
+  });
+
   it("does not fall back to unrelated tests for an unavailable test hash", async () => {
     indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
     indexMocks.listRecords.mockResolvedValue({ data: [] });

@@ -115,7 +115,7 @@ describe("TestResults duplicate handling", () => {
     renderResults();
     fireEvent.click(await screen.findByRole("button", { name: "Open →" }, FIND));
 
-    expect(await screen.findByTestId("current-location", undefined, FIND)).toHaveTextContent("/tests?projectId=42&resultId=90#grading");
+    expect(await screen.findByTestId("current-location", undefined, FIND)).toHaveTextContent("/tests?projectId=42&resultId=90&testKey=grading#grading");
   });
 
   it("carries the sample key so the exact sample of a shared row is opened", async () => {
@@ -141,7 +141,7 @@ describe("TestResults duplicate handling", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open →" }, FIND));
 
     expect(await screen.findByTestId("current-location", undefined, FIND)).toHaveTextContent(
-      "/tests?projectId=19&resultId=301&sampleKey=record-b#atterberg",
+      "/tests?projectId=19&resultId=301&testKey=atterberg&sampleKey=record-b#atterberg",
     );
   });
 
@@ -157,7 +157,7 @@ describe("TestResults duplicate handling", () => {
 
     expect(await screen.findByText(/Resumable/, undefined, FIND)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Open →" }, FIND));
-    expect(await screen.findByTestId("current-location", undefined, FIND)).toHaveTextContent("/tests?projectId=42&resultId=88#grading");
+    expect(await screen.findByTestId("current-location", undefined, FIND)).toHaveTextContent("/tests?projectId=42&resultId=88&testKey=grading#grading");
   });
 
   it("keeps different tests of the same project as separate rows", async () => {
