@@ -446,6 +446,15 @@ const ProjectOverview = () => {
                           <p className="mt-1 text-sm text-muted-foreground">
                             {addableTest ? `Add a ${addableTest.phrase} test or choose` : "Choose"} a saved test from the project list.
                           </p>
+                          {addableTest && (
+                            <Button
+                              className="mt-4 gap-2"
+                              onClick={() => openTest(addableTest.key, undefined, addableTest.key === "grading")}
+                              disabled={isEditing}
+                            >
+                              <Plus className="h-4 w-4" /> Add {addableTest.name} test
+                            </Button>
+                          )}
                         </div>
                       ) : (
                         <div className="divide-y rounded-lg border">
