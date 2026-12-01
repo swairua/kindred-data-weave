@@ -1,11 +1,16 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import AtterbergTest from "@/components/soil/AtterbergTest";
 import { ProjectContext } from "@/context/ProjectContext";
 import { TestAccordionProvider } from "@/context/TestAccordionContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const atterbergMocks = vi.hoisted(() => ({ listRecords: vi.fn() }));
+
+const LocationProbe = () => {
+  const location = useLocation();
+  return <div data-testid="current-location">{location.pathname}{location.search}{location.hash}</div>;
+};
 
 vi.mock("@/lib/api", () => ({
   listRecords: atterbergMocks.listRecords,
@@ -37,6 +42,7 @@ describe("Atterberg selected-project hydration", () => {
           <TooltipProvider>
             <TestAccordionProvider>
               <AtterbergTest testKey="atterberg" />
+              <LocationProbe />
             </TestAccordionProvider>
           </TooltipProvider>
         </ProjectContext.Provider>
@@ -47,6 +53,7 @@ describe("Atterberg selected-project hydration", () => {
 
     expect(await screen.findByText("No records yet. Add a record to begin capturing Atterberg limit tests.")).toBeInTheDocument();
     expect(screen.queryByText("Stale sample")).not.toBeInTheDocument();
+    expect(screen.getByTestId("current-location")).toHaveTextContent("/tests?projectId=42#atterberg");
 
     fireEvent.click(screen.getByRole("button", { name: "Add record" }));
 

@@ -483,6 +483,14 @@ describe("RecordTestWizard selection flow", () => {
 });
 
 describe("RecordTestWizard project loading", () => {
+  it("opens the Atterberg wizard when there are no existing projects", async () => {
+    renderWizard("/record?material=soil&test=atterberg");
+
+    expect(await screen.findByRole("heading", { name: "Which project is this for?" })).toBeInTheDocument();
+    expect(await screen.findByText("No existing projects for this test. Create a new project to continue.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New project" })).toBeEnabled();
+  });
+
   it("does not reload a successful empty result and keeps project creation available", async () => {
     renderWizard();
 
