@@ -47,5 +47,10 @@ describe("Atterberg selected-project hydration", () => {
 
     expect(await screen.findByText("No records yet. Add a record to begin capturing Atterberg limit tests.")).toBeInTheDocument();
     expect(screen.queryByText("Stale sample")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add record" }));
+
+    expect(await screen.findByTestId("atterberg-sample-strip")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add sample" })).toBeInTheDocument();
   });
 });
