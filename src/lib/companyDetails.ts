@@ -14,6 +14,7 @@ import { readRecord } from "./api";
 import { fetchAdminImagesAsBase64, type AdminImages } from "./imageUtils";
 import { isDemoMode } from "./demoMode";
 import { DEMO_COMPANY } from "./demoBrand";
+import { loadStandardPolicy } from "./standards";
 
 export interface CompanyDetails {
   name: string;
@@ -107,6 +108,7 @@ export const fetchReportBrand = async (sessionToken: string = ""): Promise<Repor
   const [images, company] = await Promise.all([
     fetchAdminImagesAsBase64(sessionToken).catch(() => ({}) as AdminImages),
     fetchCompanyDetails(),
+    loadStandardPolicy().catch(() => ({})),
   ]);
   return { images, company };
 };

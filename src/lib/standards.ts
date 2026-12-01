@@ -90,7 +90,8 @@ export const resolveStandard = (
   policyStandard?: string | null,
 ): StandardDefinition => {
   const byFamily = (value?: string | null) => findStandard(value, family);
-  return byFamily(projectStandard) ?? byFamily(policyStandard)
+  return byFamily(projectStandard)
+    ?? byFamily(policyStandard ?? cachedPolicy.defaultStandard)
     ?? STANDARDS.find((s) => s.id === DEFAULT_STANDARD_IDS[family])!;
 };
 
@@ -114,11 +115,42 @@ export interface LabStandardPolicy {
   activeStandards?: string[];
 }
 
+/** Latest policy, cached after loadStandardPolicy(); applies when a caller gives no explicit fallback. */
+let cachedPolicy: LabStandardPolicy = {};
+
+export const loadStandardPolicy = async (): Promise<LabStandardPolicy> => {
+  try {
+    cachedPolicy = await fetchStandardPolicy();
+  } catch {
+    /* keep previous cache; policy is optional */
+  }
+  return cachedPolicy;
+};
+
+/** Resets the cached policy (tests / after Settings save). */
+export const resetStandardPolicyCache = (): void => { cachedPolicy = {}; };
+
+/** Standards offered for a family, restricted to active_standards when the admin configured any. */
+export const availableStandards = (family: StandardFamily): StandardDefinition[] => {
+  const all = STANDARDS.filter((s) => s.family === family);
+  const active = cachedPolicy.activeStandards;
+  if (!active || active.length === 0) return all;
+  const filtered = all.filter((s) => active.includes(s.label) || active.includes(s.id));
+  return filtered.length ? filtered : all;
+};
+
 /** Reads the write-only settings the lab admin already edits in Settings. */
 export const fetchStandardPolicy = async (): Promise<LabStandardPolicy> => {
+  const readSafe = async (table: string) => {
+    try {
+      return await readRecord<Record<string, unknown>>(table, 1);
+    } catch {
+      return null;
+    }
+  };
   const [policy, compliance] = await Promise.allSettled([
-    readRecord<Record<string, unknown>>("policy_settings", 1),
-    readRecord<Record<string, unknown>>("compliance_settings", 1),
+    readSafe("policy_settings"),
+    readSafe("compliance_settings"),
   ]);
   const raw = policy.status === "fulfilled" ? policy.value?.data?.default_standard : null;
   const active = compliance.status === "fulfilled" ? compliance.value?.data?.active_standards : null;

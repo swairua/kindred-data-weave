@@ -1163,6 +1163,11 @@ export const createRecord = async <T>(table: string, data: Record<string, unknow
 export const updateRecord = async <T>(table: string, id: string | number, data: Record<string, unknown>) =>
   coerceWriteResponse(await apiRequest<ApiWriteResponse<T>>({ method: "PUT", body: JSON.stringify({ table, id, data }) }, { action: "update" }));
 
+/** Switch the engineering standard on an existing project (BS ↔ ASTM etc.); derived values recompute. */
+export const setProjectStandard = async (projectId: number | string, standard: string | null): Promise<void> => {
+  await updateRecord<unknown>("projects", projectId, { standard });
+};
+
 export const deleteRecord = async <T>(table: string, id: string | number) =>
   apiRequest<ApiWriteResponse<T>>({ method: "DELETE", body: JSON.stringify({ table, id }) }, { action: "delete" });
 

@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { readRecord, updateRecord, listRecords, createRecord } from "@/lib/api";
 import { toast } from "sonner";
 import { uploadAdminImage, adminImageId, type AdminImageType as ImageType } from "@/lib/adminImageUpload";
-import { STANDARDS } from "@/lib/standards";
+import { STANDARDS, type StandardDefinition } from "@/lib/standards";
 import { downloadAdminImage } from "@/lib/downloadAdminImage";
 import { adminImagePreviewUrl, adminImageVersion } from "@/lib/imageUtils";
 import { subscribeAdminImagesChanged } from "@/lib/adminImageEvents";
@@ -725,7 +725,7 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                   <div className="space-y-2">
                     <Label>Default Standard</Label>
                     <Select
-                      value={String(policyFormData.default_standard || STANDARDS[0].label)}
+                      value={String(policyFormData.default_standard || (STANDARDS[0]?.label || ""))}
                       onValueChange={(value) => setPolicyFormData((prev) => ({ ...prev, default_standard: value }))}
                     >
                       <SelectTrigger><SelectValue /></SelectTrigger>
@@ -737,6 +737,11 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                         ))}
                       </SelectContent>
                     </Select>
+                    {STANDARDS.length === 0 && (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        No standards available - add standards in compliance settings
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">Used when a project has no standard selected.</p>
                   </div>
                   <div className="space-y-2">
@@ -810,12 +815,11 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                   <div className="space-y-2">
                     <Label>Active Standards</Label>
                     <div className="grid gap-2 md:grid-cols-2">
-                      {STANDARDS.map((standard) => {
-                        const checked = activeStandardLabels(complianceFormData.active_standards).includes(standard.label);
+                      {STANDARDS.length > 0 && STANDARDS.map(function(standard) {
                         return (
                           <label key={standard.id} className="flex items-center gap-2 text-sm">
                             <Checkbox
-                              checked={checked}
+                              checked={activeStandardLabels(complianceFormData.active_standards).includes(standard.label)}
                               onCheckedChange={(value) => {
                                 const next = activeStandardLabels(complianceFormData.active_standards)
                                   .filter((label) => label !== standard.label);
@@ -827,6 +831,9 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                           </label>
                         );
                       })}
+                      {STANDARDS.length === 0 && (
+                        <p className="text-xs text-muted-foreground">No standards available</p>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">Standards offered when creating a project for each test family.</p>
                   </div>

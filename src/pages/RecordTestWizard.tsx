@@ -21,7 +21,8 @@ import { registry } from "@/lib/testRegistry";
 import { toast } from "sonner";
 import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 import { confirmDemoProjectWrite } from "@/lib/demoMode";
-import { familyForTestKey, resolveStandard, STANDARDS } from "@/lib/standards";
+import { familyForTestKey, resolveStandard, availableStandards as availableStandardsFor, loadStandardPolicy } from "@/lib/standards";
+import { StandardSwitcher } from "@/components/StandardSwitcher";
 
 interface TestOption {
   key: string;
@@ -382,7 +383,9 @@ const RecordTestWizard = () => {
   const isAtterbergTest = state.testKey === "atterberg";
   const isCoringTest = state.testKey === "coring";
   const projectStandardFamily = familyForTestKey(state.testKey) ?? "compressive";
-  const availableStandards = STANDARDS.filter((s) => s.family === projectStandardFamily);
+  const availableStandards = availableStandardsFor(projectStandardFamily);
+  // Load lab default + active-standard policy so the standard picker and fallbacks honour Settings.
+  useEffect(() => { void loadStandardPolicy(); }, []);
   const steps = useMemo(() => getSteps(state.testKey), [state.testKey]);
   const projectLoadKey = `${state.material ?? ""}:${state.testKey ?? ""}:${projectsReloadKey}`;
 
@@ -1251,6 +1254,20 @@ const RecordTestWizard = () => {
                           <Label htmlFor="template-project-county">County *</Label>
                           <Input id="template-project-county" value={state.county} onChange={(e) => update("county", e.target.value)} />
                         </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {(projectStandardFamily === "compressive" || projectStandardFamily === "atterberg" || projectStandardFamily === "proctor" || projectStandardFamily === "grading") && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">Standard</span>
+                      <div className="w-56">
+                        <StandardSwitcher
+                          family={projectStandardFamily}
+                          value={state.standard}
+                          projectId={state.projectId}
+                          onChange={(label) => { update("standard", label); testData.updateProjectMetadata({ standard: label }); }}
+                        />
                       </div>
                     </div>
                   )}
