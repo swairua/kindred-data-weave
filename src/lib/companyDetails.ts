@@ -108,7 +108,8 @@ export const fetchReportBrand = async (sessionToken: string = ""): Promise<Repor
   const [images, company] = await Promise.all([
     fetchAdminImagesAsBase64(sessionToken).catch(() => ({}) as AdminImages),
     fetchCompanyDetails(),
-    loadStandardPolicy().catch(() => ({})),
+    // Demo mode replaces identity; there is no need to read lab policy settings.
+    isDemoMode() ? Promise.resolve() : loadStandardPolicy().catch(() => {}),
   ]);
   return { images, company };
 };

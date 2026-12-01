@@ -401,7 +401,6 @@ const RecordTestWizard = () => {
   const isAtterbergTest = state.testKey === "atterberg";
   const isCoringTest = state.testKey === "coring";
   const projectStandardFamily = familyForTestKey(state.testKey) ?? "compressive";
-  const availableStandards = availableStandardsFor(projectStandardFamily);
   // Load lab default + active-standard policy so the standard picker and fallbacks honour Settings.
   useEffect(() => {
     void loadStandardPolicy().then(() => {
@@ -413,6 +412,7 @@ const RecordTestWizard = () => {
       });
     });
   }, [projectStandardFamily]);
+  const availableStandards = availableStandardsFor(projectStandardFamily);
   const steps = useMemo(() => getSteps(state.testKey), [state.testKey]);
   const projectLoadKey = `${state.material ?? ""}:${state.testKey ?? ""}:${projectsReloadKey}`;
 
