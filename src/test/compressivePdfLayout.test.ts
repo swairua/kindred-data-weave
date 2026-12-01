@@ -231,13 +231,9 @@ describe("generateCompressiveStrengthPDF", () => {
     expect(fx).toBeGreaterThan(0);
   });
 
-  it("prints the BS EN reference above the blue frame rather than inside it", async () => {
+  it("omits the standards reference from the report heading", async () => {
     const doc = await generateCompressiveStrengthPDF(options(REFERENCE_CUBES));
-    const content = pageContent(doc);
-    const [, frameTop] = blueFrame(content);
-    const reference = content.match(/(-?[\d.]+) (-?[\d.]+) Td\s+\(BS EN 12390 - 3 : 2002\) Tj/);
-    expect(reference).not.toBeNull();
-    expect(Number(reference![2])).toBeGreaterThan(frameTop);
+    expect(pageContent(doc)).not.toContain("BS EN 12390 - 3 : 2002");
   });
 
   it("prints whole-millimetre dimensions without decimals", async () => {

@@ -81,40 +81,36 @@ const TestsViewContent = ({
   const location = useLocation();
   const navigate = useNavigate();
   const hashTestKey = location.hash.slice(1).split("&", 1)[0];
-  if (hashTestKey && !registry.hasTest(hashTestKey)) {
+  const queryTestKey = new URLSearchParams(location.search).get("testKey") || "";
+  const routeTestKey = queryTestKey || hashTestKey;
+  if (routeTestKey && !registry.hasTest(routeTestKey)) {
     registerAllTests();
   }
   const { setOpenTestKey } = useTestAccordion();
   const projectCtx = useContext(ProjectContext);
 
-  // Test hashes may carry reload metadata after the test key, e.g. #coring&reload=123.
-  const selectedFromHash = hashTestKey;
-
-  // Check if hash value is a test key
-  const isTestKey = selectedFromHash !== "" && (
-    registry.hasTest(selectedFromHash)
-    || Object.prototype.hasOwnProperty.call(testData.tests, selectedFromHash)
+  const isTestKey = routeTestKey !== "" && (
+    registry.hasTest(routeTestKey)
+    || Object.prototype.hasOwnProperty.call(testData.tests, routeTestKey)
   );
 
-  // Determine if we're in "focused mode" (showing only one test from wizard)
-  const isFocusedMode = !!selectedFromHash && (isTestKey || !/^\d+$/.test(selectedFromHash));
+  const isFocusedMode = !!routeTestKey && (isTestKey || !/^\d+$/.test(routeTestKey));
 
   console.log(`[Index] ============ ROUTING LOGIC DEBUG ============`);
   console.log(`[Index] location.hash: "${location.hash}"`);
   console.log(`[Index] location.search: "${location.search}"`);
   console.log(`[Index] location.pathname: "${location.pathname}"`);
-  console.log(`[Index] selectedFromHash: "${selectedFromHash}"`);
+  console.log(`[Index] routeTestKey: "${routeTestKey}"`);
   console.log(`[Index] isTestKey: ${isTestKey} (testData.tests has ${Object.keys(testData.tests).length} tests)`);
   console.log(`[Index] isFocusedMode: ${isFocusedMode}`);
   console.log(`[Index] ============ DECISION: ${isFocusedMode ? '🔶 FOCUSED MODE' : '🔲 NORMAL TEST VIEW'} ============`);
 
-  // Auto-open test when test key hash is present
+  // Auto-open the test selected by the URL.
   useEffect(() => {
-    if (isTestKey && selectedFromHash) {
-      setOpenTestKey(selectedFromHash);
-      console.log(`[Index] Auto-opening test "${selectedFromHash}" from hash`);
+    if (isTestKey && routeTestKey) {
+      setOpenTestKey(routeTestKey);
     }
-  }, [selectedFromHash, isTestKey, setOpenTestKey]);
+  }, [routeTestKey, isTestKey, setOpenTestKey]);
 
   // Group tests by category
   const testsByCategory = useMemo(() => {
@@ -189,10 +185,8 @@ const TestsViewContent = ({
 
   // In focused mode: show only the selected test
   if (isFocusedMode) {
-    const testKey = selectedFromHash;
-    console.log(`[Index] Focused mode: rendering test "${testKey}"`);
+    const testKey = routeTestKey;
     const TestComponent = registry.getTest(testKey);
-    console.log(`[Index] TestComponent for "${testKey}":`, TestComponent);
     if (!TestComponent) {
       console.warn(`[Index] Test component not found for key: "${testKey}"`);
       return (

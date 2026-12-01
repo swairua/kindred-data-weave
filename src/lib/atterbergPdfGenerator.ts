@@ -7,7 +7,6 @@ import type {
   ShrinkageLimitTrial,
 } from "@/context/TestDataContext";
 import { calculateLogLinearRegression, calculateMoistureFromMass, getTrialMoisture } from "./atterbergCalculations";
-import { resolveStandard } from "./standards";
 import { fetchReportBrand } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -327,7 +326,7 @@ function drawRecordPage(
   y += 3;
 
   // ── Centered underlined title (desired style) ──
-  const title = `ATTERBERG LIMITS (${resolveStandard("atterberg", options.standard).pdfLabel})`;
+  const title = "ATTERBERG LIMITS";
   doc.setFontSize(10.5);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...COLORS.dark);

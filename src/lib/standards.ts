@@ -15,7 +15,7 @@ export interface StandardDefinition {
   id: string;
   /** Canonical value stored on projects / policy settings. */
   label: string;
-  /** Exact wording printed on reports. */
+  /** Canonical label for standards reference material. */
   pdfLabel: string;
   family: StandardFamily;
   constants: Record<string, number | string | boolean>;

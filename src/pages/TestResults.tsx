@@ -377,6 +377,7 @@ const TestResults = () => {
     const params = new URLSearchParams({
       projectId: String(test.project_id),
       resultId: String(test.resultId),
+      testKey: test.test_key,
     });
     if (test.sampleKey) params.set("sampleKey", test.sampleKey);
     navigate(`/tests?${params.toString()}#${test.test_key}`);

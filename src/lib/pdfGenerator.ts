@@ -114,13 +114,6 @@ function addProfessionalHeader(doc: jsPDF, data: PDFData, images: AdminImages, c
   doc.line(pageWidth / 2 - titleWidth / 2, y + 4.2, pageWidth / 2 + titleWidth / 2, y + 4.2);
   y += 8;
 
-  if (data.standard) {
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...COLORS.dark);
-    doc.text(`Test performed to ${data.standard}`, pageWidth / 2, y + 2, { align: "center" });
-    y += 6;
-  }
   // Metadata in two columns. An unrecorded date shows a dash rather than
   // today's date: a report must not assert a test date that was never captured.
   // `dateTested` is preferred over `date` because `date` is the project date for
@@ -255,7 +248,8 @@ export const generateTestPDF = async (data: PDFData) => {
 
     // 3 columns for 4+ fields, fewer cells when there are only a couple of fields.
     const columnCount = data.fields.length <= 2 ? data.fields.length : 3;
-    const cellWidth = (pageWidth - PAGE_MARGIN * 2) / columnCount;
+    const summaryMargin = PAGE_MARGIN;
+    const cellWidth = (pageWidth - summaryMargin * 2) / columnCount;
     const cellHeight = 8;
 
     doc.setFontSize(12);
@@ -275,7 +269,7 @@ export const generateTestPDF = async (data: PDFData) => {
       while (row.length < columnCount) row.push({ label: "", value: "" });
       if (y2 + cellHeight > contentBottom()) y2 = newPage() + 4;
       row.forEach((field, columnIndex) => {
-        const xPos = PAGE_MARGIN + columnIndex * cellWidth;
+        const xPos = summaryMargin + columnIndex * cellWidth;
         if (field.label) {
           doc.setFillColor(...COLORS.lightBg);
           doc.rect(xPos, y2, cellWidth, cellHeight, "F");
@@ -349,9 +343,11 @@ export const generateTestPDF = async (data: PDFData) => {
   // Data tables section
   if (data.tables && data.tables.length > 0) {
     const compact = !!data.compactSummary;
-    doc.setDrawColor(...COLORS.border);
-    doc.setLineWidth(0.4);
-    doc.line(PAGE_MARGIN, y, pageWidth - PAGE_MARGIN, y);
+    if (!compact && data.fields && data.fields.length > 0) {
+      doc.setDrawColor(...COLORS.border);
+      doc.setLineWidth(0.4);
+      doc.line(PAGE_MARGIN, y, pageWidth - PAGE_MARGIN, y);
+    }
     y += compact ? 4 : 8;
 
     for (const table of data.tables) {
@@ -388,7 +384,7 @@ export const generateTestPDF = async (data: PDFData) => {
             addProfessionalHeader(doc, data, images, reportCompany);
           }
         },
-        margin: { top: headerY, left: PAGE_MARGIN + 4, right: PAGE_MARGIN + 4, bottom: FOOTER_ZONE },
+        margin: { top: headerY, left: PAGE_MARGIN, right: PAGE_MARGIN, bottom: FOOTER_ZONE },
         styles: { overflow: "linebreak" as const },
       });
 

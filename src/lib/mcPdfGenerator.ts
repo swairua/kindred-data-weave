@@ -1,5 +1,4 @@
 import { jsPDF } from "jspdf";
-import { resolveStandard } from "./standards";
 import { fetchReportBrand } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -489,8 +488,7 @@ const drawTitleBlock = (
   d.setLineWidth(0.5);
   d.line(x, cy, x + w, cy);
   cy += 4;
-  const standardRef = resolveStandard("proctor", o.standard).pdfLabel;
-  const title = `DENSITY/MOISTURE CONTENT RELATIONSHIP (${standardRef})`;
+  const title = "DENSITY/MOISTURE CONTENT RELATIONSHIP";
   const titleSize = fitText(d, title, w, 10.5, 7);
   d.setFontSize(titleSize);
   d.setFont("helvetica", "bold");

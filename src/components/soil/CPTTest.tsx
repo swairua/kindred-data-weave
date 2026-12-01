@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, X } from "lucide-react";
 import { useProject } from "@/context/ProjectContext";
+import { useLocation } from "react-router-dom";
 import { generateTestPDF, printPDFDocument } from "@/lib/pdfGenerator";
 import { useTestReport } from "@/hooks/useTestReport";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
@@ -18,6 +19,9 @@ interface SavedPayload {
 
 const CPTTest = ({ testKey }: { testKey?: string }) => {
   const project = useProject();
+  const location = useLocation();
+  const resultId = Number.parseInt(new URLSearchParams(location.search).get("resultId") || "", 10);
+  const selectedResultId = Number.isInteger(resultId) && resultId > 0 ? resultId : null;
   const gridNav = useGridArrowNavigation<HTMLTableElement>();
   const [rows, setRows] = useState<CptRow[]>([{ depth: "", coneResistance: "", sleeveFriction: "", frictionRatio: "", soilClass: "" }]);
   const [testedBy, setTestedBy] = useState("");
@@ -61,7 +65,7 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
   useEffect(() => {
     if (!projectId) return;
     let active = true;
-    loadTestResult(projectId, "cpt")
+    loadTestResult(projectId, "cpt", selectedResultId)
       .then((result) => {
         if (!active || !result) return;
         setRecordId(result.id);
@@ -85,7 +89,7 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
       })
       .catch((error) => console.error("Failed to load CPT result", error));
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, selectedResultId]);
 
   const save = async () => {
     if (!projectId) throw new Error("Select a project before saving this CPT test");

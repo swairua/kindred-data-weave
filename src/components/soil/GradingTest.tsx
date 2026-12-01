@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import TestSection from "@/components/TestSection";
 import { Check, FileDown, HelpCircle, Loader2, Printer, Save } from "lucide-react";
 import { AnimatedDots } from "@/components/ProcessingDots";
 import { Button } from "@/components/ui/button";
@@ -275,7 +276,8 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
   const searchParams = new URLSearchParams(location.search);
   const isNewRecord = searchParams.get("newRecord") === "1";
   const resultIdValue = Number.parseInt(searchParams.get("resultId") || "", 10);
-  const selectedResultId = location.hash === "#grading" && Number.isInteger(resultIdValue) && resultIdValue > 0
+  const selectedResultId = (location.hash === "#grading" || searchParams.get("testKey") === "grading")
+    && Number.isInteger(resultIdValue) && resultIdValue > 0
     ? resultIdValue
     : null;
   const projectId = project.currentProjectId ?? null;
@@ -825,7 +827,8 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
   const readingFillerRows = Math.max(0, sieveTableRows - readingRows);
 
   return (
-    <div className="grading-record space-y-3 pb-6" data-test-key={testKey || "grading"}>
+    <TestSection title="Particle Size Distribution Testing" testKey={testKey}>
+      <div className="grading-record space-y-3 pb-6" data-test-key={testKey || "grading"}>
       {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
 
       <section className="record-card record-identity">
@@ -928,7 +931,8 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
         <Button variant="outline" size="sm" onClick={() => void handlePrint()} disabled={hasImpossibleMassBalance || isLoading || pendingExport === "print"} aria-busy={pendingExport === "print"}>{pendingExport === "print" ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />Processing<AnimatedDots /></> : <><Printer className="mr-1.5 h-3.5 w-3.5" />Print</>}</Button>
         <Button size="sm" onClick={handleSave} disabled={saveStatus === "saving" || isLoading || hasImpossibleMassBalance}>{saveStatus === "saving" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : saveStatus === "saved" ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}{saveStatus === "saving" ? "Saving..." : saveStatus === "saved" ? "Saved" : "Save"}</Button>
       </div>
-    </div>
+      </div>
+    </TestSection>
   );
 };
 

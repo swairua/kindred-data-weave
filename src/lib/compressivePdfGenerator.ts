@@ -24,7 +24,6 @@ import {
   type CompressiveCubeInput,
 } from "./compressiveCalculations";
 
-import { resolveStandard } from "./standards";
 import { fetchReportBrand, FALLBACK_COMPANY_DETAILS, type CompanyDetails } from "./companyDetails";
 import type { AdminImages } from "./imageUtils";
 import { addFittedImage } from "./pdfImageFit";
@@ -639,10 +638,6 @@ const drawTitleBlock = (
   d.setLineWidth(0.4);
   d.line(TABLE_X + TABLE_W / 2 - titleW / 2, cy + 1.2, TABLE_X + TABLE_W / 2 + titleW / 2, cy + 1.2);
   cy += 5;
-  d.setFontSize(10);
-  d.setFont("times", "normal");
-  d.text(resolveStandard("compressive", o.standard).pdfLabel, TABLE_X + TABLE_W / 2, cy, { align: "center" });
-  // The standard reference stays above the blue frame, which starts just beneath it.
   const frameTop = cy + 2;
   const contentTop = frameTop + FRAME_PADDING;
   if (o.labOrganization) {
