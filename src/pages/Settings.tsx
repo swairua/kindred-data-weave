@@ -19,7 +19,6 @@ import { toast } from "sonner";
 import { uploadAdminImage, adminImageId, type AdminImageType as ImageType } from "@/lib/adminImageUpload";
 import { STANDARDS } from "@/lib/standards";
 import { downloadAdminImage } from "@/lib/downloadAdminImage";
-import { STANDARDS } from "@/lib/standards";
 import { adminImagePreviewUrl, adminImageVersion } from "@/lib/imageUtils";
 import { subscribeAdminImagesChanged } from "@/lib/adminImageEvents";
 import { invalidateCompanyDetails } from "@/hooks/useCompanyDetails";
