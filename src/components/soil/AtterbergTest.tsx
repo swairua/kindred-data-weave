@@ -839,9 +839,6 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         lastLoadedLookupRef.current = lookupCacheKey;
         setRecordsLoadError(null);
 
-        // When there is no Atterberg record to edit (no API data, no local draft), the
-        // only useful destination is the record wizard — sending the user there beats
-        // a dead empty card with a Clear button and no forward path.
         const redirectToRecordWizard = () => {
           if (cancelled) return;
           navigate("/record", { replace: true });
@@ -903,7 +900,6 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
                 skipNextPersistRef.current = true;
                 setProjectState({ records: [] });
                 hydratedRef.current = true; setHydrated(true);
-                if (!isNewRecordLaunch) redirectToRecordWizard();
                 return;
               }
             }
