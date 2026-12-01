@@ -89,10 +89,10 @@ describe("PDF print pipeline", () => {
     const scale = 72 / 25.4;
     const summaryRects = [...doc.output().matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (-?[\d.]+) re/g)]
       .map(([, x, y, width, height]) => [Number(x), Number(y), Number(width), Math.abs(Number(height))])
-      .filter(([, , width, height]) => Math.abs(width - (182 / 3) * scale) < 0.01 && Math.abs(height - 8 * scale) < 0.01);
+      .filter(([, , width, height]) => Math.abs(width - (190 / 3) * scale) < 0.01 && Math.abs(height - 8 * scale) < 0.01);
     const leftEdges = [...new Set(summaryRects.map(([x]) => Math.round((x / scale) * 100) / 100))].sort((a, b) => a - b);
-    expect(leftEdges).toEqual([14, 74.67, 135.33]);
-    expect(Math.max(...summaryRects.map(([x, , width]) => (x + width) / scale))).toBeCloseTo(196, 2);
+    expect(leftEdges).toEqual([10, 73.33, 136.67]);
+    expect(Math.max(...summaryRects.map(([x, , width]) => (x + width) / scale))).toBeCloseTo(200, 2);
   });
 
   it("draws one divider after project details when a table follows directly", async () => {

@@ -248,7 +248,7 @@ export const generateTestPDF = async (data: PDFData) => {
 
     // 3 columns for 4+ fields, fewer cells when there are only a couple of fields.
     const columnCount = data.fields.length <= 2 ? data.fields.length : 3;
-    const summaryMargin = PAGE_MARGIN + 4;
+    const summaryMargin = PAGE_MARGIN;
     const cellWidth = (pageWidth - summaryMargin * 2) / columnCount;
     const cellHeight = 8;
 
@@ -384,7 +384,7 @@ export const generateTestPDF = async (data: PDFData) => {
             addProfessionalHeader(doc, data, images, reportCompany);
           }
         },
-        margin: { top: headerY, left: PAGE_MARGIN + 4, right: PAGE_MARGIN + 4, bottom: FOOTER_ZONE },
+        margin: { top: headerY, left: PAGE_MARGIN, right: PAGE_MARGIN, bottom: FOOTER_ZONE },
         styles: { overflow: "linebreak" as const },
       });
 
