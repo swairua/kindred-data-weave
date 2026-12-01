@@ -114,7 +114,7 @@ function addProfessionalHeader(doc: jsPDF, data: PDFData, images: AdminImages, c
   doc.line(pageWidth / 2 - titleWidth / 2, y + 4.2, pageWidth / 2 + titleWidth / 2, y + 4.2);
   y += 8;
 
-  if (data.standard) {
+  if (data.standard && !/^BS EN 12390\s*-\s*3\b/i.test(data.standard)) {
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...COLORS.dark);
@@ -349,9 +349,11 @@ export const generateTestPDF = async (data: PDFData) => {
   // Data tables section
   if (data.tables && data.tables.length > 0) {
     const compact = !!data.compactSummary;
-    doc.setDrawColor(...COLORS.border);
-    doc.setLineWidth(0.4);
-    doc.line(PAGE_MARGIN, y, pageWidth - PAGE_MARGIN, y);
+    if (!compact && data.fields && data.fields.length > 0) {
+      doc.setDrawColor(...COLORS.border);
+      doc.setLineWidth(0.4);
+      doc.line(PAGE_MARGIN, y, pageWidth - PAGE_MARGIN, y);
+    }
     y += compact ? 4 : 8;
 
     for (const table of data.tables) {

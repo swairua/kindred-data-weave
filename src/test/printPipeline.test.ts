@@ -4,7 +4,7 @@
  * produced at least one page, and signed the bytes. No snapshot crossings —
  * we guard against silently-unbrounchable output, not exact rendering.
  */
-import { describe, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   generateTestPDF,
 } from "@/lib/pdfGenerator";
@@ -71,6 +71,29 @@ const summaryOf = (() => {
 vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in print-pipeline tests"); }));
 
 describe("PDF print pipeline", () => {
+  it("omits the unwanted standard caption while keeping other standards", async () => {
+    for (const standard of ["BS EN 12390-3", "BS EN 12390-3:2009"]) {
+      const doc = await generateTestPDF({ title: "CPT", standard, skipDownload: true });
+      expect(doc.output()).not.toContain("Test performed to BS EN 12390-3");
+    }
+    const doc = await generateTestPDF({ title: "Slump", standard: "EN 12350-2", skipDownload: true });
+    expect(doc.output()).toContain("Test performed to EN 12350-2");
+  });
+
+  it("draws one divider after project details when a table follows directly", async () => {
+    for (const compactSummary of [true, false]) {
+      const doc = await generateTestPDF({
+        title: "CPT",
+        compactSummary,
+        tables: [{ headers: ["Depth"], rows: [["20"]] }],
+        skipDownload: true,
+      });
+      const lines = [...doc.output().matchAll(/([\d.]+) ([\d.]+) m\n([\d.]+) ([\d.]+) l\nS/g)]
+        .filter(([, x1, y1, x2, y2]) => Math.abs(Number(x1) - 28.35) < 0.1 && Math.abs(Number(x2) - 566.93) < 0.1 && y1 === y2);
+      expect(lines).toHaveLength(3);
+    }
+  });
+
   it("emits a compact slump PDF", async () => {
     const doc = await generateTestPDF({
       title: "Slump Test",
