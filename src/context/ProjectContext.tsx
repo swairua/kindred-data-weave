@@ -12,6 +12,7 @@ interface ProjectContextType {
   clientName: string;
   date: string;
   currentProjectId?: number | null;
+  standard?: string;
   projectDate?: string;
   logoUrl?: string;
   contactsImageUrl?: string;
@@ -37,6 +38,7 @@ export const ProjectContext = createContext<ProjectContextType>({
   clientName: "",
   date: new Date().toISOString().split("T")[0],
   currentProjectId: null,
+  standard: undefined,
   projectDate: undefined,
   logoUrl: undefined,
   contactsImageUrl: undefined,

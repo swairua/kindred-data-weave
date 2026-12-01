@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { readRecord, updateRecord, listRecords, createRecord } from "@/lib/api";
 import { toast } from "sonner";
 import { uploadAdminImage, adminImageId, type AdminImageType as ImageType } from "@/lib/adminImageUpload";
-import { STANDARDS, type StandardDefinition } from "@/lib/standards";
+import { STANDARDS, findStandard, resetStandardPolicyCache, loadStandardPolicy, type StandardDefinition } from "@/lib/standards";
 import { downloadAdminImage } from "@/lib/downloadAdminImage";
 import { adminImagePreviewUrl, adminImageVersion } from "@/lib/imageUtils";
 import { subscribeAdminImagesChanged } from "@/lib/adminImageEvents";
@@ -307,6 +307,10 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
       });
       const res = await readRecord<SettingsRecord>(table, "1");
       setter(res.data);
+      if (table === "compliance_settings" || table === "policy_settings") {
+        resetStandardPolicyCache();
+        await loadStandardPolicy();
+      }
       toast.success("Settings saved");
     } catch (error) {
       console.error(`Failed to save ${table}:`, error);
@@ -725,13 +729,13 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                   <div className="space-y-2">
                     <Label>Default Standard</Label>
                     <Select
-                      value={String(policyFormData.default_standard || (STANDARDS[0]?.label || ""))}
+                      value={findStandard(String(policyFormData.default_standard || ""))?.id || STANDARDS[0]?.id || ""}
                       onValueChange={(value) => setPolicyFormData((prev) => ({ ...prev, default_standard: value }))}
                     >
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {STANDARDS.map((standard) => (
-                          <SelectItem key={standard.id} value={standard.label}>
+                          <SelectItem key={standard.id} value={standard.id}>
                             {standard.label} · {standard.family}
                           </SelectItem>
                         ))}
@@ -819,11 +823,11 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                         return (
                           <label key={standard.id} className="flex items-center gap-2 text-sm">
                             <Checkbox
-                              checked={activeStandardLabels(complianceFormData.active_standards).includes(standard.label)}
+                              checked={activeStandardLabels(complianceFormData.active_standards).includes(standard.id) || activeStandardLabels(complianceFormData.active_standards).includes(standard.label)}
                               onCheckedChange={(value) => {
                                 const next = activeStandardLabels(complianceFormData.active_standards)
-                                  .filter((label) => label !== standard.label);
-                                if (value === true) next.push(standard.label);
+                                  .filter((entry) => entry !== standard.label && entry !== standard.id);
+                                if (value === true) next.push(standard.id);
                                 setComplianceFormData((prev) => ({ ...prev, active_standards: JSON.stringify(next) }));
                               }}
                             />

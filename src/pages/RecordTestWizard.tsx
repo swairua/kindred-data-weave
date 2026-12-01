@@ -21,7 +21,7 @@ import { registry } from "@/lib/testRegistry";
 import { toast } from "sonner";
 import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 import { confirmDemoProjectWrite } from "@/lib/demoMode";
-import { familyForTestKey, resolveStandard, availableStandards as availableStandardsFor, loadStandardPolicy } from "@/lib/standards";
+import { defaultActiveStandard, familyForTestKey, findStandard, resolveStandard, availableStandards as availableStandardsFor, loadStandardPolicy, standardIsActive } from "@/lib/standards";
 import { StandardSwitcher } from "@/components/StandardSwitcher";
 
 interface TestOption {
@@ -108,6 +108,7 @@ interface WizardState {
 }
 
 const STORAGE_KEY = "cransfield_record_wizard";
+const STEP_STORAGE_KEY = `${STORAGE_KEY}_step`;
 
 const emptyState: WizardState = {
   material: null,
@@ -214,7 +215,16 @@ const RecordTestWizard = () => {
     return defaults;
   });
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (initialMaterial !== null || initialTest !== null || projectIdFromParam !== null) return 0;
+    try {
+      const storedStep = Number(sessionStorage.getItem(STEP_STORAGE_KEY));
+      return Number.isInteger(storedStep) && storedStep >= 0 ? storedStep : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [, setStandardPolicyLoaded] = useState(false);
   const [pendingBackwardStep, setPendingBackwardStep] = useState<number | null>(null);
   const [projects, setProjects] = useState<ApiProjectRow[]>([]);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -238,6 +248,14 @@ const RecordTestWizard = () => {
       // Storage can be full or disabled; the draft simply is not persisted.
     }
   }, [state]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STEP_STORAGE_KEY, String(step));
+    } catch {
+      // Progress simply is not persisted when session storage is unavailable.
+    }
+  }, [step]);
 
   // Preload project from URL parameter when component mounts
   useEffect(() => {
@@ -346,12 +364,12 @@ const RecordTestWizard = () => {
   }, [testData.testDefinitions]);
 
   useEffect(() => {
-    if (testData.testDefinitionsLoading) return;
+    if (testData.testDefinitionsLoading || testData.testDefinitionsError) return;
     const selectedDefinition = testData.testDefinitions.find(
       (definition) => definition.test_key === state.testKey && definition.category === state.material,
     );
     const selectedDefinitionEnabled = !!selectedDefinition && selectedDefinition.enabled !== false && selectedDefinition.enabled !== 0;
-    if (state.testKey && !isInitialTestValid(state.material, state.testKey, selectedDefinitionEnabled, registry.hasTest(state.testKey))) {
+    if (state.testKey && selectedDefinition && !isInitialTestValid(state.material, state.testKey, selectedDefinitionEnabled, registry.hasTest(state.testKey))) {
       setState((prev) => ({ ...prev, material: null, testKey: null }));
       setStep(0);
       return;
@@ -385,7 +403,16 @@ const RecordTestWizard = () => {
   const projectStandardFamily = familyForTestKey(state.testKey) ?? "compressive";
   const availableStandards = availableStandardsFor(projectStandardFamily);
   // Load lab default + active-standard policy so the standard picker and fallbacks honour Settings.
-  useEffect(() => { void loadStandardPolicy(); }, []);
+  useEffect(() => {
+    void loadStandardPolicy().then(() => {
+      setStandardPolicyLoaded(true);
+      setState((prev) => {
+        if (prev.projectId !== null && prev.templateProjectId === null) return prev;
+        if (standardIsActive(projectStandardFamily, prev.standard)) return prev;
+        return { ...prev, standard: defaultActiveStandard(projectStandardFamily).label };
+      });
+    });
+  }, [projectStandardFamily]);
   const steps = useMemo(() => getSteps(state.testKey), [state.testKey]);
   const projectLoadKey = `${state.material ?? ""}:${state.testKey ?? ""}:${projectsReloadKey}`;
 
@@ -513,7 +540,7 @@ const RecordTestWizard = () => {
       projectName: "",
       clientName: "",
       projectDate: "",
-      standard: resolveStandard(familyForTestKey(state.testKey) ?? "compressive").label,
+      standard: defaultActiveStandard(familyForTestKey(state.testKey) ?? "compressive").label,
       contractor: "",
       county: "",
       submittedBy: "",
@@ -533,6 +560,10 @@ const RecordTestWizard = () => {
   };
 
   const handleCreateProject = async () => {
+    if (!standardIsActive(projectStandardFamily, state.standard)) {
+      toast.error("Choose an active engineering standard");
+      return;
+    }
     const hasRequiredFields = state.projectName.trim().length > 0
       && state.clientName.trim().length > 0
       && (!(isCompressiveStrengthTest || isGradingTest || isProctorTest) || (state.contractor.trim().length > 0 && state.county.trim().length > 0));
@@ -610,6 +641,10 @@ const RecordTestWizard = () => {
     && (!(isCompressiveStrengthTest || isGradingTest || isProctorTest) || (state.contractor.trim().length > 0 && state.county.trim().length > 0));
 
   const handleFinish = async () => {
+    if (state.templateProjectId !== null && !standardIsActive(projectStandardFamily, state.standard)) {
+      toast.error("Choose an active engineering standard");
+      return;
+    }
     let finalProjectId = state.projectId;
     let sourceProjectId: number | null = null;
 
@@ -730,6 +765,7 @@ const RecordTestWizard = () => {
     }
 
     sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STEP_STORAGE_KEY);
     toast.success(`Started ${tests.find((t) => t.key === state.testKey)?.name ?? "test"} record`);
     const fromExisting = finalProjectId !== null;
     const sourceParam = sourceProjectId !== null ? `&sourceProjectId=${sourceProjectId}` : "";
@@ -856,7 +892,7 @@ const RecordTestWizard = () => {
       projectName: p.name,
       clientName: p.client_name || "",
       projectDate: p.project_date || prev.projectDate,
-      standard: p.standard || prev.standard,
+      standard: p.standard || prev.standard || defaultActiveStandard(projectStandardFamily).label,
       contractor: "",
       county: "",
     }));
@@ -1265,7 +1301,7 @@ const RecordTestWizard = () => {
                         <StandardSwitcher
                           family={projectStandardFamily}
                           value={state.standard}
-                          projectId={state.projectId}
+                          projectId={state.templateProjectId === null ? state.projectId : null}
                           onChange={(label) => { update("standard", label); testData.updateProjectMetadata({ standard: label }); }}
                         />
                       </div>
@@ -1589,11 +1625,14 @@ const RecordTestWizard = () => {
 
               <div className="space-y-2">
                 <Label htmlFor="new-project-standard">Engineering standard</Label>
-                <Select value={state.standard || availableStandards[0]?.label} onValueChange={(value) => update("standard", value)}>
+                <Select value={findStandard(state.standard, projectStandardFamily)?.id || availableStandards[0]?.id} onValueChange={(id) => {
+                  const standard = availableStandards.find((option) => option.id === id);
+                  if (standard) update("standard", standard.label);
+                }}>
                   <SelectTrigger id="new-project-standard"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {availableStandards.map((standard) => (
-                      <SelectItem key={standard.id} value={standard.label}>{standard.label}</SelectItem>
+                      <SelectItem key={standard.id} value={standard.id}>{standard.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -1713,7 +1752,7 @@ const RecordTestWizard = () => {
               <Button type="button" variant="outline" onClick={cancelNewProject} disabled={isCreatingProject}>
                 Cancel
               </Button>
-              <Button type="button" onClick={handleCreateProject} disabled={!canCreateProject || isCreatingProject}>
+              <Button type="button" onClick={handleCreateProject} disabled={!canCreateProject || !standardIsActive(projectStandardFamily, state.standard) || isCreatingProject}>
                 {isCreatingProject ? "Creating…" : "Create project"}
               </Button>
             </DialogFooter>

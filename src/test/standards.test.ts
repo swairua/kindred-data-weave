@@ -6,14 +6,20 @@ vi.mock("@/lib/imageUtils", () => ({ fetchAdminImagesAsBase64: vi.fn().mockResol
 import {
   effortForStandard,
   familyForTestKey,
+  availableStandards,
   findStandard,
+  loadStandardPolicy,
+  resetStandardPolicyCache,
   resolveStandard,
   STANDARDS,
 } from "@/lib/standards";
+import { readRecord } from "@/lib/api";
 import { groupVerdict } from "@/lib/compressiveCalculations";
 import { emptyProctorRecord } from "@/lib/proctorRecords";
 
 describe("engineering standards", () => {
+  beforeEach(() => resetStandardPolicyCache());
+
   it("resolves a standard per family with lab-policy fallback", () => {
     expect(resolveStandard("compressive", "ASTM C39").id).toBe("ASTM_C39");
     expect(resolveStandard("compressive", "BS 1377-2", "BS EN 12390-3").id).toBe("BS_EN_12390_3");
@@ -21,6 +27,15 @@ describe("engineering standards", () => {
     expect(familyForTestKey("proctor")).toBe("proctor");
     expect(familyForTestKey("cmp")).toBe("proctor");
     expect(familyForTestKey("coring")).toBeNull();
+  });
+
+  it("filters standards to the configured active IDs without reopening empty families", async () => {
+    vi.mocked(readRecord).mockImplementation(async (table) => ({
+      data: table === "compliance_settings" ? { active_standards: '["ASTM_C39"]' } : {},
+    } as never));
+    await loadStandardPolicy();
+    expect(availableStandards("compressive").map((standard) => standard.id)).toEqual(["ASTM_C39"]);
+    expect(availableStandards("proctor")).toEqual([]);
   });
 
   it("matches the canonical labels stored in settings and projects", () => {

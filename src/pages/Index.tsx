@@ -770,6 +770,7 @@ const Index = ({ initialTab }: IndexProps) => {
       date: today,
       currentProjectId,
       projectDate,
+      standard: testData.projectMetadata.standard,
       labOrganization: testData.projectMetadata.labOrganization,
       dateReported: testData.projectMetadata.dateReported,
       checkedBy: testData.projectMetadata.checkedBy,

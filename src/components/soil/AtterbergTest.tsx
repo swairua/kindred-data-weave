@@ -1775,8 +1775,8 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         saveStatus={saveStatus}
         lastSavedAt={lastSavedAt}
         lastSaveError={lastSaveError}
-        recordButtonLabel={computedRecords.length === 0 && !project.projectName ? "Start Recording" : undefined}
-        onRecordClick={computedRecords.length === 0 && !project.projectName ? handleStartRecording : undefined}
+        recordButtonLabel={hydrated && !recordsLoadError && computedRecords.length === 0 ? project.projectName ? "Add record" : "Start Recording" : undefined}
+        onRecordClick={hydrated && !recordsLoadError && computedRecords.length === 0 ? project.projectName ? addRecord : handleStartRecording : undefined}
       >
       <div className="space-y-3 print:space-y-2">
 

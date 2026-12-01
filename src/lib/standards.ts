@@ -130,13 +130,26 @@ export const loadStandardPolicy = async (): Promise<LabStandardPolicy> => {
 /** Resets the cached policy (tests / after Settings save). */
 export const resetStandardPolicyCache = (): void => { cachedPolicy = {}; };
 
+export const standardIsActive = (family: StandardFamily, value?: string | null): boolean => {
+  const standard = findStandard(value, family);
+  if (!standard) return false;
+  const active = cachedPolicy.activeStandards;
+  return !active?.length || active.includes(standard.id) || active.includes(standard.label);
+};
+
+export const defaultActiveStandard = (family: StandardFamily): StandardDefinition => {
+  const preferred = resolveStandard(family);
+  return standardIsActive(family, preferred.id)
+    ? preferred
+    : availableStandards(family)[0] ?? preferred;
+};
+
 /** Standards offered for a family, restricted to active_standards when the admin configured any. */
 export const availableStandards = (family: StandardFamily): StandardDefinition[] => {
   const all = STANDARDS.filter((s) => s.family === family);
   const active = cachedPolicy.activeStandards;
   if (!active || active.length === 0) return all;
-  const filtered = all.filter((s) => active.includes(s.label) || active.includes(s.id));
-  return filtered.length ? filtered : all;
+  return all.filter((s) => active.includes(s.id) || active.includes(s.label));
 };
 
 /** Reads the write-only settings the lab admin already edits in Settings. */

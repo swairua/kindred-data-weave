@@ -165,6 +165,16 @@ describe("ProjectOverview", () => {
     expect(await screen.findByTestId("current-location")).toHaveTextContent("/tests?projectId=42#atterberg");
   });
 
+  it("offers an add-test action inside the empty project state", async () => {
+    overviewMocks.listRecords.mockResolvedValue({ data: [] });
+    renderOverview();
+
+    expect(await screen.findByText("No tests recorded yet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add Atterberg test" }));
+
+    expect(await screen.findByTestId("current-location")).toHaveTextContent("/tests?projectId=42#atterberg");
+  });
+
   it("offers a blank PSD record from a grading project even when one is already saved", async () => {
     overviewMocks.fetchFullProject.mockResolvedValue({ ...project, test_type: "grading" });
     overviewMocks.listRecords.mockResolvedValue({
