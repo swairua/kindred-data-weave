@@ -369,7 +369,7 @@ const RecordTestWizard = () => {
       (definition) => definition.test_key === state.testKey && definition.category === state.material,
     );
     const selectedDefinitionEnabled = !!selectedDefinition && selectedDefinition.enabled !== false && selectedDefinition.enabled !== 0;
-    if (state.testKey && !isInitialTestValid(state.material, state.testKey, selectedDefinitionEnabled, registry.hasTest(state.testKey))) {
+    if (state.testKey && selectedDefinition && !isInitialTestValid(state.material, state.testKey, selectedDefinitionEnabled, registry.hasTest(state.testKey))) {
       setState((prev) => ({ ...prev, material: null, testKey: null }));
       setStep(0);
       return;

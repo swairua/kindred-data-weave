@@ -95,6 +95,22 @@ describe("RecordTestWizard selection flow", () => {
     expect(await screen.findByRole("heading", { name: "Which project is this for?" })).toBeInTheDocument();
   });
 
+  it("does not send a restored step back to Material when a test definition is temporarily absent", async () => {
+    sessionStorage.setItem("cransfield_record_wizard", JSON.stringify({ material: "soil", testKey: "proctor" }));
+    sessionStorage.setItem("cransfield_record_wizard_step", "2");
+    const definitions = wizardMocks.testDefinitions;
+    wizardMocks.testDefinitions = [];
+
+    try {
+      renderWizard("/record");
+      expect(await screen.findByRole("heading", { name: "Which project is this for?" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Step 3: Project" })).toHaveAttribute("aria-current", "step");
+    } finally {
+      cleanup();
+      wizardMocks.testDefinitions = definitions;
+    }
+  });
+
   it("uses the URL test and project instead of a conflicting saved draft", async () => {
     sessionStorage.setItem("cransfield_record_wizard", JSON.stringify({
       material: "soil",
