@@ -148,6 +148,15 @@ const LogConsignment = () => {
         setDefsLoaded(true);
         if (rcNo && rcNo !== "new") {
           const match = rows.find((r) => r.rcNo === decodeURIComponent(rcNo));
+          const projectId = match?.projectId ?? match?.projectIds?.[0];
+          if (match && (match.processedAt || projectId || match.status === "processed")) {
+            if (projectId) navigate(`/projects/${projectId}`, { replace: true });
+            else {
+              toast.info("This consignment has already been processed");
+              navigate("/reception", { replace: true });
+            }
+            return;
+          }
           if (match) setDraft({ ...match, transportChecks: match.transportChecks ?? {} });
         } else {
           const fresh = emptyReceptionConsignment(nextRcNo(rows.map((r) => r.rcNo)));
