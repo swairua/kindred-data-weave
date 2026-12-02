@@ -394,7 +394,9 @@ const LogConsignment = () => {
                       id="lc-received"
                       type="datetime-local"
                       value={draft.receivedAt}
-                      onChange={(e) => patchDraft({ receivedAt: e.target.value })}
+                      readOnly
+                      aria-readonly="true"
+                      className="read-only:cursor-not-allowed read-only:bg-muted"
                     />
                   </div>
 

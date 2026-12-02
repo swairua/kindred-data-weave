@@ -176,6 +176,11 @@ export const emptyReceptionSample = (labId: string): ReceptionSampleInput => ({
   tests: [],
 });
 
+const localDateTime = (date: Date): string => {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 /** A blank consignment draft matching the wizard defaults. */
 export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInput => ({
   rcNo,
@@ -185,7 +190,7 @@ export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInp
   clientRef: "",
   deliveredBy: "",
   vehicleReg: "",
-  receivedAt: new Date().toISOString().slice(0, 16),
+  receivedAt: localDateTime(new Date()),
   methodSet: "BS 1377-2:2022",
   receivedBy: "",
   storagePlan: "Auto by type",
