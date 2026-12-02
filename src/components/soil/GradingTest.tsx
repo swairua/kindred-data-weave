@@ -99,6 +99,7 @@ interface ApiTestResultRow {
   id: number;
   project_id: number;
   test_key: string;
+  sample_label?: string | null;
   payload_json?: unknown;
   created_at?: string;
   updated_at?: string;
@@ -597,6 +598,21 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
     if (massBalanceMessage) {
       setError(massBalanceMessage);
       throw new Error(massBalanceMessage);
+    }
+    const sampleLabel = record.label.trim();
+    if (sampleLabel && projectId) {
+      const existing = await listRecords<ApiTestResultRow>("test_results", { limit: 5000 });
+      const duplicate = existing.data.find((row) =>
+        Number(row.project_id) === Number(projectId)
+        && row.test_key === "grading"
+        && Number(row.id) !== recordId
+        && (row.sample_label ?? "").trim().toLowerCase() === sampleLabel.toLowerCase());
+      if (duplicate) {
+        const message = `Sample ID "${sampleLabel}" is already used in this project. Give each record a unique Sample ID.`;
+        setError(message);
+        toast.error(message);
+        throw new Error(message);
+      }
     }
     setSaveStatus("saving");
     setError(null);

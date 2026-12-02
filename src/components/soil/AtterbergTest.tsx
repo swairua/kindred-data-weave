@@ -1344,6 +1344,19 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   );
 
   const handleSave = useCallback(async () => {
+    const seenSampleIds = new Map<string, string>();
+    for (const record of persistedState.records) {
+      const sampleId = record.label?.trim().toLowerCase();
+      if (!sampleId) continue;
+      if (seenSampleIds.has(sampleId)) {
+        toast.error(`Sample ID "${record.label.trim()}" is already used in this project. Give each record a unique Sample ID.`);
+        setSaveStatus("error");
+        setLastSaveError(`Duplicate Sample ID: ${record.label.trim()}`);
+        return;
+      }
+      seenSampleIds.set(sampleId, record.id);
+    }
+
     // Track save state for UI feedback (no longer blocking concurrent saves)
     // The API layer already has retry logic with backoff to handle multiple concurrent requests
     isSavingRef.current = true;
