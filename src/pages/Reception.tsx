@@ -18,6 +18,7 @@ import {
   getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
   isSampleOnHold,
+  receptionTestCodeToTestType,
   sampleTypeTag,
   type ReceptionConsignmentInput,
 } from "@/lib/reception";
@@ -65,6 +66,7 @@ const Reception = () => {
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [selectedForProcess, setSelectedForProcess] = useState<ReceptionConsignmentRow | null>(null);
   const [selectedTestType, setSelectedTestType] = useState<string>("");
+  const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
 
   const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentRow) => {
     e.stopPropagation();
@@ -73,6 +75,14 @@ const Reception = () => {
       return;
     }
     const recommended = getPrimaryTestTypeFromConsignment(consignment);
+    const overrides: Record<string, string> = {};
+    for (const sample of consignment.samples || []) {
+      for (const code of sample.tests || []) {
+        const type = receptionTestCodeToTestType(code);
+        if (type) overrides[`${sample.labId}:${code}`] = type;
+      }
+    }
+    setSampleTypeOverrides(overrides);
     setSelectedForProcess(consignment);
     setSelectedTestType(recommended);
     setProcessDialogOpen(true);
@@ -82,7 +92,7 @@ const Reception = () => {
     if (!selectedForProcess) return;
     setProcessing(selectedForProcess.rcNo);
     try {
-      const res = await processReceptionToProject(selectedForProcess, selectedTestType);
+      const res = await processReceptionToProject(selectedForProcess, selectedTestType, undefined, sampleTypeOverrides);
       toast.success(`Created project #${res.projectId} from ${selectedForProcess.rcNo}`);
       try {
         const rows = await listReceptionConsignments();
@@ -553,11 +563,46 @@ const Reception = () => {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="text-sm">
-            <p className="font-medium mb-1">Detected test codes</p>
-            <p className="text-muted-foreground">
-              {selectedForProcess?.samples?.flatMap(s => s.tests || []).filter((v,i,a) => a.indexOf(v)===i).join(", ") || "None"}
-            </p>
+          <div className="space-y-2">
+            <p className="font-medium mb-1">Sample → test mapping</p>
+            <div className="max-h-64 overflow-y-auto rounded border">
+              <table className="w-full text-xs">
+                <thead className="bg-muted/50">
+                  <tr><th className="p-2 text-left">Lab ID</th><th className="p-2 text-left">Client mark</th><th className="p-2 text-left">Code</th><th className="p-2 text-left">Target test</th></tr>
+                </thead>
+                <tbody>
+                  {(selectedForProcess?.samples || []).flatMap((sample) =>
+                    (sample.tests || []).map((code) => {
+                      const key = `${sample.labId}:${code}`;
+                      return (
+                        <tr key={key} className="border-t">
+                          <td className="p-2 font-mono">{sample.labId}</td>
+                          <td className="p-2">{sample.clientMark || "—"}</td>
+                          <td className="p-2">{code}</td>
+                          <td className="p-1">
+                            <Select
+                              value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
+                              onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
+                            >
+                              <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
+                                  <SelectItem key={type} value={type}>{type}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                        </tr>
+                      );
+                    }),
+                  )}
+                </tbody>
+              </table>
+              {(selectedForProcess?.samples || []).length === 0 && (
+                <p className="p-3 text-muted-foreground">No samples on this consignment.</p>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">Each mapped row becomes a sample record in the new project.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="project-type">Project type</Label>

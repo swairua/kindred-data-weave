@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
+import { TestAccordionProvider, useTestAccordion } from "@/context/TestAccordionContext";
 import GradingTest from "@/components/soil/GradingTest";
 import ProctorTest from "@/components/soil/ProctorTest";
 
@@ -94,6 +95,21 @@ const choosePdfExport = async () => {
 /** Clicks the grading PDF button; it exports straight away with no selection dialog. */
 const choosePsdPdfExport = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "PDF" }));
+};
+
+/** Grading renders inside a TestSection; open its accordion before asserting contents. */
+const OpenGradingSection = () => {
+  const { setOpenTestKey } = useTestAccordion();
+  useEffect(() => setOpenTestKey("grading"), [setOpenTestKey]);
+  return null;
+};
+
+const renderGrading = () => {
+  render(createElement(
+    MemoryRouter,
+    null,
+    createElement(TestAccordionProvider, null, createElement(OpenGradingSection), createElement(GradingTest, { testKey: "grading" })),
+  ));
 };
 
 describe("Proctor PDF export", () => {
@@ -210,6 +226,7 @@ describe("Proctor PDF export", () => {
     expect(screen.queryByText("Excel")).not.toBeInTheDocument();
     expect(screen.queryByText("CSV")).not.toBeInTheDocument();
   });
+});
 
 describe("Particle Size Distribution PDF export", () => {
   it("keeps the chart, the signature details and the results summary in the report", async () => {
@@ -239,7 +256,7 @@ describe("Particle Size Distribution PDF export", () => {
       },
     }];
 
-    render(createElement(MemoryRouter, null, createElement(GradingTest, { testKey: "grading" })));
+    renderGrading();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     expect(document.getElementById("grading-chart")).not.toBeNull();
 
@@ -299,7 +316,7 @@ describe("Particle Size Distribution PDF export", () => {
       },
     }];
 
-    render(createElement(MemoryRouter, null, createElement(GradingTest, { testKey: "grading" })));
+    renderGrading();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     await choosePsdPdfExport();
 
@@ -310,5 +327,4 @@ describe("Particle Size Distribution PDF export", () => {
     expect(payload.preparationFinesPercentage).toBeCloseTo((17.12 / 117.12) * 100, 5);
     expect((payload.record as { samplePreparation: { washedOvenDryMass: string } }).samplePreparation.washedOvenDryMass).toBe("100.00");
   });
-});
 });

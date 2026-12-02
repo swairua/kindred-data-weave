@@ -10,6 +10,8 @@ import {
   nextLabId,
   nextRcNo,
   receptionSummary,
+  receptionTestCodeToTestType,
+  getPrimaryTestTypeFromConsignment,
   sampleTypeTag,
   type ReceptionConsignmentInput,
 } from "@/lib/reception";
@@ -138,6 +140,27 @@ describe("emptyReceptionConsignment", () => {
     const fresh = emptyReceptionConsignment("RC-26-0419");
     expect(fresh.status).toBe("draft");
     expect(fresh.samples).toEqual([]);
+  });
+});
+
+describe("reception test-code mapping", () => {
+  it("maps compaction codes to Proctor, not compressive", () => {
+    expect(receptionTestCodeToTestType("CMP")).toBe("proctor");
+    expect(receptionTestCodeToTestType("MC")).toBe("proctor");
+  });
+
+  it("maps Atterberg and soil families to real test types", () => {
+    expect(receptionTestCodeToTestType("ATT")).toBe("atterberg");
+    expect(receptionTestCodeToTestType("PSD")).toBe("grading");
+    expect(receptionTestCodeToTestType("HYD")).toBe("grading");
+    expect(receptionTestCodeToTestType("CBR")).toBe("grading");
+    expect(receptionTestCodeToTestType("CHEM")).toBe("grading");
+  });
+
+  it("recommends Proctor for compaction-led consignments", () => {
+    const c = mockFullConsignment();
+    c.samples = [{ ...emptyReceptionSample("26-0418/01"), tests: ["CMP", "MC"] }];
+    expect(getPrimaryTestTypeFromConsignment(c)).toBe("proctor");
   });
 });
 

@@ -3,6 +3,7 @@ import { consignmentIsOnHold, getPrimaryTestTypeFromConsignment, getTestTypesFro
 import { emitReceptionLoad } from "@/lib/receptionEvents";
 import { type ApiCompressiveTestRow, type ApiTestDefinitionRow } from "@/types/api";
 import { emitAuthLost } from "@/lib/authEvents";
+import { fetchStandardPolicy, familyForTestKey, resolveStandard } from "@/lib/standards";
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 
@@ -730,7 +731,7 @@ export const listAllRecords = async <T>(
 /** Reception consignments persist server-side once the table ships, localStorage until then. */
 const RECEPTION_STORAGE_KEY = "cransfield_reception_consignments_v1";
 
-type ConsignmentLegacyFields = { project_id?: number | null; _compressiveTestId?: number };
+type ConsignmentLegacyFields = { project_id?: number | null; processed_at?: string | null; _compressiveTestId?: number };
 
 export const listReceptionConsignments = async (): Promise<ReceptionConsignmentInput[]> => {
   try {
@@ -1275,100 +1276,124 @@ export const processReceptionToProject = async (
   consignment: ReceptionConsignmentInput,
   overrideTestType?: string,
   coringRecord?: Record<string, unknown>,
+  sampleTypeOverrides?: Record<string, string>,
 ): Promise<{
   projectId: number;
-  testResultIds: Record<string, number>;
+  testResultIds: Record<string, Record<string, number>>;
 }> => {
   if (!consignment) throw new Error("No consignment provided");
-  if (consignment.projectId || consignment.processedAt) {
+  const legacy = consignment as ReceptionConsignmentInput & ConsignmentLegacyFields;
+  if (consignment.projectId || legacy.project_id || consignment.processedAt || legacy.processed_at) {
     throw new Error("This consignment has already been processed into a project");
   }
 
   const testType = overrideTestType || getPrimaryTestTypeFromConsignment(consignment);
+  const policy = await fetchStandardPolicy().catch(() => ({}));
+  const standard = resolveStandard(familyForTestKey(testType) ?? "atterberg", consignment.methodSet, policy.defaultStandard).label;
   const projectPayload: Record<string, unknown> = {
     name: consignment.project || consignment.jobNo || consignment.rcNo,
     client_name: consignment.client || "",
     project_date: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : null,
     test_type: testType,
+    standard,
     contractor: consignment.deliveredBy || "",
-    county: "",
+    county: consignment.county || "",
     submitted_by: consignment.receivedBy || "",
     date_submitted: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : null,
   };
 
-  const projectResp = await createRecord<{ id: number }>("projects", projectPayload);
-  const projectId = projectResp.data?.id;
-  if (!projectId) throw new Error("Failed to create project from reception");
+  const createdResultIds: number[] = [];
+  let projectId: number | null = null;
+  const rollback = async () => {
+    await Promise.all(createdResultIds.map((id) => deleteRecord("test_results", id).catch(() => {})));
+    if (projectId !== null) await deleteRecord("projects", projectId).catch(() => {});
+  };
 
-  // Fan out per (sample × test-type) instead of picking a single "primary". Before this
-  // change, mixed consignments (cube + grading + atterberg) silently dropped every type
-  // except the heuristic primary, leaving the project with far fewer test_results than the
-  // samples actually expected.
-  const testResultIds: Record<string, number> = {};
+  try {
+    const projectResp = await createRecord<{ id: number }>("projects", projectPayload);
+    projectId = projectResp.data?.id ?? null;
+    if (!projectId) throw new Error("Failed to create project from reception");
 
-  // Map a sample's test code list into its resolved test types. A sample can declare
-  // several tests; each resolved type produces its own test_results row.
-  const resolvedTypes = new Set<string>();
-  for (const sample of consignment.samples || []) {
-    for (const code of sample.tests || []) {
-      const candidate = receptionTestCodeToTestType(code);
-      if (candidate) resolvedTypes.add(candidate);
-    }
-  }
-  // If no sample contributes a resolvable test code, fall back to the heuristic on the whole consignment.
-  if (resolvedTypes.size === 0) resolvedTypes.add(testType);
-
-  const categoryOfType = (type: string): "concrete" | "soil" => (type === "compressive" ? "concrete" : "soil");
-
-  // Coring: keep the existing branch + rollback behaviour because the coring flow depends on it.
-  if (resolvedTypes.has("coring") || testType === "coring") {
-    if (coringRecord) {
-      try {
-        const tr = await createRecord<{ id: number }>("test_results", {
-          name: "Concrete Coring",
-          category: "concrete",
-          status: "in-progress",
-          data_points: 0,
-          ...coringRecord,
-          project_id: projectId,
-          test_key: "coring",
-        });
-        if (tr.data?.id) testResultIds.coring = tr.data.id;
-      } catch (error) {
-        await deleteRecord("projects", projectId).catch((rollbackError) =>
-          console.warn("[API] Failed to roll back project after Coring test failure", rollbackError),
-        );
-        throw error;
+    // Every sample×test pair becomes a real test_results row carrying a sample record
+    // in its payload, so multi-sample consignments auto-map into the new project.
+    const testResultIds: Record<string, Record<string, number>> = {};
+    const pairs: Array<{ sample: ReceptionSampleInput; code: string; type: string }> = [];
+    for (const sample of consignment.samples || []) {
+      for (const code of sample.tests || []) {
+        const key = `${sample.labId}:${code}`;
+        const type = sampleTypeOverrides?.[key] || receptionTestCodeToTestType(code);
+        if (type) pairs.push({ sample, code, type });
       }
     }
-  }
-
-  for (const sample of consignment.samples || []) {
-    if (!sample.tests || sample.tests.length === 0) continue;
-    for (const code of sample.tests) {
-      const t = receptionTestCodeToTestType(code);
-      if (!t) continue; // unknown code — surfaced to the caller via getPrimaryTestTypeFromConsignment fallback rather than silently drop the project
-      try {
-        const tr = await createRecord<{ id: number }>("test_results", {
-          project_id: projectId,
-          test_key: t,
-          sample_key: sample.labId,
-          sample_label: sample.clientMark,
-          sample_depth: sample.depthLabel,
-          name: `${t} - ${sample.labId}`,
-          category: categoryOfType(t),
-          status: "in-progress",
-          data_points: 0,
-        });
-        if (tr.data?.id) testResultIds[sample.labId] = tr.data.id;
-      } catch (e) {
-        console.warn("[API] Failed to create test_result for sample/type", sample.labId, t, e);
-      }
+    if (pairs.length === 0 && testType && consignment.samples?.[0]) {
+      pairs.push({ sample: consignment.samples[0], code: "DEFAULT", type: testType });
     }
-  }
 
-  if (resolvedTypes.has("compressive")) {
-    try {
+    const sampleRecord = (sample: ReceptionSampleInput) => ({
+      id: sample.labId,
+      title: sample.clientMark || sample.labId,
+      label: sample.clientMark || sample.labId,
+      note: sample.condition && sample.condition !== "Intact" ? sample.condition : "",
+      isExpanded: true,
+      tests: [],
+      results: {},
+      sampleNumber: sample.labId,
+      sampleDepth: sample.depthLabel,
+      sampleType: sample.sampleType,
+      container: sample.container,
+      dateTested: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : "",
+      testedBy: consignment.receivedBy || "",
+    });
+
+    const categoryOfType = (type: string): "concrete" | "soil" => (type === "compressive" ? "concrete" : "soil");
+
+    for (const { sample, type } of pairs) {
+      const tr = await createRecord<{ id: number }>("test_results", {
+        project_id: projectId,
+        test_key: type,
+        sample_key: sample.labId,
+        sample_label: sample.clientMark,
+        sample_depth: sample.depthLabel,
+        name: `${type} - ${sample.labId}`,
+        category: categoryOfType(type),
+        status: "in-progress",
+        data_points: 0,
+        payload_json: {
+          test: { testKey: type, dataPoints: 0 },
+          project: {
+            name: projectPayload.name,
+            clientName: projectPayload.client_name,
+            projectName: projectPayload.name,
+            dateReported: null,
+            checkedBy: null,
+            records: [sampleRecord(sample)],
+          },
+          rows: [],
+        },
+      });
+      const id = tr.data?.id;
+      if (!id) throw new Error(`Failed to create ${type} result for sample ${sample.labId}`);
+      createdResultIds.push(id);
+      (testResultIds[sample.labId] ??= {})[type] = id;
+    }
+
+    if (testType === "coring" && coringRecord) {
+      const tr = await createRecord<{ id: number }>("test_results", {
+        name: "Concrete Coring",
+        category: "concrete",
+        status: "in-progress",
+        data_points: 0,
+        ...coringRecord,
+        project_id: projectId,
+        test_key: "coring",
+      });
+      const id = tr.data?.id;
+      if (!id) throw new Error("Failed to create coring result");
+      createdResultIds.push(id);
+      (testResultIds["coring"] ??= {})["coring"] = id;
+    }
+
+    if (pairs.some((pair) => pair.type === "compressive")) {
       const ct = await createRecord<{ id: number }>("compressive_tests", {
         project_id: projectId,
         test_key: "compressive",
@@ -1376,23 +1401,26 @@ export const processReceptionToProject = async (
         lab_ref: consignment.rcNo,
         status: "not-started",
       });
-      (consignment as ReceptionConsignmentInput & ConsignmentLegacyFields)._compressiveTestId = ct.data?.id;
-    } catch (e) {
-      console.warn("[API] Failed to create compressive_tests", e);
+      legacy._compressiveTestId = ct.data?.id;
     }
+
+    const processedConsignment: ReceptionConsignmentInput = {
+      ...consignment,
+      projectId,
+      projectIds: [projectId],
+      status: "processed",
+      processedAt: new Date().toISOString(),
+    };
+    await saveReceptionConsignment(processedConsignment);
+    return { projectId, testResultIds };
+  } catch (error) {
+    // Never leave a half-processed project and never mark the consignment processed.
+    await rollback();
+    throw error;
   }
-
-  const processedConsignment: ReceptionConsignmentInput = {
-    ...consignment,
-    projectId,
-    projectIds: [projectId],
-    status: "processed",
-    processedAt: new Date().toISOString(),
-  };
-
-  await saveReceptionConsignment(processedConsignment);
-  return { projectId, testResultIds };
 };
+
+
 
 export const logoutUser = async () => {
   const timestamp = new Date().toISOString();

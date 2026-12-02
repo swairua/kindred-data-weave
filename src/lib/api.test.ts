@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildApiUrl, createRecord, fetchCurrentUser, getSessionToken, listAllRecords, listReceptionFieldDefinitions, listReceptionPhotos, listRecords, readRecord, setSessionToken } from "@/lib/api";
+import { buildApiUrl, createRecord, fetchCurrentUser, getSessionToken, listAllRecords, listReceptionFieldDefinitions, listReceptionPhotos, listRecords, processReceptionToProject, readRecord, setSessionToken } from "@/lib/api";
+import { emptyReceptionConsignment, emptyReceptionSample } from "@/lib/reception";
 
 const fetchMock = vi.fn();
 
@@ -249,5 +250,49 @@ describe("reception API response mapping", () => {
       v: "2026-06-13 10:00:00",
     }));
     expect(photos[0].filePath).not.toContain(window.location.origin);
+  });
+});
+
+describe("processReceptionToProject", () => {
+  it("maps every multi-sample Atterberg intake into a project sample record", async () => {
+    let nextId = 100;
+    fetchMock.mockImplementation(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      const action = url.searchParams.get("action");
+      if (action === "read") return response(200, { data: { id: 1, default_standard: null, active_standards: null } });
+      if (action === "list") return response(200, { data: [] });
+      if (action === "create") return response(200, { data: { id: nextId++ }, last_saved_at: "2026-11-27 10:00:00" });
+      return response(200, { data: {} });
+    });
+
+    const consignment = emptyReceptionConsignment("RC-MULTI-1");
+    consignment.client = "TEST CLIENT";
+    consignment.project = "TEST PROJECT";
+    consignment.samples = ["01", "02", "03"].map((n) => ({
+      ...emptyReceptionSample(`26-0419/${n}`),
+      clientMark: `BH-${n}`,
+      tests: ["ATT"],
+    }));
+
+    const result = await processReceptionToProject(consignment);
+    expect(result.testResultIds["26-0419/01"].atterberg).toBeGreaterThan(0);
+    expect(result.testResultIds["26-0419/02"].atterberg).toBeGreaterThan(0);
+    expect(result.testResultIds["26-0419/03"].atterberg).toBeGreaterThan(0);
+
+    const created = fetchMock.mock.calls.filter((call) => {
+      const url = new URL(call[0]);
+      if (url.searchParams.get("action") !== "create") return false;
+      const body = call[1]?.body ? JSON.parse(call[1].body as string) as Record<string, unknown> : {};
+      return body.table === "test_results";
+    });
+    expect(created).toHaveLength(3);
+    for (const call of created) {
+      const body = JSON.parse(call[1].body as string) as Record<string, unknown>;
+      const record = (body.data ?? body) as Record<string, unknown>;
+      const payload = record.payload_json as { project: { records: Array<{ id: string; sampleNumber: string }> } };
+      expect(payload.project.records).toHaveLength(1);
+      expect(payload.project.records[0].id).toMatch(/^26-0419\//);
+      expect(payload.project.records[0].sampleNumber).toBe(payload.project.records[0].id);
+    }
   });
 });

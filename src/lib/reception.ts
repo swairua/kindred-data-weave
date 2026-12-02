@@ -290,9 +290,14 @@ export const consignmentMaterial = (consignment: ReceptionConsignmentInput): str
 /** Material column of the dashboard table, derived from the sample types. */
 export const receptionTestCodeToTestType = (code: string): "compressive" | "atterberg" | "grading" | "proctor" | null => {
   switch (code) {
+    // CMP is Compaction (Proctor) in the reception matrix, not concrete cubes.
     case "CMP":
-      return "compressive";
+    case "MC":
+      return "proctor";
     case "ATT":
+      return "atterberg";
+    // UU triaxial and oedometer consolidation are soil-strength tests; no dedicated
+    // registered type exists yet, so they are grouped with the soil classification family.
     case "UU":
     case "CON":
       return "atterberg";
@@ -300,8 +305,6 @@ export const receptionTestCodeToTestType = (code: string): "compressive" | "atte
     case "HYD":
     case "CBR":
     case "CHEM":
-      return "grading";
-    case "MC":
       return "grading";
     default:
       return null;
@@ -326,8 +329,8 @@ export const getPrimaryTestTypeFromConsignment = (consignment: ReceptionConsignm
       codes.add(code);
     }
   }
-  if (codes.has("CMP")) return "compressive";
   if (codes.has("ATT") || codes.has("UU") || codes.has("CON")) return "atterberg";
-  if (codes.has("PSD") || codes.has("HYD") || codes.has("CBR") || codes.has("CHEM") || codes.has("MC")) return "grading";
+  if (codes.has("CMP") || codes.has("MC")) return "proctor";
+  if (codes.has("PSD") || codes.has("HYD") || codes.has("CBR") || codes.has("CHEM")) return "grading";
   return "atterberg";
 };
