@@ -362,10 +362,12 @@ describe("Log consignment wizard", () => {
 
     await screen.findByText(/RC-26-0419/);
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    // Step navigation is validation-gated: moving to tests with no client stops
+    // on the client step and surfaces its error; no Receive action is reachable.
     fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Receive ·/ }));
 
     expect(await screen.findByText("Client is required.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Receive ·/ })).not.toBeInTheDocument();
     expect(receptionMocks.saveReceptionConsignment).not.toHaveBeenCalled();
   });
 
@@ -422,8 +424,13 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    // Step 1 must be valid before the wizard will open Client/project.
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     expect(screen.getByRole("button", { name: "Add consignment photos" })).toBeInTheDocument();
+    // Step navigation is validation-gated; step 2 needs client + delivered by.
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
 
     const addCustomInput = (area: string) => {
       fireEvent.click(screen.getByRole("button", { name: `Add ${area} custom input` }));
@@ -436,6 +443,8 @@ describe("Log consignment wizard", () => {
     };
     expect(screen.queryByRole("button", { name: "Add consignment custom input" })).not.toBeInTheDocument();
     addCustomInput("transport");
+    // Step 3 needs a sample mark before tests can be reached.
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     addCustomInput("sample");
     fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
