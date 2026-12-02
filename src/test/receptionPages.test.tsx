@@ -195,11 +195,58 @@ describe("Log consignment wizard", () => {
     expect(screen.queryByRole("button", { name: /Receive ·/ })).not.toBeInTheDocument();
   });
 
+  it("blocks step one until a received material is selected", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Select at least one material received.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Received materials/ })).toHaveAttribute("aria-current", "step");
+
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("blocks step two and highlights missing client details", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByLabelText("Client")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Client is required.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("blocks step three and highlights missing sample details", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByPlaceholderText("BH07-D1")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Sample 1 needs a client mark.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sample details & due dates/ })).toHaveAttribute("aria-current", "step");
+  });
+
   it("shows sample details in step three and the summary in step four", async () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     expect(screen.queryByText("Summary")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "3 · Sample details and due dates" })).not.toBeInTheDocument();
 
@@ -207,6 +254,7 @@ describe("Log consignment wizard", () => {
     expect(screen.getByRole("heading", { name: "3 · Sample details and due dates" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Lab ID" })).not.toBeInTheDocument();
     expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
     expect(screen.getByRole("heading", { name: "4 · Which tests to be conducted" })).toBeInTheDocument();
@@ -220,6 +268,8 @@ describe("Log consignment wizard", () => {
     await screen.findByText(/RC-26-0419/);
     fireEvent.click(screen.getByRole("button", { name: "Concrete cubes" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.click(screen.getAllByRole("combobox")[0]);
     fireEvent.click(await screen.findByRole("option", { name: "Concrete cubes" }));
@@ -251,6 +301,8 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(screen.getByRole("button", { name: "Reinforcement bar" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.click(screen.getAllByRole("combobox")[0]);
     fireEvent.click(await screen.findByRole("option", { name: "Reinforcement bar" }));
@@ -277,6 +329,12 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
     fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
     expect(screen.getByDisplayValue("Eng. Anthony Murage")).toBeInTheDocument();
   });
@@ -285,8 +343,12 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
     fireEvent.click(screen.getByRole("button", { name: "Seal broken" }));
     expect(screen.queryByText(/Seal broken: moisture may have changed/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));

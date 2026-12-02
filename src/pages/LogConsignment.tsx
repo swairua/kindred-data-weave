@@ -89,6 +89,32 @@ const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
   return errors;
 };
 
+const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] => {
+  if (step === 1) {
+    return draft.receivedMaterials?.length ? [] : ["Select at least one material received."];
+  }
+
+  if (step === 2) {
+    const errors: string[] = [];
+    if (!draft.client.trim()) errors.push("Client is required.");
+    if (!draft.jobNo.trim()) errors.push("Job / project is required.");
+    if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
+    return errors;
+  }
+
+  if (step === 3) {
+    const errors: string[] = [];
+    if (draft.samples.length === 0) errors.push("Add at least one sample.");
+    draft.samples.forEach((sample, index) => {
+      if (!sample.labId.trim()) errors.push(`Sample ${index + 1} needs a Lab ID.`);
+      if (!sample.clientMark.trim()) errors.push(`Sample ${index + 1} needs a client mark.`);
+    });
+    return errors;
+  }
+
+  return [];
+};
+
 const LogConsignment = () => {
   const navigate = useNavigate();
   const { rcNo } = useParams();
@@ -103,6 +129,7 @@ const LogConsignment = () => {
   const [newSampleTag, setNewSampleTag] = useState("");
   const [isAddingSampleTag, setIsAddingSampleTag] = useState(false);
   const [hasAttemptedReceive, setHasAttemptedReceive] = useState(false);
+  const [validatedStep, setValidatedStep] = useState<number | null>(null);
   const [fieldDefs, setFieldDefs] = useState<ReceptionFieldDefinition[]>([]);
   const [defsLoaded, setDefsLoaded] = useState(false);
 
@@ -157,7 +184,11 @@ const LogConsignment = () => {
     ...draft.samples.map((sample) => sample.sampleType).filter(Boolean),
   ]));
   const cubeSchedule = draft.cubeCastDate ? cubeDueDates(draft.cubeCastDate) : null;
-  const errors = hasAttemptedReceive ? validateConsignment(draft) : [];
+  const errors = hasAttemptedReceive
+    ? validateConsignment(draft)
+    : validatedStep === currentStep
+      ? validateStep(currentStep, draft)
+      : [];
 
   const patchDraft = (patch: Partial<ReceptionConsignmentInput>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -316,6 +347,30 @@ const LogConsignment = () => {
   };
 
   const heldSamples = draft.samples.filter((s) => isSampleOnHold(s.condition));
+  const missingMaterialSelection = errors.includes("Select at least one material received.") && !draft.receivedMaterials?.length;
+
+  const goToStep = (targetStep: number) => {
+    if (targetStep === currentStep) return;
+
+    if (targetStep > currentStep) {
+      for (let step = currentStep; step < targetStep; step += 1) {
+        const stepErrors = validateStep(step, draft);
+        if (stepErrors.length > 0) {
+          setValidatedStep(step);
+          setCurrentStep(step);
+          requestAnimationFrame(() => {
+            Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
+              .find((element) => !element.closest("[hidden]"))
+              ?.focus();
+          });
+          return;
+        }
+      }
+    }
+
+    setValidatedStep(null);
+    setCurrentStep(targetStep);
+  };
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -347,7 +402,7 @@ const LogConsignment = () => {
                   {index > 0 && <span className="h-px w-6 bg-border" />}
                   <button
                     type="button"
-                    onClick={() => setCurrentStep(step)}
+                    onClick={() => goToStep(step)}
                     aria-current={currentStep === step ? "step" : undefined}
                     className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
@@ -472,9 +527,10 @@ const LogConsignment = () => {
                           key={material}
                           type="button"
                           aria-pressed={selected}
+                          aria-invalid={missingMaterialSelection}
                           onClick={() => toggleReceivedMaterial(material)}
                           className={`flex min-h-12 items-center justify-between rounded-md border px-4 py-3 text-left text-sm transition-colors ${
-                            selected ? "border-[#0f6b5c] bg-[#0f6b5c]/5 font-medium text-[#0f6b5c]" : "border-border bg-background hover:border-[#0f6b5c]"
+                            selected ? "border-[#0f6b5c] bg-[#0f6b5c]/5 font-medium text-[#0f6b5c]" : missingMaterialSelection ? "border-destructive bg-destructive/5" : "border-border bg-background hover:border-[#0f6b5c]"
                           }`}
                         >
                           {material}
@@ -787,7 +843,7 @@ const LogConsignment = () => {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setCurrentStep((step) => Math.max(1, step - 1))}
+                  onClick={() => goToStep(Math.max(1, currentStep - 1))}
                   disabled={currentStep === 1}
                 >
                   Back
@@ -798,7 +854,7 @@ const LogConsignment = () => {
                     Save draft
                   </Button>
                   {currentStep < 4 && (
-                    <Button type="button" onClick={() => setCurrentStep((step) => Math.min(4, step + 1))}>
+                    <Button type="button" onClick={() => goToStep(currentStep + 1)}>
                       Continue
                     </Button>
                   )}
