@@ -795,17 +795,17 @@ const RecordTestWizard = () => {
     setState((prev) => ({
       ...prev,
       projectId: test.project_id,
-      cement: test.cement,
-      fineAggregate: test.fine_aggregate,
-      coarseAggregate: test.coarse_aggregate,
-      contractor: test.contractor,
+      cement: test.cement ?? "",
+      fineAggregate: test.fine_aggregate ?? "",
+      coarseAggregate: test.coarse_aggregate ?? "",
+      contractor: test.contractor ?? "",
       county: test.county ?? "",
-      concreteClass: test.concrete_class,
-      section: test.section,
-      madeBy: test.made_by,
-      slump: test.slump,
-      clientRef: test.client_ref,
-      dateTested: test.date_tested,
+      concreteClass: test.concrete_class ?? "",
+      section: test.section ?? "",
+      madeBy: test.made_by ?? "",
+      slump: test.slump ?? "",
+      clientRef: test.client_ref ?? "",
+      dateTested: test.date_tested ?? "",
     }));
 
     // Load full project data in the background. The parent project may have been
