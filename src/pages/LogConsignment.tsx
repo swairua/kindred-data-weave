@@ -332,11 +332,12 @@ const LogConsignment = () => {
             <span><span className="font-medium text-foreground">Job</span> {draft.jobNo || "—"}</span>
             <span><span className="font-medium text-foreground">Client ref.</span> {draft.clientRef || "—"}</span>
             <span><span className="font-medium text-foreground">Received</span> {draft.receivedAt.replace("T", " ") || "—"}</span>
+            <span><span className="font-medium text-foreground">Lab IDs</span> {draft.samples.map((sample) => sample.labId).filter(Boolean).join(", ") || "—"}</span>
             <span><span className="font-medium text-foreground">Tests</span> {summary.tests} selected</span>
           </div>
 
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
-            {["Received materials", "Client, project & samples", "Due dates & tests"].map((label, index) => {
+            {["Received materials", "Client, project & samples", "Sample details, due dates & tests"].map((label, index) => {
               const step = index + 1;
               const complete = step < currentStep || (step === 3 && summary.tests > 0);
               return (
@@ -506,9 +507,9 @@ const LogConsignment = () => {
                   )}
                 </CardContent>
               </Card>
-              <Card hidden={currentStep !== 2}>
+              <Card hidden={currentStep !== 3}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">2 · Sample details and condition</CardTitle>
+                  <CardTitle className="text-sm">3 · Sample details and condition</CardTitle>
                   <Button
                     variant="outline"
                     size="sm"
