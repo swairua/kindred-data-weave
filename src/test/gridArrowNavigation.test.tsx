@@ -126,11 +126,50 @@ describe("useGridArrowNavigation", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("moisture-1"));
   });
 
-  it("does not move when the key is not an arrow", () => {
+  it("does not move when the key is not an arrow or Enter", () => {
+    render(<Grid />);
+    screen.getByLabelText("moisture-1").focus();
+    fireEvent.keyDown(screen.getByLabelText("moisture-1"), { key: "a" });
+    expect(document.activeElement).toBe(screen.getByLabelText("moisture-1"));
+  });
+
+  it("advances to the next input on Enter", () => {
     render(<Grid />);
     screen.getByLabelText("moisture-1").focus();
     fireEvent.keyDown(screen.getByLabelText("moisture-1"), { key: "Enter" });
+    expect(document.activeElement).toBe(screen.getByLabelText("moisture-2"));
+  });
+
+  it("moves to the next input area across rows on Enter", () => {
+    render(<Grid />);
+    screen.getByLabelText("moisture-3").focus();
+    fireEvent.keyDown(screen.getByLabelText("moisture-3"), { key: "Enter" });
+    // skips the auto row and lands on the first wet-mass input
+    expect(document.activeElement).toBe(screen.getByLabelText("wet-1"));
+  });
+
+  it("Shift+Enter moves backwards", () => {
+    render(<Grid />);
+    screen.getByLabelText("moisture-2").focus();
+    fireEvent.keyDown(screen.getByLabelText("moisture-2"), { key: "Enter", shiftKey: true });
     expect(document.activeElement).toBe(screen.getByLabelText("moisture-1"));
+  });
+
+  it("does not steal Enter from a multiline textarea", () => {
+    const WithTextarea = () => {
+      const nav = useGridArrowNavigation<HTMLDivElement>();
+      return (
+        <div ref={nav.ref} onKeyDown={nav.onKeyDown}>
+          <input aria-label="first" />
+          <textarea aria-label="notes" />
+          <input aria-label="after" />
+        </div>
+      );
+    };
+    render(<WithTextarea />);
+    screen.getByLabelText("notes").focus();
+    fireEvent.keyDown(screen.getByLabelText("notes"), { key: "Enter" });
+    expect(document.activeElement).toBe(screen.getByLabelText("notes"));
   });
 
   it("ignores date inputs so pickers keep their native arrow behaviour", () => {

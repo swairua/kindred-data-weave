@@ -84,6 +84,22 @@ export const useGridArrowNavigation = <T extends HTMLElement>() => {
 
     // Never steal a keystroke the user is using to edit the value itself.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    // Enter advances to the next input area, like Tab, from a text field.
+    // It is not stolen from multiline notes or from confirming a <select>.
+    if (event.key === "Enter") {
+      if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+      const all = fields();
+      const index = all.indexOf(target);
+      if (index === -1) return;
+      const next = event.shiftKey ? all[index - 1] ?? null : all[index + 1] ?? null;
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+      if (typeof (next as HTMLInputElement).select === "function") (next as HTMLInputElement).select();
+      return;
+    }
+
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown" && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 
     const all = fields();
