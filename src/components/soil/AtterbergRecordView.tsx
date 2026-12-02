@@ -456,14 +456,10 @@ const AtterbergRecordView = ({
                   </td>
                   <td
                     colSpan={PL_COLS}
-                    className="border-t px-3 py-2 text-center text-sm font-semibold text-foreground"
+                    className="border-t px-3 py-2 text-sm font-semibold text-foreground"
                   >
-                    {plasticLimit !== null ? `${plasticLimit}%` : "—"}
-                  </td>
-                  <td
-                    colSpan={PL_COLS}
-                    className="border-t px-3 py-2 text-center text-sm font-medium"
-                  >
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                    <span>{plasticLimit !== null ? `${plasticLimit}%` : "—"}</span>
                     <Button
                       variant={record.nonPlastic ? "default" : "outline"}
                       size="sm"
@@ -475,6 +471,7 @@ const AtterbergRecordView = ({
                     >
                       {record.nonPlastic ? "Non-plastic (NP)" : "Non-plastic"}
                     </Button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
