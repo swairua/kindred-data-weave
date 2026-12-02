@@ -167,7 +167,7 @@ describe("Log consignment wizard", () => {
     expect(await screen.findByText(/RC-26-0419/)).toBeInTheDocument();
     expect(screen.getByDisplayValue("26-0419")).toHaveProperty("readOnly", true);
     expect(screen.getByDisplayValue("CR-26-0419")).toHaveProperty("readOnly", true);
-    expect(screen.getByDisplayValue("26-0419/01")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("26-0419/01")).toHaveProperty("readOnly", true);
   });
 
   it("preserves generated and client-entered references on existing consignments", async () => {

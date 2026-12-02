@@ -496,8 +496,9 @@ const LogConsignment = () => {
                           <td className="px-3 py-3">
                             <Input
                               value={sample.labId}
-                              onChange={(e) => patchSample(index, { labId: e.target.value })}
-                              className={`h-8 w-28 font-mono text-xs ${errors.length > 0 && !sample.labId.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
+                              readOnly
+                              aria-readonly="true"
+                              className={`h-8 w-28 font-mono text-xs read-only:cursor-not-allowed read-only:bg-muted ${errors.length > 0 && !sample.labId.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
                               aria-invalid={errors.length > 0 && !sample.labId.trim()}
                             />
                           </td>
