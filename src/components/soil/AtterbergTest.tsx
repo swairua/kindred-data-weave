@@ -77,6 +77,7 @@ import {
   listRecords,
   updateRecord as updateApiRecord,
 } from "@/lib/api";
+import { duplicateSampleIdMessage, findDuplicateSampleIdInList } from "@/lib/sampleIdentity";
 import {
   normalizeAtterbergProjectState,
   type AtterbergExportPayload,
@@ -1344,17 +1345,13 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   );
 
   const handleSave = useCallback(async () => {
-    const seenSampleIds = new Map<string, string>();
-    for (const record of persistedState.records) {
-      const sampleId = record.label?.trim().toLowerCase();
-      if (!sampleId) continue;
-      if (seenSampleIds.has(sampleId)) {
-        toast.error(`Sample ID "${record.label.trim()}" is already used in this project. Give each record a unique Sample ID.`);
-        setSaveStatus("error");
-        setLastSaveError(`Duplicate Sample ID: ${record.label.trim()}`);
-        return;
-      }
-      seenSampleIds.set(sampleId, record.id);
+    const duplicateSampleId = findDuplicateSampleIdInList(persistedState.records.map((record) => record.label));
+    if (duplicateSampleId) {
+      const message = duplicateSampleIdMessage(duplicateSampleId);
+      toast.error(message);
+      setSaveStatus("error");
+      setLastSaveError(message);
+      return;
     }
 
     // Track save state for UI feedback (no longer blocking concurrent saves)

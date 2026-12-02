@@ -12,6 +12,7 @@ import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import { type RecordMetadata, useTestData } from "@/context/TestDataContext";
 import { captureChartAsBase64 } from "@/lib/chartCapture";
 import { createRecord, deleteRecord, listRecords, updateRecord } from "@/lib/api";
+import { duplicateSampleIdMessage, findStoredSampleIdConflict } from "@/lib/sampleIdentity";
 import { generateParticleSizeDistributionPDF } from "@/lib/psdPdfGenerator";
 import { calculateGrading, panMass, calculateGradationCoefficients, calculateHydrometer, calculateMoisture, type GradingRow } from "@/lib/gradingCalculations";
 import { mergePsdSeries } from "@/lib/psdChartGeometry";
@@ -599,16 +600,15 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
       setError(massBalanceMessage);
       throw new Error(massBalanceMessage);
     }
-    const sampleLabel = record.label.trim();
-    if (sampleLabel && projectId) {
-      const existing = await listRecords<ApiTestResultRow>("test_results", { limit: 5000 });
-      const duplicate = existing.data.find((row) =>
-        Number(row.project_id) === Number(projectId)
-        && row.test_key === "grading"
-        && Number(row.id) !== recordId
-        && (row.sample_label ?? "").trim().toLowerCase() === sampleLabel.toLowerCase());
-      if (duplicate) {
-        const message = `Sample ID "${sampleLabel}" is already used in this project. Give each record a unique Sample ID.`;
+    if (projectId) {
+      const duplicateSampleId = await findStoredSampleIdConflict({
+        projectId,
+        testKey: "grading",
+        sampleId: record.label,
+        excludeResultId: recordId,
+      });
+      if (duplicateSampleId) {
+        const message = duplicateSampleIdMessage(duplicateSampleId);
         setError(message);
         toast.error(message);
         throw new Error(message);

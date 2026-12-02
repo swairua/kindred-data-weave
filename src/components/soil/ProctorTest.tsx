@@ -35,6 +35,7 @@ import {
 } from "@/lib/proctorRecords";
 import type { McPoint, McVoidLine } from "@/lib/mcChartGeometry";
 import { loadProctorResult, saveProctorResult } from "@/lib/proctorPersistence";
+import { duplicateSampleIdMessage, findDuplicateSampleIdInList } from "@/lib/sampleIdentity";
 import { toast } from "sonner";
 import { useTestReport } from "@/hooks/useTestReport";
 import { generateMoistureDensityPDF } from "@/lib/mcPdfGenerator";
@@ -323,6 +324,8 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
     if (!projectId) throw new Error("Select a project before saving this record");
     if (isLoading) throw new Error("Wait for this record to finish loading before saving");
     if (error) throw new Error("This record could not be loaded. Reload before saving to prevent duplicates.");
+    const duplicateSampleId = findDuplicateSampleIdInList(records.map((sample) => sample.label));
+    if (duplicateSampleId) throw new Error(duplicateSampleIdMessage(duplicateSampleId));
     setSaveStatus("saving");
     setError(null);
     const sampleStatuses = records.map((sample) => {

@@ -13,6 +13,7 @@ import { AnimatedDots } from "@/components/ProcessingDots";
 import { useProject } from "@/context/ProjectContext";
 import { useTestData } from "@/context/TestDataContext";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
+import { duplicateSampleIdMessage, findStoredSampleIdConflict } from "@/lib/sampleIdentity";
 import type { jsPDF } from "jspdf";
 import { buildCoringReportPDF, type CoringCoreReport } from "@/lib/coringReportPdf";
 import { pdfFileName, printPDFDocument } from "@/lib/pdfGenerator";
@@ -613,6 +614,7 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
     test_key: "coring",
     name: CORING_TEST_NAME,
     category: "concrete",
+    sample_label: projectDetails.sampleNo.trim() || null,
     status,
     data_points: rows.length,
     key_results_json: [
@@ -658,6 +660,20 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
     
     setSaveStatus("saving");
     try {
+      if (projectId) {
+        const duplicateSampleId = await findStoredSampleIdConflict({
+          projectId,
+          testKey: "coring",
+          sampleId: projectDetails.sampleNo,
+          excludeResultId: recordId,
+        });
+        if (duplicateSampleId) {
+          toast.error(duplicateSampleIdMessage(duplicateSampleId));
+          setSaveStatus("error");
+          return;
+        }
+      }
+
       // Save to localStorage for persistence (can be extended to API)
       const saveData = {
         rows,
