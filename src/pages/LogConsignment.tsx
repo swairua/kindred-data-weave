@@ -36,7 +36,7 @@ import { useSession } from "@/context/SessionContext";
 import { CustomFieldsEditor } from "@/components/reception/CustomFieldsEditor";
 import { ConsignmentPhotos } from "@/components/reception/ConsignmentPhotos";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Plus, Trash2 } from "lucide-react";
 
 const CONDITIONS: ReceptionCondition[] = ["Intact", "Disturbed", "Seal broken", "Too little"];
 
@@ -374,16 +374,6 @@ const LogConsignment = () => {
 
   return (
     <div className="min-h-screen bg-muted/30">
-          <header className="flex flex-col items-start gap-2 bg-[#1d2b26] px-4 py-3 text-white sm:flex-row sm:items-center sm:gap-3">
-            <Button variant="ghost" size="sm" className="text-white hover:bg-white/10 w-full sm:w-auto" onClick={() => navigate("/reception")}>
-              <ArrowLeft className="h-4 w-4" /> Reception
-            </Button>
-            <div className="flex items-center gap-3 w-full sm:w-auto sm:ml-auto">
-              <h1 className="text-sm font-semibold">Log a consignment</h1>
-              <span className="text-xs text-emerald-200 whitespace-nowrap">{draft.status}</span>
-            </div>
-          </header>
-
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-white px-6 py-2 text-xs text-muted-foreground">
             <span><span className="font-medium text-foreground">Consignment</span> {draft.rcNo}</span>
             <span><span className="font-medium text-foreground">Job</span> {draft.jobNo || "—"}</span>
