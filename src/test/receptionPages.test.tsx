@@ -116,6 +116,23 @@ beforeEach(() => {
 });
 
 describe("Reception dashboard", () => {
+  it("counts only cube breaks due today in the summary card", async () => {
+    const castDate = (daysAgo: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const todayDue = { ...mockConsignment(), cubeCastDate: castDate(7) };
+    const overdue = { ...mockConsignment(), rcNo: "RC-26-0417", jobNo: "26-0417", cubeCastDate: castDate(8) };
+    receptionMocks.listReceptionConsignments.mockResolvedValue([todayDue, overdue]);
+
+    renderReception();
+
+    const dueTodayCard = (await screen.findByText("Cubes due today")).closest(".rounded-lg");
+    expect(dueTodayCard).toHaveTextContent("1");
+    expect(dueTodayCard).toHaveTextContent("across 1 jobs");
+  });
+
   it("lists the consignment with its client, samples and status", async () => {
     renderReception();
 
