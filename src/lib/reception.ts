@@ -66,6 +66,7 @@ export interface ReceptionConsignmentInput {
   storagePlan: string;
   status: "draft" | "logged" | "on-hold" | "in-testing" | "processed";
   samples: ReceptionSampleInput[];
+  receivedMaterials?: string[];
   /** Transport checks ticked on receipt ("Cool box used for U100s", …). */
   transportChecks?: {
     coolBox?: boolean;
@@ -196,6 +197,7 @@ export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInp
   storagePlan: "Auto by type",
   status: "draft",
   samples: [],
+  receivedMaterials: [],
   sampleTypeTags: [],
   customFields: [],
   transportCustomFields: [],
@@ -213,6 +215,11 @@ export const SAMPLE_TYPE_NOTES: Record<string, string> = {
 
 /** The type/container pair used when a sample type is chosen on the grid. */
 export const SAMPLE_TYPE_CONTAINERS: Record<string, string> = {
+  Soil: "Soil sample",
+  "Rock samples": "Rock sample",
+  "Concrete cubes": "150 mm cube",
+  Water: "1 L bottle",
+  "Reinforcement bars": "Bar sample",
   "Disturbed bulk": "Heavy-duty bag",
   "Undisturbed U100": "U100 tube, waxed & capped",
   "SPT split-spoon": "Jar, sealed",
@@ -228,7 +235,8 @@ export const sampleTypeTag = (sampleType: string): string => {
   if (trimmed === "SPT split-spoon") return "SPT";
   if (trimmed === "Disturbed bulk") return "Bulk";
   if (trimmed === "Groundwater") return "Water";
-  if (trimmed === "Concrete cube") return "Cube";
+  if (trimmed === "Concrete cube" || trimmed === "Concrete cubes") return "Cube";
+  if (trimmed === "Water") return "Water";
   return trimmed;
 };
 

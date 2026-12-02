@@ -41,6 +41,7 @@ import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, Trash2 } from "lucide-r
 const CONDITIONS: ReceptionCondition[] = ["Intact", "Disturbed", "Seal broken", "Too little"];
 
 const SAMPLE_TYPES = Object.keys(SAMPLE_TYPE_CONTAINERS);
+const RECEIVED_MATERIALS = ["Soil", "Rock samples", "Concrete cubes", "Water", "Reinforcement bars"];
 
 /** Test-code legend shown under the requested-tests matrix. */
 const TEST_CODE_LABELS: Record<string, string> = {
@@ -74,6 +75,7 @@ const TRANSPORT_CHECKS = [
 /** Field-level validation for the wizard. Returns a list of human messages. */
 const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
   const errors: string[] = [];
+  if (!draft.receivedMaterials?.length) errors.push("Select at least one material received.");
   if (!draft.client.trim()) errors.push("Client is required.");
   if (!draft.jobNo.trim()) errors.push("Job / project is required.");
   if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
@@ -99,6 +101,7 @@ const LogConsignment = () => {
   const [isPrinting, setIsPrinting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [newSampleTag, setNewSampleTag] = useState("");
+  const [isAddingSampleTag, setIsAddingSampleTag] = useState(false);
   const [hasAttemptedReceive, setHasAttemptedReceive] = useState(false);
   const [fieldDefs, setFieldDefs] = useState<ReceptionFieldDefinition[]>([]);
   const [defsLoaded, setDefsLoaded] = useState(false);
@@ -147,7 +150,12 @@ const LogConsignment = () => {
   }, [rcNo, retryTick]);
 
   const summary = useMemo(() => receptionSummary(draft.samples), [draft.samples]);
-  const sampleTypes = [...SAMPLE_TYPES, ...(draft.sampleTypeTags ?? [])];
+  const sampleTypes = Array.from(new Set([
+    ...SAMPLE_TYPES,
+    ...(draft.receivedMaterials ?? []),
+    ...(draft.sampleTypeTags ?? []),
+    ...draft.samples.map((sample) => sample.sampleType).filter(Boolean),
+  ]));
   const cubeSchedule = draft.cubeCastDate ? cubeDueDates(draft.cubeCastDate) : null;
   const errors = hasAttemptedReceive ? validateConsignment(draft) : [];
 
@@ -156,10 +164,25 @@ const LogConsignment = () => {
 
   const addSampleTag = () => {
     const tag = newSampleTag.trim();
-    if (!tag || [...SAMPLE_TYPES, ...(draft.sampleTypeTags ?? [])].some((existing) => existing.toLowerCase() === tag.toLowerCase())) return;
-    patchDraft({ sampleTypeTags: [...(draft.sampleTypeTags ?? []), tag] });
+    if (!tag || [...RECEIVED_MATERIALS, ...SAMPLE_TYPES, ...(draft.sampleTypeTags ?? [])].some((existing) => existing.toLowerCase() === tag.toLowerCase())) return;
+    patchDraft({
+      sampleTypeTags: [...(draft.sampleTypeTags ?? []), tag],
+      receivedMaterials: [...(draft.receivedMaterials ?? []), tag],
+    });
     setNewSampleTag("");
+    setIsAddingSampleTag(false);
   };
+
+  const toggleReceivedMaterial = (material: string) =>
+    setDraft((prev) => {
+      const selected = prev.receivedMaterials ?? [];
+      return {
+        ...prev,
+        receivedMaterials: selected.includes(material)
+          ? selected.filter((item) => item !== material)
+          : [...selected, material],
+      };
+    });
 
   const patchSample = (index: number, patch: Partial<ReceptionSampleInput>) =>
     setDraft((prev) => ({
@@ -255,7 +278,7 @@ const LogConsignment = () => {
         (sample) => !sample.labId.trim() || !sample.clientMark.trim(),
       );
       const missingConsignment = !prepared.client.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
-      setCurrentStep(missingConsignment ? 2 : missingSample ? 1 : 3);
+      setCurrentStep(!prepared.receivedMaterials?.length || missingSample ? 1 : missingConsignment ? 2 : 3);
       requestAnimationFrame(() => {
         Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
           .find((element) => !element.closest("[hidden]"))
@@ -307,7 +330,7 @@ const LogConsignment = () => {
           </header>
 
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
-            {["Samples & tags", "Client & project", "Due dates & tests"].map((label, index) => {
+            {["Received materials", "Client, project & samples", "Due dates & tests"].map((label, index) => {
               const step = index + 1;
               const complete = step < currentStep || (step === 3 && summary.tests > 0);
               return (
@@ -463,17 +486,37 @@ const LogConsignment = () => {
                   </div>
                 </CardContent>
               </Card>
-              {currentStep === 1 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-sm">Custom sample tags</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
+              <Card hidden={currentStep !== 1}>
+                <CardHeader>
+                  <CardTitle className="text-sm">1 · What are we receiving?</CardTitle>
+                  <p className="text-xs text-muted-foreground">Select all materials received.</p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {[...RECEIVED_MATERIALS, ...(draft.sampleTypeTags ?? [])].map((material) => {
+                      const selected = (draft.receivedMaterials ?? []).includes(material);
+                      return (
+                        <button
+                          key={material}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleReceivedMaterial(material)}
+                          className={`flex min-h-12 items-center justify-between rounded-md border px-4 py-3 text-left text-sm transition-colors ${
+                            selected ? "border-[#0f6b5c] bg-[#0f6b5c]/5 font-medium text-[#0f6b5c]" : "border-border bg-background hover:border-[#0f6b5c]"
+                          }`}
+                        >
+                          {material}
+                          {selected && <Check className="h-4 w-4" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {isAddingSampleTag ? (
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Input
                         value={newSampleTag}
                         onChange={(event) => setNewSampleTag(event.target.value)}
-                        placeholder="Add a sample type not in the list"
+                        placeholder="Custom item name"
                         aria-label="Custom sample tag"
                         onKeyDown={(event) => {
                           if (event.key === "Enter") {
@@ -482,23 +525,21 @@ const LogConsignment = () => {
                           }
                         }}
                       />
-                      <Button type="button" variant="outline" onClick={addSampleTag} className="w-full sm:w-auto">
-                        <Plus className="mr-1 h-4 w-4" /> Add tag
+                      <Button type="button" onClick={addSampleTag} className="w-full sm:w-auto">Add item</Button>
+                      <Button type="button" variant="ghost" onClick={() => { setIsAddingSampleTag(false); setNewSampleTag(""); }}>
+                        Cancel
                       </Button>
                     </div>
-                    {(draft.sampleTypeTags ?? []).length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {draft.sampleTypeTags?.map((tag) => (
-                          <span key={tag} className="rounded-full bg-muted px-3 py-1 text-xs">{tag}</span>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-              <Card hidden={currentStep !== 1}>
+                  ) : (
+                    <Button type="button" variant="outline" onClick={() => setIsAddingSampleTag(true)}>
+                      <Plus className="mr-1 h-4 w-4" /> Add custom item
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+              <Card hidden={currentStep !== 2}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">1 · What are we receiving?</CardTitle>
+                  <CardTitle className="text-sm">2 · Sample details and condition</CardTitle>
                   <Button
                     variant="outline"
                     size="sm"
