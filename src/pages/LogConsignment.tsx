@@ -337,7 +337,7 @@ const LogConsignment = () => {
           </div>
 
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
-            {["Received materials", "Client, project & samples", "Sample details, due dates & tests"].map((label, index) => {
+            {["Received materials", "Client, project & samples", "Which tests to be conducted"].map((label, index) => {
               const step = index + 1;
               const complete = step < currentStep || (step === 3 && summary.tests > 0);
               return (
@@ -507,9 +507,9 @@ const LogConsignment = () => {
                   )}
                 </CardContent>
               </Card>
-              <Card hidden={currentStep !== 3}>
+              <Card hidden={currentStep !== 2}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">3 · Sample details and condition</CardTitle>
+                  <CardTitle className="text-sm">2 · Sample details and condition</CardTitle>
                   <Button
                     variant="outline"
                     size="sm"
@@ -521,13 +521,30 @@ const LogConsignment = () => {
                   </Button>
                 </CardHeader>
                 <CardContent className="overflow-x-auto p-0">
-                  <table className="w-full min-w-[800px] text-sm">
+                  <div className="grid gap-3 border-b bg-muted/20 p-3 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-end">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="lc-castdate">Cubes cast on</Label>
+                      <Input
+                        id="lc-castdate"
+                        type="date"
+                        value={draft.cubeCastDate ?? ""}
+                        onChange={(event) => patchDraft({ cubeCastDate: event.target.value })}
+                      />
+                    </div>
+                    {cubeSchedule && (
+                      <p className="text-xs text-muted-foreground">
+                        Cube breaks due: 7-day {cubeSchedule.sevenDay ?? "—"} · 28-day {cubeSchedule.twentyEightDay ?? "—"}
+                      </p>
+                    )}
+                  </div>
+                  <table className="w-full min-w-[900px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Lab ID</th>
                         <th className="px-3 py-2 font-medium">Client mark</th>
                         <th className="px-3 py-2 font-medium">Location · depth (m)</th>
                         <th className="px-3 py-2 font-medium">Type · container</th>
+                        <th className="px-3 py-2 font-medium">Due date</th>
                         <th className="px-3 py-2 font-medium">Condition</th>
                         <th className="px-3 py-2 font-medium">Fields</th>
                         <th className="px-3 py-2" />
@@ -536,7 +553,7 @@ const LogConsignment = () => {
                     <tbody>
                       {draft.samples.length === 0 && (
                         <tr>
-                          <td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                          <td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">
                             No samples yet — use “Add sample”.
                           </td>
                         </tr>
@@ -607,6 +624,23 @@ const LogConsignment = () => {
                             </p>
                           </td>
                           <td className="px-3 py-3">
+                            {sampleTypeTag(sample.sampleType) === "Cube" ? (
+                              <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                7d {cubeSchedule?.sevenDay ?? "Set cast date"}
+                                <br />
+                                28d {cubeSchedule?.twentyEightDay ?? "Set cast date"}
+                              </span>
+                            ) : (
+                              <Input
+                                type="date"
+                                aria-label={`Due date for ${sample.labId}`}
+                                value={sample.dueDate ?? ""}
+                                onChange={(event) => patchSample(index, { dueDate: event.target.value })}
+                                className="h-8 w-36 text-xs"
+                              />
+                            )}
+                          </td>
+                          <td className="px-3 py-3">
                             <div className="flex flex-wrap gap-1.5">
                               {CONDITIONS.map((condition) => {
                                 const active = sample.condition === condition;
@@ -662,7 +696,7 @@ const LogConsignment = () => {
 
               <Card hidden={currentStep !== 3}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">3 · Due dates and tests</CardTitle>
+                  <CardTitle className="text-sm">3 · Which tests to be conducted</CardTitle>
                   <div className="flex items-center gap-2">
                     <Label htmlFor="lc-methodset" className="text-xs text-muted-foreground">
                       Method set
@@ -682,27 +716,10 @@ const LogConsignment = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="overflow-x-auto p-0">
-                  <div className="grid gap-3 border-b bg-muted/20 p-3 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-end">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="lc-castdate">Cubes cast on</Label>
-                      <Input
-                        id="lc-castdate"
-                        type="date"
-                        value={draft.cubeCastDate ?? ""}
-                        onChange={(event) => patchDraft({ cubeCastDate: event.target.value })}
-                      />
-                    </div>
-                    {cubeSchedule && (
-                      <p className="text-xs text-muted-foreground">
-                        Cube breaks due: 7-day {cubeSchedule.sevenDay ?? "—"} · 28-day {cubeSchedule.twentyEightDay ?? "—"}
-                      </p>
-                    )}
-                  </div>
-                  <table className="w-full min-w-[920px] text-sm">
+                  <table className="w-full min-w-[760px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Sample</th>
-                        <th className="px-3 py-2 font-medium">Due date</th>
                         {RECEPTION_TEST_CODES.map((code) => (
                           <th key={code} className="px-2 py-2 text-center font-medium">
                             {code}
@@ -718,23 +735,6 @@ const LogConsignment = () => {
                             <span className="ml-2 text-[11px] text-muted-foreground">
                               {sampleTypeTag(sample.sampleType)}
                             </span>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            {sampleTypeTag(sample.sampleType) === "Cube" ? (
-                              <span className="whitespace-nowrap text-xs text-muted-foreground">
-                                7d {cubeSchedule?.sevenDay ?? "Set cast date"}
-                                <br />
-                                28d {cubeSchedule?.twentyEightDay ?? "Set cast date"}
-                              </span>
-                            ) : (
-                              <Input
-                                type="date"
-                                aria-label={`Due date for ${sample.labId}`}
-                                value={sample.dueDate ?? ""}
-                                onChange={(event) => patchSample(index, { dueDate: event.target.value })}
-                                className="h-8 w-36 text-xs"
-                              />
-                            )}
                           </td>
                           {RECEPTION_TEST_CODES.map((code) => {
                             const checked = sample.tests.includes(code);
