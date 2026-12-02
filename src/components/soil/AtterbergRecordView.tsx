@@ -459,18 +459,18 @@ const AtterbergRecordView = ({
                     className="border-t px-3 py-2 text-sm font-semibold text-foreground"
                   >
                     <div className="flex flex-wrap items-center justify-center gap-3">
-                    <span>{plasticLimit !== null ? `${plasticLimit}%` : "—"}</span>
-                    <Button
-                      variant={record.nonPlastic ? "default" : "outline"}
-                      size="sm"
-                      type="button"
-                      aria-pressed={record.nonPlastic ?? false}
-                      onClick={() => {
-                        onUpdateNonPlastic(!record.nonPlastic);
-                      }}
-                    >
-                      {record.nonPlastic ? "Non-plastic (NP)" : "Non-plastic"}
-                    </Button>
+                      <span>{plasticLimit !== null ? `${plasticLimit}%` : "—"}</span>
+                      <Button
+                        variant={record.nonPlastic ? "default" : "outline"}
+                        size="sm"
+                        type="button"
+                        aria-pressed={record.nonPlastic ?? false}
+                        onClick={() => {
+                          onUpdateNonPlastic(!record.nonPlastic);
+                        }}
+                      >
+                        {record.nonPlastic ? "Non-plastic (NP)" : "Non-plastic"}
+                      </Button>
                     </div>
                   </td>
                 </tr>

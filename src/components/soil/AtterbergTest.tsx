@@ -789,7 +789,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   const hasReceivedFirstIdentityRef = useRef(false);
 
   const computedRecords = useMemo<ComputedRecord[]>(() => {
-    return projectState.records.map((record) => {
+    return projectState.records.map((record, index) => {
       const tests = record.tests.map((test) => ({
         ...test,
         result: calculateTestResult(test),
@@ -803,6 +803,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
 
       return {
         ...recordWithComputedTests,
+        title: `Record ${index + 1}`,
         dataPoints: countRecordDataPoints(recordWithComputedTests),
         startedDataPoints: countRecordStartedDataPoints(recordWithComputedTests),
         completedTests: countCompletedTests(recordWithComputedTests),
