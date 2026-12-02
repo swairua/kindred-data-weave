@@ -1394,11 +1394,15 @@ export const processReceptionToProject = async (
     }
 
     if (pairs.some((pair) => pair.type === "compressive")) {
+      const locations = Array.from(new Set(
+        (consignment.samples || []).map((sample) => sample.location?.trim()).filter((location): location is string => !!location),
+      ));
       const ct = await createRecord<{ id: number }>("compressive_tests", {
         project_id: projectId,
         test_key: "compressive",
         date_received: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : null,
         lab_ref: consignment.rcNo,
+        section: locations.length > 0 ? locations.join(", ") : consignment.project || "",
         status: "not-started",
       });
       legacy._compressiveTestId = ct.data?.id;
