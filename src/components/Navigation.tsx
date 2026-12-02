@@ -1,5 +1,5 @@
 import { useNavigate, useLocation } from "react-router-dom";
-import { useEffect, useContext } from "react";
+import { useEffect, useContext, useState } from "react";
 import { LayoutDashboard, FlaskConical, FileText, LogOut, Layers, ChevronRight, Sigma, Users, Settings as SettingsIcon, PackageOpen, Package, Wrench, User, ScrollText } from "lucide-react";
 import {
   Sidebar,
@@ -9,6 +9,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -24,7 +27,7 @@ import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 import { useDemoMode } from "@/hooks/useDemoMode";
 import type { ApiUser } from "@/lib/api";
 
-export type NavigationView = "dashboard" | "tests" | "reports" | "results" | "projects" | "admin" | "users" | "settings" | "logs" | "reception" | "profile";
+export type NavigationView = "dashboard" | "tests" | "reports" | "results" | "projects" | "admin" | "users" | "settings" | "logs" | "reception" | "storage" | "equipment" | "profile";
 
 interface NavigationProps {
   currentView: NavigationView;
@@ -45,7 +48,7 @@ const Navigation = ({
 }: NavigationProps) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setOpenMobile, isMobile } = useSidebar();
+  const { setOpenMobile, isMobile, state } = useSidebar();
   const project = useProject();
   const { isNavigating, navigationProgress, startNavigation, completeNavigation } = useNavigationLoading();
   
@@ -55,12 +58,17 @@ const Navigation = ({
   const { hasPermission, isLoading: permissionsLoading } = useUserPermissions(user);
   const company = useCompanyDetails();
   const demoMode = useDemoMode();
+  const [operationsOpen, setOperationsOpen] = useState(true);
 
   // Map navigation items to their required table permissions
   const getTableForView = (view: NavigationView): string => {
     switch (view) {
       case "reception":
         return "reception_consignments";
+      case "storage":
+        return "storage_locations";
+      case "equipment":
+        return "equipment";
       case "tests":
         return "test_definitions";
       case "results":
@@ -130,10 +138,16 @@ const Navigation = ({
     path: string;
   };
   const labItems: NavItem[] = [
-    { id: "reception", label: "Reception", icon: PackageOpen, path: "/reception" },
     { id: "tests", label: "Testing", icon: FlaskConical, path: project.currentProjectId ? `/tests?projectId=${project.currentProjectId}` : "/record" },
     { id: "results", label: "Test Results", icon: FileText, path: "/results" },
     { id: "projects", label: "Projects", icon: Layers, path: project.currentProjectId ? `/projects/${project.currentProjectId}` : "/projects" },
+  ];
+
+  // Reception, storage and equipment are one operational area, nested in the sidebar.
+  const operationsItems: NavItem[] = [
+    { id: "reception", label: "Reception", icon: PackageOpen, path: "/reception" },
+    { id: "storage", label: "Storage", icon: Package, path: "/storage" },
+    { id: "equipment", label: "Equipment", icon: Wrench, path: "/equipment" },
   ];
 
   const systemItems: NavItem[] = [
@@ -144,6 +158,7 @@ const Navigation = ({
 
   // Filter items based on permissions
   const filteredLabItems = filterNavItems(labItems);
+  const filteredOperationsItems = filterNavItems(operationsItems);
   const filteredSystemItems = filterNavItems(systemItems);
 
   const initials = (userName || userEmail || "?")
@@ -153,6 +168,47 @@ const Navigation = ({
     .slice(0, 2)
     .join("")
     .toUpperCase();
+
+  const renderOperations = (items: NavItem[]) => {
+    if (items.length === 0) return null;
+    const parentActive = items.some((item) => currentView === item.id);
+    return (
+      <SidebarMenu className="space-y-1">
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            onClick={() => {
+              if (state === "collapsed") handleNavigation("reception", "/reception");
+              else setOperationsOpen((open) => !open);
+            }}
+            isActive={parentActive}
+            tooltip="Reception, storage and equipment"
+            className="relative h-10 rounded-full px-3 transition-colors"
+          >
+            <PackageOpen className={`h-[18px] w-[18px] flex-shrink-0 ${parentActive ? "text-primary-foreground" : ""}`} />
+            <span className="text-sm font-medium group-data-[collapsible=icon]:hidden">Reception &amp; stores</span>
+            <ChevronRight className={`ml-auto h-4 w-4 transition-transform ${operationsOpen ? "rotate-90" : ""} group-data-[collapsible=icon]:hidden`} />
+          </SidebarMenuButton>
+          {operationsOpen && (
+            <SidebarMenuSub>
+              {items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <SidebarMenuSubItem key={item.id}>
+                    <SidebarMenuSubButton asChild isActive={currentView === item.id}>
+                      <button type="button" onClick={() => handleNavigation(item.id, item.path)}>
+                        <Icon className="h-4 w-4" />
+                        <span>{item.label}</span>
+                      </button>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                );
+              })}
+            </SidebarMenuSub>
+          )}
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
+  };
 
   const renderItems = (items: NavItem[]) => (
     <SidebarMenu className="space-y-1">
@@ -230,6 +286,7 @@ const Navigation = ({
             <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground group-data-[collapsible=icon]:hidden">
               Lab
             </div>
+            {renderOperations(filteredOperationsItems)}
             {renderItems(filteredLabItems)}
             <SidebarMenu className="space-y-1">
               <SidebarMenuItem>

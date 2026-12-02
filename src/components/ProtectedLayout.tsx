@@ -5,9 +5,9 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSession } from "@/context/SessionContext";
 
 const viewForPath = (pathname: string, hash: string): NavigationView => {
-  if (pathname.startsWith("/reception") || pathname.startsWith("/storage") || pathname.startsWith("/equipment")) {
-    return "reception";
-  }
+  if (pathname.startsWith("/reception")) return "reception";
+  if (pathname.startsWith("/storage")) return "storage";
+  if (pathname.startsWith("/equipment")) return "equipment";
   if (pathname.startsWith("/projects")) return "projects";
   if (pathname.startsWith("/results")) return "results";
   if (pathname.startsWith("/users")) return "users";

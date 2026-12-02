@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import TopNavbar from "@/components/TopNavbar";
 import { listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import { toast } from "sonner";
@@ -254,7 +253,6 @@ const Reception = () => {
   };
 
   return (<>
-    <TopNavbar currentView="reception" onViewChange={() => {}} />
     {loadError && (
       <div role="alert" className="mx-4 mt-2 flex items-start gap-3 rounded-md border border-amber-300/60 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 backdrop-blur">
         <span className="mt-0.5" aria-hidden="true">⚠</span>
