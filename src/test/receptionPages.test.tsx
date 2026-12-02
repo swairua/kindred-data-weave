@@ -166,7 +166,16 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     expect(await screen.findByText(/RC-26-0419/)).toBeInTheDocument();
-    expect(screen.getByDisplayValue("JOB/01")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("26-0419")).toHaveProperty("readOnly", true);
+    expect(screen.getByDisplayValue("CR-26-0419")).toHaveProperty("readOnly", true);
+    expect(screen.getByDisplayValue("26-0419/01")).toBeInTheDocument();
+  });
+
+  it("preserves generated and client-entered references on existing consignments", async () => {
+    renderLogConsignment("/reception/RC-26-0418");
+
+    expect(await screen.findByDisplayValue("26-0418")).toHaveProperty("readOnly", true);
+    expect(screen.getByDisplayValue("KR-SSF-0093")).toHaveProperty("readOnly", true);
   });
 
   it("prefills the receiver with the signed-in technician", async () => {
@@ -200,11 +209,10 @@ describe("Log consignment wizard", () => {
 
     await screen.findByText(/RC-26-0419/);
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
-    fireEvent.change(screen.getByLabelText("Job / project"), { target: { value: "26-0419" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
-    // Matrix button aria-label: "MC for JOB/01" (first sample's Lab ID on a new draft)
-    fireEvent.click(screen.getByRole("button", { name: /MC for JOB\/01/ }));
+    // Matrix button aria-label uses the generated Lab ID for the first sample.
+    fireEvent.click(screen.getByRole("button", { name: /MC for 26-0419\/01/ }));
 
     fireEvent.click(screen.getByRole("button", { name: /Receive ·/ }));
 
@@ -212,6 +220,8 @@ describe("Log consignment wizard", () => {
     const saved = receptionMocks.saveReceptionConsignment.mock
       .calls[0][0] as ReceptionConsignmentInput;
     expect(saved.client).toBe("Kenya Railways");
+    expect(saved.jobNo).toBe("26-0419");
+    expect(saved.clientRef).toBe("CR-26-0419");
     expect(saved.status).toBe("logged");
     expect(saved.receivedBy).toBe("Eng. Anthony Murage");
     await waitFor(() => expect(receptionMocks.generateReceptionAckPDF).toHaveBeenCalled());
@@ -222,10 +232,9 @@ describe("Log consignment wizard", () => {
 
     await screen.findByText(/RC-26-0419/);
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
-    fireEvent.change(screen.getByLabelText("Job / project"), { target: { value: "26-0419" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
-    fireEvent.click(screen.getByRole("button", { name: /UU for JOB\/01/ }));
+    fireEvent.click(screen.getByRole("button", { name: /UU for 26-0419\/01/ }));
     fireEvent.click(screen.getByRole("button", { name: "Seal broken" }));
 
     fireEvent.click(screen.getByRole("button", { name: /Receive ·/ }));

@@ -118,9 +118,12 @@ const LogConsignment = () => {
           if (match) setDraft({ ...match, transportChecks: match.transportChecks ?? {} });
         } else {
           const fresh = emptyReceptionConsignment(nextRcNo(rows.map((r) => r.rcNo)));
-          const jobNo = fresh.jobNo || "JOB";
+          const referenceNumber = fresh.rcNo.replace(/^RC-/, "");
+          const jobNo = referenceNumber;
           setDraft({
             ...fresh,
+            jobNo,
+            clientRef: `CR-${referenceNumber}`,
             // The signed-in technician is the default receiver; they can type over it.
             receivedBy: user?.name || "",
             samples: [emptyReceptionSample(nextLabId(jobNo, []))],
@@ -344,10 +347,10 @@ const LogConsignment = () => {
                     <Input
                       id="lc-job"
                       value={draft.jobNo}
-                      onChange={(e) => patchDraft({ jobNo: e.target.value })}
+                      readOnly
+                      aria-readonly="true"
                       placeholder="26-0418"
-                      aria-invalid={errors.length > 0 && !draft.jobNo.trim()}
-                      className={errors.length > 0 && !draft.jobNo.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
+                      className="read-only:cursor-not-allowed read-only:bg-muted"
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -364,8 +367,10 @@ const LogConsignment = () => {
                     <Input
                       id="lc-clientref"
                       value={draft.clientRef}
-                      onChange={(e) => patchDraft({ clientRef: e.target.value })}
-                      placeholder="KR-SSF-0093"
+                      readOnly
+                      aria-readonly="true"
+                      placeholder="CR-26-0418"
+                      className="read-only:cursor-not-allowed read-only:bg-muted"
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
