@@ -20,6 +20,7 @@ export interface ReceptionSampleInput {
   sampleType: string;
   container: string;
   condition: ReceptionCondition;
+  dueDate?: string;
   onHoldReason?: string;
   tests: string[];
   customFields?: { key: string; value: string }[];
@@ -71,6 +72,7 @@ export interface ReceptionConsignmentInput {
     tubesUpright?: boolean;
     fieldLog?: boolean;
   };
+  sampleTypeTags?: string[];
   /** User-defined custom fields per area. Stored inside payload_json keyed by field_key. */
   customFields?: { key: string; value: string }[];            // consignment-level fields
   transportCustomFields?: { key: string; value: string }[];   // transport-check fields
@@ -194,6 +196,7 @@ export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInp
   storagePlan: "Auto by type",
   status: "draft",
   samples: [],
+  sampleTypeTags: [],
   customFields: [],
   transportCustomFields: [],
   photos: [],

@@ -18,6 +18,7 @@ import {
   RECEPTION_TEST_CODES,
   SAMPLE_TYPE_CONTAINERS,
   consignmentIsOnHold,
+  cubeDueDates,
   emptyReceptionConsignment,
   emptyReceptionSample,
   isSampleOnHold,
@@ -96,6 +97,8 @@ const LogConsignment = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [currentStep, setCurrentStep] = useState(1);
+  const [newSampleTag, setNewSampleTag] = useState("");
   const [hasAttemptedReceive, setHasAttemptedReceive] = useState(false);
   const [fieldDefs, setFieldDefs] = useState<ReceptionFieldDefinition[]>([]);
   const [defsLoaded, setDefsLoaded] = useState(false);
@@ -144,10 +147,19 @@ const LogConsignment = () => {
   }, [rcNo, retryTick]);
 
   const summary = useMemo(() => receptionSummary(draft.samples), [draft.samples]);
+  const sampleTypes = [...SAMPLE_TYPES, ...(draft.sampleTypeTags ?? [])];
+  const cubeSchedule = draft.cubeCastDate ? cubeDueDates(draft.cubeCastDate) : null;
   const errors = hasAttemptedReceive ? validateConsignment(draft) : [];
 
   const patchDraft = (patch: Partial<ReceptionConsignmentInput>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
+
+  const addSampleTag = () => {
+    const tag = newSampleTag.trim();
+    if (!tag || [...SAMPLE_TYPES, ...(draft.sampleTypeTags ?? [])].some((existing) => existing.toLowerCase() === tag.toLowerCase())) return;
+    patchDraft({ sampleTypeTags: [...(draft.sampleTypeTags ?? []), tag] });
+    setNewSampleTag("");
+  };
 
   const patchSample = (index: number, patch: Partial<ReceptionSampleInput>) =>
     setDraft((prev) => ({
@@ -239,8 +251,15 @@ const LogConsignment = () => {
     setHasAttemptedReceive(true);
     if (found.length > 0) {
       toast.error(found[0]);
+      const missingSample = prepared.samples.length === 0 || prepared.samples.some(
+        (sample) => !sample.labId.trim() || !sample.clientMark.trim(),
+      );
+      const missingConsignment = !prepared.client.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
+      setCurrentStep(missingConsignment ? 2 : missingSample ? 1 : 3);
       requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
+          .find((element) => !element.closest("[hidden]"))
+          ?.focus();
       });
       return;
     }
@@ -287,26 +306,31 @@ const LogConsignment = () => {
             </div>
           </header>
 
-          {/* Wizard steps */}
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
-            {[
-              { id: "1", label: "Consignment", done: draft.client.trim() !== "" },
-              { id: "2", label: "Samples & condition", done: summary.samples > 0 },
-              { id: "3", label: "Tests requested", done: summary.tests > 0 },
-              { id: "4", label: "Receive, label, store", done: false },
-            ].map((step, i) => (
-              <li key={step.id} className="flex items-center gap-2">
-                {i > 0 && <span className="h-px w-6 bg-border" />}
-                <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                    step.done ? "bg-[#0f6b5c] text-white" : "border border-border text-muted-foreground"
-                  }`}
-                >
-                  {step.done ? <Check className="h-3.5 w-3.5" /> : step.id}
-                </span>
-                <span className={step.done ? "font-medium" : "text-muted-foreground"}>{step.label}</span>
-              </li>
-            ))}
+            {["Samples & tags", "Client & project", "Due dates & tests"].map((label, index) => {
+              const step = index + 1;
+              const complete = step < currentStep || (step === 3 && summary.tests > 0);
+              return (
+                <li key={label} className="flex items-center gap-2">
+                  {index > 0 && <span className="h-px w-6 bg-border" />}
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(step)}
+                    aria-current={currentStep === step ? "step" : undefined}
+                    className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                        complete ? "bg-[#0f6b5c] text-white" : currentStep === step ? "border-2 border-[#0f6b5c] text-[#0f6b5c]" : "border border-border text-muted-foreground"
+                      }`}
+                    >
+                      {complete ? <Check className="h-3.5 w-3.5" /> : step}
+                    </span>
+                    <span className={currentStep === step || complete ? "font-medium" : "text-muted-foreground"}>{label}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
 
           {loadError && (
@@ -325,10 +349,9 @@ const LogConsignment = () => {
 
           <main className="grid gap-4 px-4 py-4 sm:px-6 sm:py-5 xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="space-y-5">
-              {/* 1 · Consignment */}
-              <Card>
+              <Card hidden={currentStep !== 2}>
                 <CardHeader>
-                  <CardTitle className="text-sm">1 · Consignment</CardTitle>
+                  <CardTitle className="text-sm">2 · Client and project</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-4">
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -396,16 +419,6 @@ const LogConsignment = () => {
                     />
                   </div>
 
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-castdate">Cubes cast on</Label>
-                    <Input
-                      id="lc-castdate"
-                      type="date"
-                      value={draft.cubeCastDate ?? ""}
-                      onChange={(e) => patchDraft({ cubeCastDate: e.target.value })}
-                    />
-                  </div>
-
                   {defsLoaded && (
                     <div className="w-full lg:w-1/3">
                       <CustomFieldsEditor
@@ -450,10 +463,42 @@ const LogConsignment = () => {
                   </div>
                 </CardContent>
               </Card>
-              {/* 2 · Samples & condition */}
-              <Card>
+              {currentStep === 1 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm">Custom sample tags</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        value={newSampleTag}
+                        onChange={(event) => setNewSampleTag(event.target.value)}
+                        placeholder="Add a sample type not in the list"
+                        aria-label="Custom sample tag"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            addSampleTag();
+                          }
+                        }}
+                      />
+                      <Button type="button" variant="outline" onClick={addSampleTag} className="w-full sm:w-auto">
+                        <Plus className="mr-1 h-4 w-4" /> Add tag
+                      </Button>
+                    </div>
+                    {(draft.sampleTypeTags ?? []).length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {draft.sampleTypeTags?.map((tag) => (
+                          <span key={tag} className="rounded-full bg-muted px-3 py-1 text-xs">{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+              <Card hidden={currentStep !== 1}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">2 · Samples & condition on receipt</CardTitle>
+                  <CardTitle className="text-sm">1 · What are we receiving?</CardTitle>
                   <Button
                     variant="outline"
                     size="sm"
@@ -527,7 +572,7 @@ const LogConsignment = () => {
                           </td>
                           <td className="px-3 py-3">
                             <Select
-                              value={sample.sampleType || undefined}
+                              value={sample.sampleType}
                               onValueChange={(value) =>
                                 patchSample(index, {
                                   sampleType: value,
@@ -539,7 +584,7 @@ const LogConsignment = () => {
                                 <SelectValue placeholder="Sample type" />
                               </SelectTrigger>
                               <SelectContent>
-                                {SAMPLE_TYPES.map((type) => (
+                                {sampleTypes.map((type) => (
                                   <SelectItem key={type} value={type} className="text-xs">
                                     {type}
                                   </SelectItem>
@@ -604,10 +649,9 @@ const LogConsignment = () => {
                 </CardContent>
               </Card>
 
-              {/* 3 · Tests requested */}
-              <Card>
+              <Card hidden={currentStep !== 3}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">3 · Tests requested</CardTitle>
+                  <CardTitle className="text-sm">3 · Due dates and tests</CardTitle>
                   <div className="flex items-center gap-2">
                     <Label htmlFor="lc-methodset" className="text-xs text-muted-foreground">
                       Method set
@@ -627,10 +671,27 @@ const LogConsignment = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="overflow-x-auto p-0">
-                  <table className="w-full min-w-[820px] text-sm">
+                  <div className="grid gap-3 border-b bg-muted/20 p-3 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-end">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="lc-castdate">Cubes cast on</Label>
+                      <Input
+                        id="lc-castdate"
+                        type="date"
+                        value={draft.cubeCastDate ?? ""}
+                        onChange={(event) => patchDraft({ cubeCastDate: event.target.value })}
+                      />
+                    </div>
+                    {cubeSchedule && (
+                      <p className="text-xs text-muted-foreground">
+                        Cube breaks due: 7-day {cubeSchedule.sevenDay ?? "—"} · 28-day {cubeSchedule.twentyEightDay ?? "—"}
+                      </p>
+                    )}
+                  </div>
+                  <table className="w-full min-w-[920px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Sample</th>
+                        <th className="px-3 py-2 font-medium">Due date</th>
                         {RECEPTION_TEST_CODES.map((code) => (
                           <th key={code} className="px-2 py-2 text-center font-medium">
                             {code}
@@ -646,6 +707,23 @@ const LogConsignment = () => {
                             <span className="ml-2 text-[11px] text-muted-foreground">
                               {sampleTypeTag(sample.sampleType)}
                             </span>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {sampleTypeTag(sample.sampleType) === "Cube" ? (
+                              <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                7d {cubeSchedule?.sevenDay ?? "Set cast date"}
+                                <br />
+                                28d {cubeSchedule?.twentyEightDay ?? "Set cast date"}
+                              </span>
+                            ) : (
+                              <Input
+                                type="date"
+                                aria-label={`Due date for ${sample.labId}`}
+                                value={sample.dueDate ?? ""}
+                                onChange={(event) => patchSample(index, { dueDate: event.target.value })}
+                                className="h-8 w-36 text-xs"
+                              />
+                            )}
                           </td>
                           {RECEPTION_TEST_CODES.map((code) => {
                             const checked = sample.tests.includes(code);
@@ -696,6 +774,21 @@ const LogConsignment = () => {
                   </div>
                 </CardContent>
               </Card>
+              <div className="flex justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCurrentStep((step) => Math.max(1, step - 1))}
+                  disabled={currentStep === 1}
+                >
+                  Back
+                </Button>
+                {currentStep < 3 && (
+                  <Button type="button" onClick={() => setCurrentStep((step) => Math.min(3, step + 1))}>
+                    Continue
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Summary rail */}
@@ -751,7 +844,7 @@ const LogConsignment = () => {
                     )}
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div hidden={currentStep !== 3} className="space-y-1.5">
                     <Label htmlFor="lc-storage">Store in</Label>
                     <Select value={draft.storagePlan} onValueChange={(value) => patchDraft({ storagePlan: value })}>
                       <SelectTrigger id="lc-storage" className="text-xs">
@@ -771,7 +864,7 @@ const LogConsignment = () => {
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div hidden={currentStep !== 3} className="space-y-1.5">
                     <Label htmlFor="lc-receivedby">Received by</Label>
                     <Input
                       id="lc-receivedby"
@@ -793,6 +886,7 @@ const LogConsignment = () => {
 
                   <div className="space-y-2">
                     <Button
+                      hidden={currentStep !== 3}
                       className="w-full gap-2 bg-[#a85c17] text-white hover:bg-[#8f4e13]"
                       onClick={handleReceive}
                       disabled={isSaving || isPrinting || !loaded}
@@ -810,10 +904,12 @@ const LogConsignment = () => {
                     </Button>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Receiving prints the acknowledgement and one label per sample, and starts the clock on cube test
-                    dates.
-                  </p>
+                  {currentStep === 3 && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      Receiving prints the acknowledgement and one label per sample, and starts the clock on cube test
+                      dates.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </aside>
