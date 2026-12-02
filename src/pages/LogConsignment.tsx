@@ -278,7 +278,9 @@ const LogConsignment = () => {
         (sample) => !sample.labId.trim() || !sample.clientMark.trim(),
       );
       const missingConsignment = !prepared.client.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
-      setCurrentStep(!prepared.receivedMaterials?.length || missingSample ? 1 : missingConsignment ? 2 : 3);
+      setCurrentStep(
+        !prepared.receivedMaterials?.length ? 1 : missingConsignment ? 2 : missingSample ? 3 : 4,
+      );
       requestAnimationFrame(() => {
         Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
           .find((element) => !element.closest("[hidden]"))
@@ -337,9 +339,9 @@ const LogConsignment = () => {
           </div>
 
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
-            {["Received materials", "Client, project & samples", "Which tests to be conducted"].map((label, index) => {
+            {["Received materials", "Client, project", "Sample details & due dates", "Which tests to be conducted"].map((label, index) => {
               const step = index + 1;
-              const complete = step < currentStep || (step === 3 && summary.tests > 0);
+              const complete = step < currentStep || (step === 4 && summary.tests > 0);
               return (
                 <li key={label} className="flex items-center gap-2">
                   {index > 0 && <span className="h-px w-6 bg-border" />}
@@ -385,7 +387,7 @@ const LogConsignment = () => {
             </ul>
           )}
 
-          <main className={`grid gap-4 px-4 py-4 sm:px-6 sm:py-5 ${currentStep === 3 ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "grid-cols-1"}`}>
+          <main className={`grid gap-4 px-4 py-4 sm:px-6 sm:py-5 ${currentStep === 4 ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "grid-cols-1"}`}>
             <div className="space-y-5">
               <Card hidden={currentStep !== 2}>
                 <CardHeader>
@@ -507,9 +509,9 @@ const LogConsignment = () => {
                   )}
                 </CardContent>
               </Card>
-              <Card hidden={currentStep !== 2}>
+              <Card hidden={currentStep !== 3}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">2 · Sample details and condition</CardTitle>
+                  <CardTitle className="text-sm">3 · Sample details and due dates</CardTitle>
                   <Button
                     variant="outline"
                     size="sm"
@@ -540,7 +542,6 @@ const LogConsignment = () => {
                   <table className="w-full min-w-[900px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                        <th className="px-3 py-2 font-medium">Lab ID</th>
                         <th className="px-3 py-2 font-medium">Client mark</th>
                         <th className="px-3 py-2 font-medium">Location · depth (m)</th>
                         <th className="px-3 py-2 font-medium">Type · container</th>
@@ -553,7 +554,7 @@ const LogConsignment = () => {
                     <tbody>
                       {draft.samples.length === 0 && (
                         <tr>
-                          <td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                          <td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">
                             No samples yet — use “Add sample”.
                           </td>
                         </tr>
@@ -566,15 +567,6 @@ const LogConsignment = () => {
                           key={index}
                           className={`border-b align-top ${isSampleOnHold(sample.condition) ? "bg-amber-50/70" : ""}`}
                         >
-                          <td className="px-3 py-3">
-                            <Input
-                              value={sample.labId}
-                              readOnly
-                              aria-readonly="true"
-                              className={`h-8 w-28 font-mono text-xs read-only:cursor-not-allowed read-only:bg-muted ${errors.length > 0 && !sample.labId.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
-                              aria-invalid={errors.length > 0 && !sample.labId.trim()}
-                            />
-                          </td>
                           <td className="px-3 py-3">
                             <Input
                               value={sample.clientMark}
@@ -694,9 +686,9 @@ const LogConsignment = () => {
                 </CardContent>
               </Card>
 
-              <Card hidden={currentStep !== 3}>
+              <Card hidden={currentStep !== 4}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">3 · Which tests to be conducted</CardTitle>
+                  <CardTitle className="text-sm">4 · Which tests to be conducted</CardTitle>
                   <div className="flex items-center gap-2">
                     <Label htmlFor="lc-methodset" className="text-xs text-muted-foreground">
                       Method set
@@ -805,8 +797,8 @@ const LogConsignment = () => {
                     {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     Save draft
                   </Button>
-                  {currentStep < 3 && (
-                    <Button type="button" onClick={() => setCurrentStep((step) => Math.min(3, step + 1))}>
+                  {currentStep < 4 && (
+                    <Button type="button" onClick={() => setCurrentStep((step) => Math.min(4, step + 1))}>
                       Continue
                     </Button>
                   )}
@@ -814,7 +806,7 @@ const LogConsignment = () => {
               </div>
             </div>
 
-            {currentStep === 3 && <aside className="space-y-4">
+            {currentStep === 4 && <aside className="space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">Summary</CardTitle>
@@ -913,7 +905,7 @@ const LogConsignment = () => {
                     </Button>
                   </div>
 
-                  {currentStep === 3 && (
+                  {currentStep === 4 && (
                     <p className="text-[11px] leading-relaxed text-muted-foreground">
                       Receiving prints the acknowledgement and one label per sample, and starts the clock on cube test
                       dates.
