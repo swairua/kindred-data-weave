@@ -189,6 +189,20 @@ describe("Log consignment wizard", () => {
     expect(screen.getByDisplayValue("26-0419")).toHaveProperty("readOnly", true);
     expect(screen.getByDisplayValue("CR-26-0419")).toHaveProperty("readOnly", true);
     expect(screen.getByDisplayValue("26-0419/01")).toHaveProperty("readOnly", true);
+    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Receive ·/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the summary section only in the final step", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: /Client, project & samples/ }));
+    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Due dates & tests/ }));
+    expect(screen.getByText("Summary")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Receive ·/ })).toBeInTheDocument();
   });
 
   it("shows automatic 7- and 28-day cube due dates from the cast date", async () => {
@@ -248,7 +262,9 @@ describe("Log consignment wizard", () => {
   it("prefills the receiver with the signed-in technician", async () => {
     renderLogConsignment();
 
-    expect(await screen.findByDisplayValue("Eng. Anthony Murage")).toBeInTheDocument();
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: /Due dates & tests/ }));
+    expect(screen.getByDisplayValue("Eng. Anthony Murage")).toBeInTheDocument();
   });
 
   it("holds a sample when its condition is a broken seal", async () => {
@@ -258,8 +274,9 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Client, project & samples/ }));
     fireEvent.click(screen.getByRole("button", { name: "Seal broken" }));
 
-    expect(await screen.findByText(/Seal broken: moisture may have changed/)).toBeInTheDocument();
+    expect(screen.queryByText(/Seal broken: moisture may have changed/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Due dates & tests/ }));
+    expect(screen.getByText(/Seal broken: moisture may have changed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Receive · 1 on hold · print/ })).toBeInTheDocument();
   });
 

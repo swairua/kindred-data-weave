@@ -370,7 +370,15 @@ const LogConsignment = () => {
             </div>
           )}
 
-          <main className="grid gap-4 px-4 py-4 sm:px-6 sm:py-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          {errors.length > 0 && (
+            <ul role="alert" className="mx-4 space-y-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive sm:mx-6">
+              {errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+
+          <main className={`grid gap-4 px-4 py-4 sm:px-6 sm:py-5 ${currentStep === 3 ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "grid-cols-1"}`}>
             <div className="space-y-5">
               <Card hidden={currentStep !== 2}>
                 <CardHeader>
@@ -819,16 +827,21 @@ const LogConsignment = () => {
                 >
                   Back
                 </Button>
-                {currentStep < 3 && (
-                  <Button type="button" onClick={() => setCurrentStep((step) => Math.min(3, step + 1))}>
-                    Continue
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={handleSaveDraft} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    Save draft
                   </Button>
-                )}
+                  {currentStep < 3 && (
+                    <Button type="button" onClick={() => setCurrentStep((step) => Math.min(3, step + 1))}>
+                      Continue
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Summary rail */}
-            <aside className="space-y-4">
+            {currentStep === 3 && <aside className="space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">Summary</CardTitle>
@@ -880,7 +893,7 @@ const LogConsignment = () => {
                     )}
                   </div>
 
-                  <div hidden={currentStep !== 3} className="space-y-1.5">
+                  <div className="space-y-1.5">
                     <Label htmlFor="lc-storage">Store in</Label>
                     <Select value={draft.storagePlan} onValueChange={(value) => patchDraft({ storagePlan: value })}>
                       <SelectTrigger id="lc-storage" className="text-xs">
@@ -900,7 +913,7 @@ const LogConsignment = () => {
                     </p>
                   </div>
 
-                  <div hidden={currentStep !== 3} className="space-y-1.5">
+                  <div className="space-y-1.5">
                     <Label htmlFor="lc-receivedby">Received by</Label>
                     <Input
                       id="lc-receivedby"
@@ -912,17 +925,8 @@ const LogConsignment = () => {
                     />
                   </div>
 
-                  {errors.length > 0 && (
-                    <ul className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                      {errors.map((error) => (
-                        <li key={error}>{error}</li>
-                      ))}
-                    </ul>
-                  )}
-
                   <div className="space-y-2">
                     <Button
-                      hidden={currentStep !== 3}
                       className="w-full gap-2 bg-[#a85c17] text-white hover:bg-[#8f4e13]"
                       onClick={handleReceive}
                       disabled={isSaving || isPrinting || !loaded}
@@ -934,10 +938,6 @@ const LogConsignment = () => {
                       )}
                       {summary.onHold > 0 ? `Receive · ${summary.onHold} on hold · print` : "Receive · print"}
                     </Button>
-                    <Button variant="outline" className="w-full" onClick={handleSaveDraft} disabled={isSaving}>
-                      {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                      Save draft
-                    </Button>
                   </div>
 
                   {currentStep === 3 && (
@@ -948,7 +948,7 @@ const LogConsignment = () => {
                   )}
                 </CardContent>
               </Card>
-            </aside>
+            </aside>}
           </main>
     </div>
   );
