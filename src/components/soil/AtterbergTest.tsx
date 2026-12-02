@@ -77,6 +77,7 @@ import {
   listRecords,
   updateRecord as updateApiRecord,
 } from "@/lib/api";
+import { duplicateSampleIdMessage, findDuplicateSampleIdInList } from "@/lib/sampleIdentity";
 import {
   normalizeAtterbergProjectState,
   type AtterbergExportPayload,
@@ -789,7 +790,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   const hasReceivedFirstIdentityRef = useRef(false);
 
   const computedRecords = useMemo<ComputedRecord[]>(() => {
-    return projectState.records.map((record) => {
+    return projectState.records.map((record, index) => {
       const tests = record.tests.map((test) => ({
         ...test,
         result: calculateTestResult(test),
@@ -803,6 +804,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
 
       return {
         ...recordWithComputedTests,
+        title: `Record ${index + 1}`,
         dataPoints: countRecordDataPoints(recordWithComputedTests),
         startedDataPoints: countRecordStartedDataPoints(recordWithComputedTests),
         completedTests: countCompletedTests(recordWithComputedTests),
@@ -1343,6 +1345,15 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   );
 
   const handleSave = useCallback(async () => {
+    const duplicateSampleId = findDuplicateSampleIdInList(persistedState.records.map((record) => record.label));
+    if (duplicateSampleId) {
+      const message = duplicateSampleIdMessage(duplicateSampleId);
+      toast.error(message);
+      setSaveStatus("error");
+      setLastSaveError(message);
+      return;
+    }
+
     // Track save state for UI feedback (no longer blocking concurrent saves)
     // The API layer already has retry logic with backoff to handle multiple concurrent requests
     isSavingRef.current = true;

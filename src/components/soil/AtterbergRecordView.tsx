@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useProject } from "@/context/ProjectContext";
+import { useTestData } from "@/context/TestDataContext";
 
 import type {
   AtterbergRecord,
@@ -135,6 +136,18 @@ const AtterbergRecordView = ({
 }: AtterbergRecordViewProps) => {
   const autoCreatedRef = useRef<Set<AtterbergTestType>>(new Set());
   const project = useProject();
+  const testData = useTestData();
+  const sampleMetadata = testData.recordMetadata.atterberg;
+  const wizardDepth = sampleMetadata?.sampleDepthFrom || sampleMetadata?.sampleDepthTo
+    ? `${sampleMetadata.sampleDepthFrom || "—"} to ${sampleMetadata.sampleDepthTo || "—"}`
+    : "";
+  const summaryItems = [
+    { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
+    { label: "Depth", value: record.sampleNumber || wizardDepth },
+    { label: "Laboratory", value: project.labOrganization || "" },
+    { label: "Date reported", value: project.dateReported || "" },
+    { label: "Record", value: `Record ${recordIndex + 1}` },
+  ].filter((item) => item.value);
   // Arrow keys cover the whole report form: across the A–G trial grid, then
   // on to Linear Shrinkage, Passing 425 µm and Tested by.
   const formNav = useGridArrowNavigation<HTMLDivElement>();
@@ -250,6 +263,14 @@ const AtterbergRecordView = ({
   return (
     <Card className="border shadow-sm overflow-hidden atterberg-record" data-atterberg-record-id={record.id}>
       <div className="atterberg-edit-surface" ref={formNav.ref} onKeyDown={formNav.onKeyDown}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b bg-muted/30 px-5 py-2.5 text-xs" data-testid="atterberg-record-summary">
+        {summaryItems.map((item) => (
+          <span key={item.label}>
+            <span className="text-muted-foreground">{item.label}: </span>
+            <span className="font-medium text-foreground">{item.value}</span>
+          </span>
+        ))}
+      </div>
       {/* ===== Project context strip ===== */}
       <div className="border-b bg-card px-5 py-4">
         <div className="flex items-start justify-between gap-3">
@@ -456,25 +477,22 @@ const AtterbergRecordView = ({
                   </td>
                   <td
                     colSpan={PL_COLS}
-                    className="border-t px-3 py-2 text-center text-sm font-semibold text-foreground"
+                    className="border-t px-3 py-2 text-sm font-semibold text-foreground"
                   >
-                    {plasticLimit !== null ? `${plasticLimit}%` : "—"}
-                  </td>
-                  <td
-                    colSpan={PL_COLS}
-                    className="border-t px-3 py-2 text-center text-sm font-medium"
-                  >
-                    <Button
-                      variant={record.nonPlastic ? "default" : "outline"}
-                      size="sm"
-                      type="button"
-                      aria-pressed={record.nonPlastic ?? false}
-                      onClick={() => {
-                        onUpdateNonPlastic(!record.nonPlastic);
-                      }}
-                    >
-                      {record.nonPlastic ? "Non-plastic (NP)" : "Non-plastic"}
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      <span>{plasticLimit !== null ? `${plasticLimit}%` : "—"}</span>
+                      <Button
+                        variant={record.nonPlastic ? "default" : "outline"}
+                        size="sm"
+                        type="button"
+                        aria-pressed={record.nonPlastic ?? false}
+                        onClick={() => {
+                          onUpdateNonPlastic(!record.nonPlastic);
+                        }}
+                      >
+                        {record.nonPlastic ? "Non-plastic (NP)" : "Non-plastic"}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               </tbody>

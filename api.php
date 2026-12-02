@@ -963,6 +963,14 @@ try {
             respond(['error' => 'Invalid scope'], 400);
         }
         $conn->begin_transaction();
+        $seedStmt = $conn->prepare("INSERT IGNORE INTO `lab_reference_sequences` (`scope`, `next_number`) VALUES (?, 0)");
+        if (!$seedStmt) {
+            $conn->rollback();
+            respond(['error' => 'Seed preparation failed'], 500);
+        }
+        $seedStmt->bind_param('s', $scope);
+        $seedStmt->execute();
+
         $updateStmt = $conn->prepare("UPDATE `lab_reference_sequences` SET `next_number` = `next_number` + 1, `updated_at` = CURRENT_TIMESTAMP WHERE `scope` = ?");
         if (!$updateStmt) {
             $conn->rollback();

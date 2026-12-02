@@ -475,6 +475,16 @@ describe("Log consignment wizard", () => {
     expect(receptionMocks.generateReceptionAckPDF).not.toHaveBeenCalled();
   });
 
+  it("redirects a processed consignment to its project instead of opening the editable form", async () => {
+    receptionMocks.listReceptionConsignments.mockResolvedValue([
+      { ...mockConsignment(), status: "processed", projectIds: [110], projectId: 110, processedAt: "2026-12-02T06:40:00Z" },
+    ]);
+    renderLogConsignment("/reception/RC-26-0418");
+
+    await waitFor(() => expect(screen.getByTestId("current-location")).toHaveTextContent("/projects/110"));
+    expect(screen.queryByLabelText("Client")).not.toBeInTheDocument();
+  });
+
   it("reopens an existing consignment instead of starting a new one", async () => {
     renderLogConsignment("/reception/RC-26-0418");
 

@@ -12,6 +12,7 @@ import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import { type RecordMetadata, useTestData } from "@/context/TestDataContext";
 import { captureChartAsBase64 } from "@/lib/chartCapture";
 import { createRecord, deleteRecord, listRecords, updateRecord } from "@/lib/api";
+import { duplicateSampleIdMessage, findStoredSampleIdConflict } from "@/lib/sampleIdentity";
 import { generateParticleSizeDistributionPDF } from "@/lib/psdPdfGenerator";
 import { calculateGrading, panMass, calculateGradationCoefficients, calculateHydrometer, calculateMoisture, type GradingRow } from "@/lib/gradingCalculations";
 import { mergePsdSeries } from "@/lib/psdChartGeometry";
@@ -99,6 +100,7 @@ interface ApiTestResultRow {
   id: number;
   project_id: number;
   test_key: string;
+  sample_label?: string | null;
   payload_json?: unknown;
   created_at?: string;
   updated_at?: string;
@@ -597,6 +599,20 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
     if (massBalanceMessage) {
       setError(massBalanceMessage);
       throw new Error(massBalanceMessage);
+    }
+    if (projectId) {
+      const duplicateSampleId = await findStoredSampleIdConflict({
+        projectId,
+        testKey: "grading",
+        sampleId: record.label,
+        excludeResultId: recordId,
+      });
+      if (duplicateSampleId) {
+        const message = duplicateSampleIdMessage(duplicateSampleId);
+        setError(message);
+        toast.error(message);
+        throw new Error(message);
+      }
     }
     setSaveStatus("saving");
     setError(null);

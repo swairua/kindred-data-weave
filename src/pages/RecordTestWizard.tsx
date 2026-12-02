@@ -23,6 +23,7 @@ import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 import { confirmDemoProjectWrite } from "@/lib/demoMode";
 import { defaultActiveStandard, familyForTestKey, findStandard, resolveStandard, availableStandards as availableStandardsFor, loadStandardPolicy, standardIsActive } from "@/lib/standards";
 import { StandardSwitcher } from "@/components/StandardSwitcher";
+import { duplicateSampleIdMessage, findStoredSampleIdConflict } from "@/lib/sampleIdentity";
 
 interface TestOption {
   key: string;
@@ -401,6 +402,27 @@ const RecordTestWizard = () => {
   const isAtterbergTest = state.testKey === "atterberg";
   const isCoringTest = state.testKey === "coring";
   const projectStandardFamily = familyForTestKey(state.testKey) ?? "compressive";
+  const preflightSampleId = isCoringTest ? state.sampleNo : state.sampleId;
+  const checksSampleIdAgainstProject = (isAtterbergTest || isGradingTest || isCoringTest) && state.templateProjectId === null;
+  const [sampleIdConflict, setSampleIdConflict] = useState<string | null>(null);
+  useEffect(() => {
+    setSampleIdConflict(null);
+    const { projectId, testKey } = state;
+    if (!checksSampleIdAgainstProject || projectId === null || testKey === null || !preflightSampleId.trim()) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      findStoredSampleIdConflict({ projectId, testKey, sampleId: preflightSampleId })
+        .then((conflict) => { if (active) setSampleIdConflict(conflict); })
+        .catch(() => { if (active) setSampleIdConflict(null); });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [checksSampleIdAgainstProject, state.projectId, state.testKey, preflightSampleId]);
+  const sampleIdNotice = sampleIdConflict
+    ? <p role="alert" className="text-xs text-destructive">{duplicateSampleIdMessage(sampleIdConflict)}</p>
+    : null;
   // Load lab default + active-standard policy so the standard picker and fallbacks honour Settings.
   useEffect(() => {
     void loadStandardPolicy().then(() => {
@@ -445,6 +467,7 @@ const RecordTestWizard = () => {
         }
         return state.projectId !== null;
       case "sample":
+        if (sampleIdConflict !== null) return false;
         if (isCompressiveStrengthTest) {
           return state.cement.trim().length > 0
             && state.fineAggregate.trim().length > 0
@@ -467,7 +490,29 @@ const RecordTestWizard = () => {
       case "entry": return true;
       default: return false;
     }
-  }, [step, steps, state, tests, isCompressiveStrengthTest, isGradingTest, isProctorTest, isAtterbergTest, isCoringTest, selectedExistingTestId]);
+  }, [step, steps, state, tests, isCompressiveStrengthTest, isGradingTest, isProctorTest, isAtterbergTest, isCoringTest, selectedExistingTestId, sampleIdConflict]);
+
+  const isOnRecordStep = steps[step]?.id === "entry";
+  useEffect(() => {
+    if (!isCompressiveStrengthTest || !isOnRecordStep || selectedExistingTestId !== null || state.sampleId.trim()) return;
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch(`/api.php?action=increment_lab_ref&scope=compressive_sample`, {
+          credentials: "same-origin",
+        });
+        const data = await response.json();
+        if (!active) return;
+        const sampleId = `CS-${String(data.next_number).padStart(3, "0")}`;
+        setState((prev) => (prev.sampleId.trim() ? prev : { ...prev, sampleId }));
+      } catch {
+        if (active) toast.error("Couldn't generate a Sample ID for this cube test");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isCompressiveStrengthTest, isOnRecordStep, selectedExistingTestId, state.sampleId]);
 
   // Load projects when reaching the project step.
   useEffect(() => {
@@ -721,7 +766,7 @@ const RecordTestWizard = () => {
 
     testData.updateProjectMetadata(projectMetadata);
 
-    if (isGradingTest || isProctorTest) {
+    if (isGradingTest || isProctorTest || state.testKey === "atterberg") {
       const recordMetadata = toRecordMetadata(state);
       if (isProctorTest) recordMetadata.testedBy = state.testedBy;
       testData.updateRecordMetadata(state.testKey!, recordMetadata);
@@ -795,17 +840,17 @@ const RecordTestWizard = () => {
     setState((prev) => ({
       ...prev,
       projectId: test.project_id,
-      cement: test.cement,
-      fineAggregate: test.fine_aggregate,
-      coarseAggregate: test.coarse_aggregate,
-      contractor: test.contractor,
+      cement: test.cement ?? "",
+      fineAggregate: test.fine_aggregate ?? "",
+      coarseAggregate: test.coarse_aggregate ?? "",
+      contractor: test.contractor ?? "",
       county: test.county ?? "",
-      concreteClass: test.concrete_class,
-      section: test.section,
-      madeBy: test.made_by,
-      slump: test.slump,
-      clientRef: test.client_ref,
-      dateTested: test.date_tested,
+      concreteClass: test.concrete_class ?? "",
+      section: test.section ?? "",
+      madeBy: test.made_by ?? "",
+      slump: test.slump ?? "",
+      clientRef: test.client_ref ?? "",
+      dateTested: test.date_tested ?? "",
     }));
 
     // Load full project data in the background. The parent project may have been
@@ -1384,6 +1429,7 @@ const RecordTestWizard = () => {
                     <div className="space-y-2">
                       <Label htmlFor="coring-sample-no">Sample No. *</Label>
                       <Input id="coring-sample-no" value={state.sampleNo} onChange={(e) => update("sampleNo", e.target.value)} placeholder="e.g. 1" />
+                      {sampleIdNotice}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="coring-concrete-class">Concrete class</Label>
@@ -1427,6 +1473,7 @@ const RecordTestWizard = () => {
                         onChange={(e) => update("sampleId", e.target.value)}
                         placeholder="e.g. BH04"
                       />
+                      {sampleIdNotice}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-no`}>Sample No. *</Label>
@@ -1506,6 +1553,7 @@ const RecordTestWizard = () => {
                         onChange={(e) => update("sampleId", e.target.value)}
                         placeholder="e.g. BH-01 / S-3"
                       />
+                      {sampleIdNotice}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-2">
