@@ -1025,11 +1025,11 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
       onClear={() => setRows([emptyCubeRow()])}
     >
       <>
-        <div className="grid gap-5 w-full xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="space-y-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 w-full xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="space-y-5 min-w-0">
             {renderTable()}
           </div>
-          <aside className="space-y-4">
+          <aside className="space-y-4 min-w-0">
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">Summary</CardTitle>

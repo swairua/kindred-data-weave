@@ -469,6 +469,28 @@ const RecordTestWizard = () => {
     }
   }, [step, steps, state, tests, isCompressiveStrengthTest, isGradingTest, isProctorTest, isAtterbergTest, isCoringTest, selectedExistingTestId]);
 
+  const isOnRecordStep = steps[step]?.id === "entry";
+  useEffect(() => {
+    if (!isCompressiveStrengthTest || !isOnRecordStep || selectedExistingTestId !== null || state.sampleId.trim()) return;
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch(`/api.php?action=increment_lab_ref&scope=compressive_sample`, {
+          credentials: "same-origin",
+        });
+        const data = await response.json();
+        if (!active) return;
+        const sampleId = `CS-${String(data.next_number).padStart(3, "0")}`;
+        setState((prev) => (prev.sampleId.trim() ? prev : { ...prev, sampleId }));
+      } catch {
+        if (active) toast.error("Couldn't generate a Sample ID for this cube test");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isCompressiveStrengthTest, isOnRecordStep, selectedExistingTestId, state.sampleId]);
+
   // Load projects when reaching the project step.
   useEffect(() => {
     const projectStepIndex = steps.findIndex((s) => s.id === "project");
