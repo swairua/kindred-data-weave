@@ -532,14 +532,21 @@ function drawRecordPage(
   ]);
 
   ry += panelGap;
-  const recordGrainSize = (record as unknown as { grainSize?: { gravel?: string | number; sand?: string | number; fines?: string | number } }).grainSize;
-  const grainSize: GrainSizeDistribution = {
-    gravel: Number(recordGrainSize?.gravel ?? 0) || 0,
-    sand: Number(recordGrainSize?.sand ?? 0) || 0,
-    fines: Number(recordGrainSize?.fines ?? 100) || 100,
-  };
-  const classification = classifySoilUSCS(grainSize, record.results);
-  const uscsText = `${classification.uscsSymbol} ${classification.uscsDescription}`.trim().slice(0, 60) || "-";
+  // If the record was manually marked non-plastic, show NP in the classification panel
+  // (this keeps PDF consistent with on-screen when nonPlastic=true, regardless of grain size data).
+  let uscsText: string;
+  if ((record as unknown as { nonPlastic?: boolean }).nonPlastic === true) {
+    uscsText = "NP";
+  } else {
+    const recordGrainSize = (record as unknown as { grainSize?: { gravel?: string | number; sand?: string | number; fines?: string | number } }).grainSize;
+    const grainSize: GrainSizeDistribution = {
+      gravel: Number(recordGrainSize?.gravel ?? 0) || 0,
+      sand: Number(recordGrainSize?.sand ?? 0) || 0,
+      fines: Number(recordGrainSize?.fines ?? 100) || 100,
+    };
+    const classification = classifySoilUSCS(grainSize, record.results);
+    uscsText = `${classification.uscsSymbol} ${classification.uscsDescription}`.trim().slice(0, 60) || "-";
+  }
   ry = drawSidePanelDesired(doc, rightX, ry, rightW, "SOIL CLASSIFICATION", [
     { cells: [uscsText], frac: [1] },
   ]);

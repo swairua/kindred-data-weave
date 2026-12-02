@@ -51,6 +51,7 @@ const AtterbergPrintSheet = ({ record, project, projectState }: Props) => {
 
   const liquidLimit = useMemo(() => (llTest ? calculateLiquidLimit(llTest.trials) : null), [llTest]);
   const plasticLimit = useMemo(() => (plTest ? calculatePlasticLimit(plTest.trials) : null), [plTest]);
+  const nonPlastic = useMemo(() => record.nonPlastic ?? false, [record]);
   const linearShrinkage = useMemo(
     () => (lsTest ? calculateLinearShrinkage(lsTest.trials) : null),
     [lsTest],
@@ -65,11 +66,11 @@ const AtterbergPrintSheet = ({ record, project, projectState }: Props) => {
   );
 
   const bs = useMemo(() => {
-    const b = classifyAtterberg(liquidLimit, plasticLimit);
+    const b = classifyAtterberg(liquidLimit, plasticLimit, { nonPlastic });
     return liquidLimit === null && plasticityIndex === null
       ? { symbol: "—", description: "" }
       : { symbol: b.BS_classification ?? "—", description: b.plasticity_description ?? "" };
-  }, [liquidLimit, plasticLimit, plasticityIndex]);
+  }, [liquidLimit, plasticLimit, plasticityIndex, nonPlastic]);
 
   // Always pad LL to at least 4 cols, PL to at least 3 cols
   const llCols = Math.max(4, llTrials.length);

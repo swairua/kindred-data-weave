@@ -62,6 +62,7 @@ interface AtterbergRecordViewProps {
   onUpdatePlasticLimitTrials: (testId: string, trials: PlasticLimitTrial[]) => void;
   onUpdateShrinkageLimitTrials: (testId: string, trials: ShrinkageLimitTrial[]) => void;
   onUpdatePassing425um: (value: string) => void;
+  onUpdateNonPlastic: (value: boolean) => void;
   adminImages?: { logo?: string; contacts?: string; stamp?: string };
 }
 
@@ -129,6 +130,7 @@ const AtterbergRecordView = ({
   onUpdatePlasticLimitTrials,
   onUpdateShrinkageLimitTrials,
   onUpdatePassing425um,
+  onUpdateNonPlastic,
   adminImages,
 }: AtterbergRecordViewProps) => {
   const autoCreatedRef = useRef<Set<AtterbergTestType>>(new Set());
@@ -185,8 +187,8 @@ const AtterbergRecordView = ({
     [lsTest],
   );
   const plasticityIndex = useMemo(
-    () => calculatePlasticityIndex(liquidLimit, plasticLimit),
-    [liquidLimit, plasticLimit],
+    () => record.nonPlastic ? 0 : calculatePlasticityIndex(liquidLimit, plasticLimit),
+    [liquidLimit, plasticLimit, record.nonPlastic],
   );
   const modulusOfPlasticity = useMemo(
     () => calculateModulusOfPlasticity(plasticityIndex, record.passing425um),
@@ -195,11 +197,11 @@ const AtterbergRecordView = ({
   // Centralized BS 1377 classification (matches Excel report wording).
   // Atterberg-only flow → classification is derived from LL/PL alone.
   const bs = useMemo(() => {
-    const b = classifyAtterberg(liquidLimit, plasticLimit);
+    const b = classifyAtterberg(liquidLimit, plasticLimit, { nonPlastic: record.nonPlastic ?? false });
     return liquidLimit === null && plasticityIndex === null
       ? "—"
       : `${b.BS_classification ?? "—"}${b.plasticity_description ? ` — ${b.plasticity_description}` : ""}`;
-  }, [liquidLimit, plasticLimit, plasticityIndex]);
+  }, [liquidLimit, plasticLimit, plasticityIndex, record.nonPlastic]);
 
   // Mutators (pad arrays so user can type into any column without first creating it)
   const updateLLAt = (index: number, field: keyof LiquidLimitTrial, value: string) => {
@@ -457,6 +459,22 @@ const AtterbergRecordView = ({
                     className="border-t px-3 py-2 text-center text-sm font-semibold text-foreground"
                   >
                     {plasticLimit !== null ? `${plasticLimit}%` : "—"}
+                  </td>
+                  <td
+                    colSpan={PL_COLS}
+                    className="border-t px-3 py-2 text-center text-sm font-medium"
+                  >
+                    <Button
+                      variant={record.nonPlastic ? "default" : "outline"}
+                      size="sm"
+                      type="button"
+                      aria-pressed={record.nonPlastic ?? false}
+                      onClick={() => {
+                        onUpdateNonPlastic(!record.nonPlastic);
+                      }}
+                    >
+                      {record.nonPlastic ? "Non-plastic (NP)" : "Non-plastic"}
+                    </Button>
                   </td>
                 </tr>
               </tbody>

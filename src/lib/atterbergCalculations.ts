@@ -356,11 +356,29 @@ const unclassifiedResult = (
   },
 });
 
+/** Shared NP result so the manual override and the PI = 0 case stay identical. */
+const nonPlasticResult = (ll: number | null, pl: number | null): AtterbergClassification => ({
+  status: "NP",
+  liquidLimit: ll,
+  plasticLimit: pl,
+  plasticityIndex: 0,
+  aLinePI: ll !== null && ll >= 0 ? getALinePI(ll) : null,
+  uLinePI: ll !== null && ll >= 0 ? getULinePI(ll) : null,
+  position: null,
+  BS_classification: "NP",
+  USCS_classification: null,
+  USCS_dual: null,
+  plasticity_description: "Non-plastic",
+  engineering_note: null,
+  flags: { valid: true, error: null, borderline: false, suspect: false, nonPlastic: true },
+});
+
 /**
  * Canonical Atterberg soil classification — the single source of truth for
  * BS 1377 and USCS decisions (see also classifySoil, a thin legacy wrapper).
  *
  * Guard order (per the guide):
+ *  0. explicit nonPlastic override → NP (even without a Plastic Limit trial)
  *  1. null / non-finite / negative LL or PL → invalid
  *  2. PL > LL → error
  *  3. PL = LL (PI = 0) → NP — skip classification
@@ -378,9 +396,27 @@ const unclassifiedResult = (
 export const classifyAtterberg = (
   liquidLimit: number | null | undefined,
   plasticLimit: number | null | undefined,
+  options?: { nonPlastic?: boolean },
 ): AtterbergClassification => {
   const ll = isNumber(liquidLimit) ? liquidLimit : null;
   const pl = isNumber(plasticLimit) ? plasticLimit : null;
+
+  // Guard 0: manual non-plastic override. A soil with no Plastic Limit is NP by
+  // definition, so it must classify even when the operator never took a PL trial.
+  // Still reject physically impossible PL > LL data if both limits were entered.
+  if (options?.nonPlastic === true) {
+    if (ll !== null && pl !== null && pl > ll) {
+      return unclassifiedResult(
+        "error",
+        ll,
+        pl,
+        "Plastic Limit cannot exceed Liquid Limit (PL > LL). Check the test data.",
+        {},
+        round(ll - pl),
+      );
+    }
+    return nonPlasticResult(ll, pl);
+  }
 
   // Guard 1: missing or negative inputs → invalid
   if (ll === null || pl === null) {
@@ -405,23 +441,7 @@ export const classifyAtterberg = (
   }
 
   // Guard 3: PL = LL tie-break → PI = 0 → non-plastic, skip classification
-  if (pi <= 0) {
-    return {
-      status: "NP",
-      liquidLimit: ll,
-      plasticLimit: pl,
-      plasticityIndex: 0,
-      aLinePI: getALinePI(ll),
-      uLinePI: getULinePI(ll),
-      position: null,
-      BS_classification: "NP",
-      USCS_classification: null,
-      USCS_dual: null,
-      plasticity_description: "Non-plastic",
-      engineering_note: null,
-      flags: { valid: true, error: null, borderline: false, suspect: false, nonPlastic: true },
-    };
-  }
+  if (pi <= 0) return nonPlasticResult(ll, pl);
 
   const aLinePI = getALinePI(ll);
   const uLinePI = getULinePI(ll);
@@ -591,7 +611,11 @@ export const calculateRecordResults = (record: AtterbergRecord): CalculatedResul
   const liquidLimit = averageNumbers(liquidLimitValues);
   const plasticLimit = averageNumbers(plasticLimitValues);
   const linearShrinkage = averageNumbers(linearShrinkageValues);
-  const plasticityIndex = calculatePlasticityIndex(liquidLimit, plasticLimit);
+  // A manually marked non-plastic sample has PI = 0 by definition, even when
+  // there is no Plastic Limit trial to subtract from the Liquid Limit.
+  const plasticityIndex = record.nonPlastic
+    ? 0
+    : calculatePlasticityIndex(liquidLimit, plasticLimit);
   const modulusOfPlasticity = calculateModulusOfPlasticity(plasticityIndex, record.passing425um);
 
   return {

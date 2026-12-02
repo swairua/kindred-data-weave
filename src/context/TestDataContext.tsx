@@ -159,6 +159,8 @@ export interface AtterbergRecord {
   dateTested?: string;
   testedBy?: string;
   passing425um?: string; // % passing 425µm sieve for Modulus of Plasticity
+  /** Manual override: mark the sample non-plastic even when no Plastic Limit trial was taken. */
+  nonPlastic?: boolean;
 }
 
 export interface AtterbergProjectMetadata {

@@ -268,6 +268,7 @@ const createRecord = (index: number): AtterbergRecord => ({
   isExpanded: false,
   tests: [],
   results: {},
+  nonPlastic: false,
 });
 
 const collapseAllOnLoad = (state: AtterbergProjectState, expandRecordId?: string | null): AtterbergProjectState => ({
@@ -308,6 +309,7 @@ const blankAtterbergState = (state: AtterbergProjectState): AtterbergProjectStat
     dateTested: "",
     testedBy: "",
     passing425um: "",
+    nonPlastic: false,
     isExpanded: false,
     results: {},
     tests: record.tests.map((test): AtterbergTest => {
@@ -1857,6 +1859,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
                 onUpdateDateTested={(dateTested) => updateRecord(record.id, (current) => ({ ...current, dateTested }))}
                 onUpdateTestedBy={(testedBy) => updateRecord(record.id, (current) => ({ ...current, testedBy }))}
                 onUpdatePassing425um={(passing425um) => updateRecord(record.id, (current) => ({ ...current, passing425um }))}
+                onUpdateNonPlastic={(nonPlastic) => updateRecord(record.id, (current) => ({ ...current, nonPlastic }))}
                 onAddTest={(type) => addTest(record.id, type, { silent: true })}
                 onUpdateLiquidLimitTrials={(testId, trials) => updateTestTrials(record.id, testId, trials)}
                 onUpdatePlasticLimitTrials={(testId, trials) => updateTestTrials(record.id, testId, trials)}
@@ -2003,12 +2006,13 @@ interface RecordCardProps {
   onUpdateDateSubmitted: (dateSubmitted: string) => void;
   onUpdateDateTested: (dateTested: string) => void;
   onUpdateTestedBy: (testedBy: string) => void;
-  onUpdatePassing425um: (value: string) => void;
+  onUpdatePassing425um?: (value: string) => void;
+  onUpdateNonPlastic?: (value: boolean) => void;
   onAddTest: (type: AtterbergTestType) => void;
+  onSyncTest: (test: AtterbergTest) => void;
   onUpdateLiquidLimitTrials: (testId: string, trials: LiquidLimitTrial[]) => void;
   onUpdatePlasticLimitTrials: (testId: string, trials: PlasticLimitTrial[]) => void;
   onUpdateShrinkageLimitTrials: (testId: string, trials: ShrinkageLimitTrial[]) => void;
-  onSyncTest: (test: AtterbergTest) => void;
   adminImages?: { logo?: string; contacts?: string; stamp?: string };
 }
 
@@ -2033,12 +2037,14 @@ const RecordCard = ({
   onUpdateDateTested,
   onUpdateTestedBy,
   onUpdatePassing425um,
+  onUpdateNonPlastic,
   onAddTest,
   onUpdateLiquidLimitTrials,
   onUpdatePlasticLimitTrials,
   onUpdateShrinkageLimitTrials,
   adminImages,
 }: RecordCardProps) => {
+  const handleNonPlastic = onUpdateNonPlastic ?? (() => {});
   return (
     <AtterbergRecordView
       record={record}
@@ -2052,6 +2058,7 @@ const RecordCard = ({
       onUpdateDateTested={onUpdateDateTested}
       onUpdateTestedBy={onUpdateTestedBy}
       onUpdatePassing425um={onUpdatePassing425um}
+      onUpdateNonPlastic={handleNonPlastic}
       onAddTest={onAddTest}
       onUpdateLiquidLimitTrials={onUpdateLiquidLimitTrials}
       onUpdatePlasticLimitTrials={onUpdatePlasticLimitTrials}

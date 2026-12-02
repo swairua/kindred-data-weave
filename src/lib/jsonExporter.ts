@@ -185,6 +185,7 @@ const normalizeRecord = (value: unknown, index: number): AtterbergRecord => {
     dateTested: readString(record.dateTested),
     testedBy: readString(record.testedBy),
     passing425um: readString(record.passing425um),
+    nonPlastic: record.nonPlastic === true,
   };
 };
 
