@@ -442,17 +442,6 @@ const LogConsignment = () => {
                     />
                   </div>
 
-                  {defsLoaded && (
-                    <div className="w-full lg:w-1/3">
-                      <CustomFieldsEditor
-                        area="consignment"
-                        fields={draft.customFields ?? []}
-                        definitions={fieldDefs}
-                        onChange={(next) => patchDraft({ customFields: next })}
-                      />
-                    </div>
-                  )}
-
                   <div className="w-full space-y-1.5">
                     <Label>Transport check</Label>
                     <div className="flex flex-wrap gap-5 pt-1">
@@ -797,7 +786,13 @@ const LogConsignment = () => {
                     </tbody>
                   </table>
                   {defsLoaded && (
-                    <div className="px-3 pb-3">
+                    <div className="space-y-3 px-3 pb-3">
+                      <CustomFieldsEditor
+                        area="consignment"
+                        fields={draft.customFields ?? []}
+                        definitions={fieldDefs}
+                        onChange={(next) => patchDraft({ customFields: next })}
+                      />
                       <CustomFieldsEditor
                         area="tests"
                         fields={draft.testCustomFields ?? []}

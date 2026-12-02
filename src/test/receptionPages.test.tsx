@@ -338,10 +338,11 @@ describe("Log consignment wizard", () => {
         target: { value: `${area} value` },
       });
     };
-    addCustomInput("consignment");
+    expect(screen.queryByRole("button", { name: "Add consignment custom input" })).not.toBeInTheDocument();
     addCustomInput("transport");
     addCustomInput("sample");
     fireEvent.click(screen.getByRole("button", { name: /Due dates & tests/ }));
+    addCustomInput("consignment");
     addCustomInput("test request");
 
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
