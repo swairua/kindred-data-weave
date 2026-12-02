@@ -18,6 +18,7 @@ import {
   RECEPTION_TEST_CODES,
   SAMPLE_TYPE_CONTAINERS,
   consignmentIsOnHold,
+  cubeDueDates,
   emptyReceptionConsignment,
   emptyReceptionSample,
   isSampleOnHold,
@@ -40,6 +41,7 @@ import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, Trash2 } from "lucide-r
 const CONDITIONS: ReceptionCondition[] = ["Intact", "Disturbed", "Seal broken", "Too little"];
 
 const SAMPLE_TYPES = Object.keys(SAMPLE_TYPE_CONTAINERS);
+const RECEIVED_MATERIALS = ["Soil", "Rock samples", "Concrete cubes", "Water", "Reinforcement bars"];
 
 /** Test-code legend shown under the requested-tests matrix. */
 const TEST_CODE_LABELS: Record<string, string> = {
@@ -73,6 +75,7 @@ const TRANSPORT_CHECKS = [
 /** Field-level validation for the wizard. Returns a list of human messages. */
 const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
   const errors: string[] = [];
+  if (!draft.receivedMaterials?.length) errors.push("Select at least one material received.");
   if (!draft.client.trim()) errors.push("Client is required.");
   if (!draft.jobNo.trim()) errors.push("Job / project is required.");
   if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
@@ -86,6 +89,32 @@ const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
   return errors;
 };
 
+const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] => {
+  if (step === 1) {
+    return draft.receivedMaterials?.length ? [] : ["Select at least one material received."];
+  }
+
+  if (step === 2) {
+    const errors: string[] = [];
+    if (!draft.client.trim()) errors.push("Client is required.");
+    if (!draft.jobNo.trim()) errors.push("Job / project is required.");
+    if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
+    return errors;
+  }
+
+  if (step === 3) {
+    const errors: string[] = [];
+    if (draft.samples.length === 0) errors.push("Add at least one sample.");
+    draft.samples.forEach((sample, index) => {
+      if (!sample.labId.trim()) errors.push(`Sample ${index + 1} needs a Lab ID.`);
+      if (!sample.clientMark.trim()) errors.push(`Sample ${index + 1} needs a client mark.`);
+    });
+    return errors;
+  }
+
+  return [];
+};
+
 const LogConsignment = () => {
   const navigate = useNavigate();
   const { rcNo } = useParams();
@@ -96,7 +125,11 @@ const LogConsignment = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [isPrinting, setIsPrinting] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [currentStep, setCurrentStep] = useState(1);
+  const [newSampleTag, setNewSampleTag] = useState("");
+  const [isAddingSampleTag, setIsAddingSampleTag] = useState(false);
+  const [hasAttemptedReceive, setHasAttemptedReceive] = useState(false);
+  const [validatedStep, setValidatedStep] = useState<number | null>(null);
   const [fieldDefs, setFieldDefs] = useState<ReceptionFieldDefinition[]>([]);
   const [defsLoaded, setDefsLoaded] = useState(false);
 
@@ -118,9 +151,12 @@ const LogConsignment = () => {
           if (match) setDraft({ ...match, transportChecks: match.transportChecks ?? {} });
         } else {
           const fresh = emptyReceptionConsignment(nextRcNo(rows.map((r) => r.rcNo)));
-          const jobNo = fresh.jobNo || "JOB";
+          const referenceNumber = fresh.rcNo.replace(/^RC-/, "");
+          const jobNo = referenceNumber;
           setDraft({
             ...fresh,
+            jobNo,
+            clientRef: `CR-${referenceNumber}`,
             // The signed-in technician is the default receiver; they can type over it.
             receivedBy: user?.name || "",
             samples: [emptyReceptionSample(nextLabId(jobNo, []))],
@@ -141,9 +177,43 @@ const LogConsignment = () => {
   }, [rcNo, retryTick]);
 
   const summary = useMemo(() => receptionSummary(draft.samples), [draft.samples]);
+  const sampleTypes = Array.from(new Set([
+    ...SAMPLE_TYPES,
+    ...(draft.receivedMaterials ?? []),
+    ...(draft.sampleTypeTags ?? []),
+    ...draft.samples.map((sample) => sample.sampleType).filter(Boolean),
+  ]));
+  const cubeSchedule = draft.cubeCastDate ? cubeDueDates(draft.cubeCastDate) : null;
+  const errors = hasAttemptedReceive
+    ? validateConsignment(draft)
+    : validatedStep === currentStep
+      ? validateStep(currentStep, draft)
+      : [];
 
   const patchDraft = (patch: Partial<ReceptionConsignmentInput>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
+
+  const addSampleTag = () => {
+    const tag = newSampleTag.trim();
+    if (!tag || [...RECEIVED_MATERIALS, ...SAMPLE_TYPES, ...(draft.sampleTypeTags ?? [])].some((existing) => existing.toLowerCase() === tag.toLowerCase())) return;
+    patchDraft({
+      sampleTypeTags: [...(draft.sampleTypeTags ?? []), tag],
+      receivedMaterials: [...(draft.receivedMaterials ?? []), tag],
+    });
+    setNewSampleTag("");
+    setIsAddingSampleTag(false);
+  };
+
+  const toggleReceivedMaterial = (material: string) =>
+    setDraft((prev) => {
+      const selected = prev.receivedMaterials ?? [];
+      return {
+        ...prev,
+        receivedMaterials: selected.includes(material)
+          ? selected.filter((item) => item !== material)
+          : [...selected, material],
+      };
+    });
 
   const patchSample = (index: number, patch: Partial<ReceptionSampleInput>) =>
     setDraft((prev) => ({
@@ -231,9 +301,22 @@ const LogConsignment = () => {
       receivedBy: draft.receivedBy || user?.name || "",
     };
     const found = validateConsignment(prepared);
-    setErrors(found);
+    setDraft(prepared);
+    setHasAttemptedReceive(true);
     if (found.length > 0) {
       toast.error(found[0]);
+      const missingSample = prepared.samples.length === 0 || prepared.samples.some(
+        (sample) => !sample.labId.trim() || !sample.clientMark.trim(),
+      );
+      const missingConsignment = !prepared.client.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
+      setCurrentStep(
+        !prepared.receivedMaterials?.length ? 1 : missingConsignment ? 2 : missingSample ? 3 : 4,
+      );
+      requestAnimationFrame(() => {
+        Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
+          .find((element) => !element.closest("[hidden]"))
+          ?.focus();
+      });
       return;
     }
     setIsSaving(true);
@@ -264,6 +347,30 @@ const LogConsignment = () => {
   };
 
   const heldSamples = draft.samples.filter((s) => isSampleOnHold(s.condition));
+  const missingMaterialSelection = errors.includes("Select at least one material received.") && !draft.receivedMaterials?.length;
+
+  const goToStep = (targetStep: number) => {
+    if (targetStep === currentStep) return;
+
+    if (targetStep > currentStep) {
+      for (let step = currentStep; step < targetStep; step += 1) {
+        const stepErrors = validateStep(step, draft);
+        if (stepErrors.length > 0) {
+          setValidatedStep(step);
+          setCurrentStep(step);
+          requestAnimationFrame(() => {
+            Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
+              .find((element) => !element.closest("[hidden]"))
+              ?.focus();
+          });
+          return;
+        }
+      }
+    }
+
+    setValidatedStep(null);
+    setCurrentStep(targetStep);
+  };
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -273,32 +380,44 @@ const LogConsignment = () => {
             </Button>
             <div className="flex items-center gap-3 w-full sm:w-auto sm:ml-auto">
               <h1 className="text-sm font-semibold">Log a consignment</h1>
-              <span className="text-xs text-emerald-200 whitespace-nowrap">
-                {draft.rcNo} · {draft.status}
-              </span>
+              <span className="text-xs text-emerald-200 whitespace-nowrap">{draft.status}</span>
             </div>
           </header>
 
-          {/* Wizard steps */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-white px-6 py-2 text-xs text-muted-foreground">
+            <span><span className="font-medium text-foreground">Consignment</span> {draft.rcNo}</span>
+            <span><span className="font-medium text-foreground">Job</span> {draft.jobNo || "—"}</span>
+            <span><span className="font-medium text-foreground">Client ref.</span> {draft.clientRef || "—"}</span>
+            <span><span className="font-medium text-foreground">Received</span> {draft.receivedAt.replace("T", " ") || "—"}</span>
+            <span><span className="font-medium text-foreground">Lab IDs</span> {draft.samples.map((sample) => sample.labId).filter(Boolean).join(", ") || "—"}</span>
+            <span><span className="font-medium text-foreground">Tests</span> {summary.tests} selected</span>
+          </div>
+
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
-            {[
-              { id: "1", label: "Consignment", done: draft.client.trim() !== "" },
-              { id: "2", label: "Samples & condition", done: summary.samples > 0 },
-              { id: "3", label: "Tests requested", done: summary.tests > 0 },
-              { id: "4", label: "Receive, label, store", done: false },
-            ].map((step, i) => (
-              <li key={step.id} className="flex items-center gap-2">
-                {i > 0 && <span className="h-px w-6 bg-border" />}
-                <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                    step.done ? "bg-[#0f6b5c] text-white" : "border border-border text-muted-foreground"
-                  }`}
-                >
-                  {step.done ? <Check className="h-3.5 w-3.5" /> : step.id}
-                </span>
-                <span className={step.done ? "font-medium" : "text-muted-foreground"}>{step.label}</span>
-              </li>
-            ))}
+            {["Received materials", "Client, project", "Sample details & due dates", "Which tests to be conducted"].map((label, index) => {
+              const step = index + 1;
+              const complete = step < currentStep || (step === 4 && summary.tests > 0);
+              return (
+                <li key={label} className="flex items-center gap-2">
+                  {index > 0 && <span className="h-px w-6 bg-border" />}
+                  <button
+                    type="button"
+                    onClick={() => goToStep(step)}
+                    aria-current={currentStep === step ? "step" : undefined}
+                    className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                        complete ? "bg-[#0f6b5c] text-white" : currentStep === step ? "border-2 border-[#0f6b5c] text-[#0f6b5c]" : "border border-border text-muted-foreground"
+                      }`}
+                    >
+                      {complete ? <Check className="h-3.5 w-3.5" /> : step}
+                    </span>
+                    <span className={currentStep === step || complete ? "font-medium" : "text-muted-foreground"}>{label}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
 
           {loadError && (
@@ -315,12 +434,19 @@ const LogConsignment = () => {
             </div>
           )}
 
-          <main className="grid gap-4 px-4 py-4 sm:px-6 sm:py-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          {errors.length > 0 && (
+            <ul role="alert" className="mx-4 space-y-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive sm:mx-6">
+              {errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+
+          <main className={`grid gap-4 px-4 py-4 sm:px-6 sm:py-5 ${currentStep === 4 ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "grid-cols-1"}`}>
             <div className="space-y-5">
-              {/* 1 · Consignment */}
-              <Card>
+              <Card hidden={currentStep !== 2}>
                 <CardHeader>
-                  <CardTitle className="text-sm">1 · Consignment</CardTitle>
+                  <CardTitle className="text-sm">2 · Client and project</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-4">
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -330,15 +456,8 @@ const LogConsignment = () => {
                       value={draft.client}
                       onChange={(e) => patchDraft({ client: e.target.value })}
                       placeholder="Kenya Railways"
-                    />
-                  </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-job">Job / project</Label>
-                    <Input
-                      id="lc-job"
-                      value={draft.jobNo}
-                      onChange={(e) => patchDraft({ jobNo: e.target.value })}
-                      placeholder="26-0418"
+                      aria-invalid={errors.length > 0 && !draft.client.trim()}
+                      className={errors.length > 0 && !draft.client.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -351,63 +470,16 @@ const LogConsignment = () => {
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-clientref">Client request form ref.</Label>
-                    <Input
-                      id="lc-clientref"
-                      value={draft.clientRef}
-                      onChange={(e) => patchDraft({ clientRef: e.target.value })}
-                      placeholder="KR-SSF-0093"
-                    />
-                  </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
                     <Label htmlFor="lc-delivered">Delivered by</Label>
                     <Input
                       id="lc-delivered"
                       value={draft.deliveredBy}
                       onChange={(e) => patchDraft({ deliveredBy: e.target.value })}
                       placeholder="Joel Wairua (CMTC field team)"
+                      aria-invalid={errors.length > 0 && !draft.deliveredBy.trim()}
+                      className={errors.length > 0 && !draft.deliveredBy.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-vehicle">Vehicle reg.</Label>
-                    <Input
-                      id="lc-vehicle"
-                      value={draft.vehicleReg}
-                      onChange={(e) => patchDraft({ vehicleReg: e.target.value })}
-                      placeholder="KDx 000X"
-                    />
-                  </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-received">Received · date & time</Label>
-                    <Input
-                      id="lc-received"
-                      type="datetime-local"
-                      value={draft.receivedAt}
-                      onChange={(e) => patchDraft({ receivedAt: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-castdate">Cubes cast on</Label>
-                    <Input
-                      id="lc-castdate"
-                      type="date"
-                      value={draft.cubeCastDate ?? ""}
-                      onChange={(e) => patchDraft({ cubeCastDate: e.target.value })}
-                    />
-                  </div>
-
-                  {defsLoaded && (
-                    <div className="w-full lg:w-1/3">
-                      <CustomFieldsEditor
-                        area="consignment"
-                        fields={draft.customFields ?? []}
-                        definitions={fieldDefs}
-                        onChange={(next) => patchDraft({ customFields: next })}
-                      />
-                    </div>
-                  )}
-
                   <div className="w-full space-y-1.5">
                     <Label>Transport check</Label>
                     <div className="flex flex-wrap gap-5 pt-1">
@@ -441,23 +513,95 @@ const LogConsignment = () => {
                   </div>
                 </CardContent>
               </Card>
-              {/* 2 · Samples & condition */}
-              <Card>
+              <Card hidden={currentStep !== 1}>
+                <CardHeader>
+                  <CardTitle className="text-sm">1 · What are we receiving?</CardTitle>
+                  <p className="text-xs text-muted-foreground">Select all materials received.</p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {[...RECEIVED_MATERIALS, ...(draft.sampleTypeTags ?? [])].map((material) => {
+                      const selected = (draft.receivedMaterials ?? []).includes(material);
+                      return (
+                        <button
+                          key={material}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-invalid={missingMaterialSelection}
+                          onClick={() => toggleReceivedMaterial(material)}
+                          className={`flex min-h-12 items-center justify-between rounded-md border px-4 py-3 text-left text-sm transition-colors ${
+                            selected ? "border-[#0f6b5c] bg-[#0f6b5c]/5 font-medium text-[#0f6b5c]" : missingMaterialSelection ? "border-destructive bg-destructive/5" : "border-border bg-background hover:border-[#0f6b5c]"
+                          }`}
+                        >
+                          {material}
+                          {selected && <Check className="h-4 w-4" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {isAddingSampleTag ? (
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        value={newSampleTag}
+                        onChange={(event) => setNewSampleTag(event.target.value)}
+                        placeholder="Custom item name"
+                        aria-label="Custom sample tag"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            addSampleTag();
+                          }
+                        }}
+                      />
+                      <Button type="button" onClick={addSampleTag} className="w-full sm:w-auto">Add item</Button>
+                      <Button type="button" variant="ghost" onClick={() => { setIsAddingSampleTag(false); setNewSampleTag(""); }}>
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button type="button" variant="outline" onClick={() => setIsAddingSampleTag(true)}>
+                      <Plus className="mr-1 h-4 w-4" /> Add custom item
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+              <Card hidden={currentStep !== 3}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">2 · Samples & condition on receipt</CardTitle>
-                  <Button variant="outline" size="sm" className="gap-1.5 w-full sm:w-auto" onClick={addSample}>
+                  <CardTitle className="text-sm">3 · Sample details and due dates</CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={`gap-1.5 w-full sm:w-auto ${errors.length > 0 && draft.samples.length === 0 ? "border-destructive text-destructive" : ""}`}
+                    onClick={addSample}
+                    aria-invalid={errors.length > 0 && draft.samples.length === 0}
+                  >
                     <Plus className="h-4 w-4" /> Add sample
                   </Button>
                 </CardHeader>
                 <CardContent className="overflow-x-auto p-0">
-                  <table className="w-full min-w-[880px] text-sm">
+                  <div className="grid gap-3 border-b bg-muted/20 p-3 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-end">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="lc-castdate">Cubes cast on</Label>
+                      <Input
+                        id="lc-castdate"
+                        type="date"
+                        value={draft.cubeCastDate ?? ""}
+                        onChange={(event) => patchDraft({ cubeCastDate: event.target.value })}
+                      />
+                    </div>
+                    {cubeSchedule && (
+                      <p className="text-xs text-muted-foreground">
+                        Cube breaks due: 7-day {cubeSchedule.sevenDay ?? "—"} · 28-day {cubeSchedule.twentyEightDay ?? "—"}
+                      </p>
+                    )}
+                  </div>
+                  <table className="w-full min-w-[900px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                        <th className="px-3 py-2 font-medium">Lab ID</th>
                         <th className="px-3 py-2 font-medium">Client mark</th>
                         <th className="px-3 py-2 font-medium">Location · depth (m)</th>
                         <th className="px-3 py-2 font-medium">Type · container</th>
-                        <th className="px-3 py-2 font-medium">Mass (kg)</th>
+                        <th className="px-3 py-2 font-medium">Due date</th>
                         <th className="px-3 py-2 font-medium">Condition</th>
                         <th className="px-3 py-2 font-medium">Fields</th>
                         <th className="px-3 py-2" />
@@ -466,7 +610,7 @@ const LogConsignment = () => {
                     <tbody>
                       {draft.samples.length === 0 && (
                         <tr>
-                          <td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                          <td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">
                             No samples yet — use “Add sample”.
                           </td>
                         </tr>
@@ -481,17 +625,11 @@ const LogConsignment = () => {
                         >
                           <td className="px-3 py-3">
                             <Input
-                              value={sample.labId}
-                              onChange={(e) => patchSample(index, { labId: e.target.value })}
-                              className="h-8 w-28 font-mono text-xs"
-                            />
-                          </td>
-                          <td className="px-3 py-3">
-                            <Input
                               value={sample.clientMark}
                               onChange={(e) => patchSample(index, { clientMark: e.target.value })}
-                              className="h-8 w-28 text-xs"
+                              className={`h-8 w-28 text-xs ${errors.length > 0 && !sample.clientMark.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
                               placeholder="BH07-D1"
+                              aria-invalid={errors.length > 0 && !sample.clientMark.trim()}
                             />
                           </td>
                           <td className="px-3 py-3">
@@ -510,7 +648,7 @@ const LogConsignment = () => {
                           </td>
                           <td className="px-3 py-3">
                             <Select
-                              value={sample.sampleType || undefined}
+                              value={sample.sampleType}
                               onValueChange={(value) =>
                                 patchSample(index, {
                                   sampleType: value,
@@ -522,7 +660,7 @@ const LogConsignment = () => {
                                 <SelectValue placeholder="Sample type" />
                               </SelectTrigger>
                               <SelectContent>
-                                {SAMPLE_TYPES.map((type) => (
+                                {sampleTypes.map((type) => (
                                   <SelectItem key={type} value={type} className="text-xs">
                                     {type}
                                   </SelectItem>
@@ -534,12 +672,21 @@ const LogConsignment = () => {
                             </p>
                           </td>
                           <td className="px-3 py-3">
-                            <Input
-                              value={sample.massKg}
-                              onChange={(e) => patchSample(index, { massKg: e.target.value })}
-                              className="h-8 w-20 text-xs"
-                              placeholder="18.4"
-                            />
+                            {sampleTypeTag(sample.sampleType) === "Cube" ? (
+                              <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                7d {cubeSchedule?.sevenDay ?? "Set cast date"}
+                                <br />
+                                28d {cubeSchedule?.twentyEightDay ?? "Set cast date"}
+                              </span>
+                            ) : (
+                              <Input
+                                type="date"
+                                aria-label={`Due date for ${sample.labId}`}
+                                value={sample.dueDate ?? ""}
+                                onChange={(event) => patchSample(index, { dueDate: event.target.value })}
+                                className="h-8 w-36 text-xs"
+                              />
+                            )}
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex flex-wrap gap-1.5">
@@ -595,10 +742,9 @@ const LogConsignment = () => {
                 </CardContent>
               </Card>
 
-              {/* 3 · Tests requested */}
-              <Card>
+              <Card hidden={currentStep !== 4}>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">3 · Tests requested</CardTitle>
+                  <CardTitle className="text-sm">4 · Which tests to be conducted</CardTitle>
                   <div className="flex items-center gap-2">
                     <Label htmlFor="lc-methodset" className="text-xs text-muted-foreground">
                       Method set
@@ -618,7 +764,7 @@ const LogConsignment = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="overflow-x-auto p-0">
-                  <table className="w-full min-w-[820px] text-sm">
+                  <table className="w-full min-w-[760px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Sample</th>
@@ -647,13 +793,16 @@ const LogConsignment = () => {
                                   type="button"
                                   onClick={() => toggleTest(index, code)}
                                   aria-pressed={checked}
+                                  aria-invalid={errors.length > 0 && sample.tests.length === 0}
                                   aria-label={`${code} for ${sample.labId || index + 1}`}
-className={`inline-flex h-7 w-7 items-center justify-center rounded border transition-colors ${
+                                  className={`inline-flex h-7 w-7 items-center justify-center rounded border transition-colors ${
                                     checked
                                       ? blocked
                                         ? "border-amber-700 bg-amber-700 text-white"
                                         : "border-[#0f6b5c] bg-[#0f6b5c] text-white"
-                                      : "border-border bg-background hover:border-[#0f6b5c]"
+                                      : errors.length > 0 && sample.tests.length === 0
+                                        ? "border-destructive bg-destructive/5 hover:border-destructive"
+                                        : "border-border bg-background hover:border-[#0f6b5c]"
                                   }`}
                                   >
                                     {checked && <Check className="h-3.5 w-3.5" />}
@@ -666,7 +815,13 @@ className={`inline-flex h-7 w-7 items-center justify-center rounded border trans
                     </tbody>
                   </table>
                   {defsLoaded && (
-                    <div className="px-3 pb-3">
+                    <div className="space-y-3 px-3 pb-3">
+                      <CustomFieldsEditor
+                        area="consignment"
+                        fields={draft.customFields ?? []}
+                        definitions={fieldDefs}
+                        onChange={(next) => patchDraft({ customFields: next })}
+                      />
                       <CustomFieldsEditor
                         area="tests"
                         fields={draft.testCustomFields ?? []}
@@ -684,10 +839,30 @@ className={`inline-flex h-7 w-7 items-center justify-center rounded border trans
                   </div>
                 </CardContent>
               </Card>
+              <div className="flex justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => goToStep(Math.max(1, currentStep - 1))}
+                  disabled={currentStep === 1}
+                >
+                  Back
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={handleSaveDraft} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    Save draft
+                  </Button>
+                  {currentStep < 4 && (
+                    <Button type="button" onClick={() => goToStep(currentStep + 1)}>
+                      Continue
+                    </Button>
+                  )}
+                </div>
+              </div>
             </div>
 
-            {/* Summary rail */}
-            <aside className="space-y-4">
+            {currentStep === 4 && <aside className="space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">Summary</CardTitle>
@@ -766,17 +941,10 @@ className={`inline-flex h-7 w-7 items-center justify-center rounded border trans
                       value={draft.receivedBy}
                       onChange={(e) => patchDraft({ receivedBy: e.target.value })}
                       placeholder="Eng. Anthony Murage"
-                      className="text-xs"
+                      className={`text-xs ${errors.length > 0 && !draft.receivedBy.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
+                      aria-invalid={errors.length > 0 && !draft.receivedBy.trim()}
                     />
                   </div>
-
-                  {errors.length > 0 && (
-                    <ul className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                      {errors.map((error) => (
-                        <li key={error}>{error}</li>
-                      ))}
-                    </ul>
-                  )}
 
                   <div className="space-y-2">
                     <Button
@@ -791,19 +959,17 @@ className={`inline-flex h-7 w-7 items-center justify-center rounded border trans
                       )}
                       {summary.onHold > 0 ? `Receive · ${summary.onHold} on hold · print` : "Receive · print"}
                     </Button>
-                    <Button variant="outline" className="w-full" onClick={handleSaveDraft} disabled={isSaving}>
-                      {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                      Save draft
-                    </Button>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Receiving prints the acknowledgement and one label per sample, and starts the clock on cube test
-                    dates.
-                  </p>
+                  {currentStep === 4 && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      Receiving prints the acknowledgement and one label per sample, and starts the clock on cube test
+                      dates.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
-            </aside>
+            </aside>}
           </main>
     </div>
   );

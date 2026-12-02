@@ -22,7 +22,6 @@ const mockFullConsignment = (): ReceptionConsignmentInput => {
   consignment.project = "KUMIP Line 1 (Golf Bridge-Limuru)";
   consignment.clientRef = "KR-SSF-0093";
   consignment.deliveredBy = "Joel Wairua (CMTC field team)";
-  consignment.vehicleReg = "KDx 000X";
   consignment.receivedAt = "2026-10-19T09:58";
   consignment.methodSet = "BS 1377-2:2022";
   consignment.receivedBy = "Eng. Anthony Murage";
@@ -34,7 +33,6 @@ const mockFullConsignment = (): ReceptionConsignmentInput => {
       depthLabel: "0.50-1.00",
       sampleType: "Disturbed bulk",
       container: "Heavy-duty bag",
-      massKg: "18.4",
       condition: "Intact",
       tests: ["MC", "PSD", "ATT", "CMP", "CBR"],
     },
@@ -55,7 +53,6 @@ const mockFullConsignment = (): ReceptionConsignmentInput => {
       depthLabel: "3.00-3.45",
       sampleType: "SPT split-spoon",
       container: "Jar, sealed",
-      massKg: "0.6",
       condition: "Intact",
       tests: ["MC", "PSD", "ATT"],
     },
@@ -203,4 +200,3 @@ describe("deriveConsignmentStatus", () => {
     expect(deriveConsignmentStatus(consignment)).toBe("logged");
   });
 });
-

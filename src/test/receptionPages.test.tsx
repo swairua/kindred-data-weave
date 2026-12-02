@@ -47,7 +47,6 @@ const mockConsignment = (): ReceptionConsignmentInput => ({
   project: "KUMIP Line 1",
   clientRef: "KR-SSF-0093",
   deliveredBy: "Joel Wairua",
-  vehicleReg: "KDx 000X",
   receivedAt: "2026-10-19T09:58",
   methodSet: "BS 1377-2:2022",
   receivedBy: "Eng. Anthony Murage",
@@ -61,7 +60,6 @@ const mockConsignment = (): ReceptionConsignmentInput => ({
       depthLabel: "0.50-1.00",
       sampleType: "Disturbed bulk",
       container: "Heavy-duty bag",
-      massKg: "18.4",
       condition: "Intact",
       tests: ["MC", "PSD", "ATT", "CMP", "CBR"],
     },
@@ -72,7 +70,6 @@ const mockConsignment = (): ReceptionConsignmentInput => ({
       depthLabel: "4.50-4.95",
       sampleType: "Undisturbed U100",
       container: "U100 tube, waxed & capped",
-      massKg: "",
       condition: "Seal broken",
       tests: ["UU"],
     },
@@ -112,6 +109,10 @@ const renderLogConsignment = (entry = "/reception/new") =>
 
 afterEach(cleanup);
 
+beforeAll(() => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+
 beforeEach(() => {
   receptionMocks.listReceptionConsignments.mockReset().mockResolvedValue([mockConsignment()]);
   receptionMocks.saveReceptionConsignment.mockReset().mockResolvedValue(undefined);
@@ -119,6 +120,23 @@ beforeEach(() => {
 });
 
 describe("Reception dashboard", () => {
+  it("counts only cube breaks due today in the summary card", async () => {
+    const castDate = (daysAgo: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const todayDue = { ...mockConsignment(), cubeCastDate: castDate(7) };
+    const overdue = { ...mockConsignment(), rcNo: "RC-26-0417", jobNo: "26-0417", cubeCastDate: castDate(8) };
+    receptionMocks.listReceptionConsignments.mockResolvedValue([todayDue, overdue]);
+
+    renderReception();
+
+    const dueTodayCard = (await screen.findByText("Cubes due today")).closest(".rounded-lg");
+    expect(dueTodayCard).toHaveTextContent("1");
+    expect(dueTodayCard).toHaveTextContent("across 1 jobs");
+  });
+
   it("lists the consignment with its client, samples and status", async () => {
     renderReception();
 
@@ -167,23 +185,175 @@ describe("Log consignment wizard", () => {
   it("seeds a new draft with the next consignment number and a first sample", async () => {
     renderLogConsignment();
 
-    expect(await screen.findByText(/RC-26-0419/)).toBeInTheDocument();
-    expect(screen.getByDisplayValue("JOB/01")).toBeInTheDocument();
+    expect(await screen.findByText("RC-26-0419")).toBeInTheDocument();
+    expect(screen.getByText("26-0419")).toBeInTheDocument();
+    expect(screen.getByText("CR-26-0419")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Tests 0 selected")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && /Received \d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(element.textContent?.replace(/\s+/g, " ").trim() ?? ""))).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Lab IDs 26-0419/01")).toBeInTheDocument();
+    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Receive ·/ })).not.toBeInTheDocument();
+  });
+
+  it("blocks step one until a received material is selected", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Select at least one material received.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Received materials/ })).toHaveAttribute("aria-current", "step");
+
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("blocks step two and highlights missing client details", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByLabelText("Client")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Client is required.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("blocks step three and highlights missing sample details", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByPlaceholderText("BH07-D1")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Sample 1 needs a client mark.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sample details & due dates/ })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("shows sample details in step three and the summary in step four", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "3 · Sample details and due dates" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    expect(screen.getByRole("heading", { name: "3 · Sample details and due dates" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Lab ID" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
+    expect(screen.getByRole("heading", { name: "4 · Which tests to be conducted" })).toBeInTheDocument();
+    expect(screen.getByText("Summary")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Receive ·/ })).toBeInTheDocument();
+  });
+
+  it("shows automatic 7- and 28-day cube due dates from the cast date", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Concrete cubes" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.click(screen.getAllByRole("combobox")[0]);
+    fireEvent.click(await screen.findByRole("option", { name: "Concrete cubes" }));
+    fireEvent.change(screen.getByLabelText("Cubes cast on"), { target: { value: "2026-01-01" } });
+
+    expect(screen.getByText(/7-day 2026-01-08 · 28-day 2026-01-29/)).toBeInTheDocument();
+  });
+
+  it("stores a due date for an individual non-cube sample", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.change(screen.getByLabelText("Due date for 26-0419/01"), { target: { value: "2026-01-15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(receptionMocks.saveReceptionConsignment).toHaveBeenCalled());
+    const saved = receptionMocks.saveReceptionConsignment.mock.calls[0][0] as ReceptionConsignmentInput;
+    expect(saved.samples[0].dueDate).toBe("2026-01-15");
+  });
+
+  it("adds a custom sample tag to the sample type list", async () => {
+    renderLogConsignment();
+
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Add custom item" }));
+    fireEvent.change(screen.getByLabelText("Custom sample tag"), { target: { value: "Reinforcement bar" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    expect(screen.getByRole("button", { name: "Reinforcement bar" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.click(screen.getAllByRole("combobox")[0]);
+    fireEvent.click(await screen.findByRole("option", { name: "Reinforcement bar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(receptionMocks.saveReceptionConsignment).toHaveBeenCalled());
+    const saved = receptionMocks.saveReceptionConsignment.mock.calls[0][0] as ReceptionConsignmentInput;
+    expect(saved.sampleTypeTags).toEqual(["Reinforcement bar"]);
+    expect(saved.receivedMaterials).toEqual(["Reinforcement bar"]);
+    expect(saved.samples[0].sampleType).toBe("Reinforcement bar");
+  });
+
+  it("preserves generated and client-entered references on existing consignments", async () => {
+    renderLogConsignment("/reception/RC-26-0418");
+
+    expect(await screen.findByText("26-0418")).toBeInTheDocument();
+    expect(screen.getByText("KR-SSF-0093")).toBeInTheDocument();
+    expect(screen.getByText("2026-10-19 09:58")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Lab IDs 26-0418/01, 26-0418/04")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Tests 6 selected")).toBeInTheDocument();
   });
 
   it("prefills the receiver with the signed-in technician", async () => {
     renderLogConsignment();
 
-    expect(await screen.findByDisplayValue("Eng. Anthony Murage")).toBeInTheDocument();
+    await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
+    expect(screen.getByDisplayValue("Eng. Anthony Murage")).toBeInTheDocument();
   });
 
   it("holds a sample when its condition is a broken seal", async () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
     fireEvent.click(screen.getByRole("button", { name: "Seal broken" }));
+    expect(screen.queryByText(/Seal broken: moisture may have changed/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
 
-    expect(await screen.findByText(/Seal broken: moisture may have changed/)).toBeInTheDocument();
+    expect(screen.getByText(/Seal broken: moisture may have changed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Receive · 1 on hold · print/ })).toBeInTheDocument();
   });
 
@@ -191,6 +361,8 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
     fireEvent.click(screen.getByRole("button", { name: /Receive ·/ }));
 
     expect(await screen.findByText("Client is required.")).toBeInTheDocument();
@@ -201,12 +373,15 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
-    fireEvent.change(screen.getByLabelText("Job / project"), { target: { value: "26-0419" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
-    // Matrix button aria-label: "MC for JOB/01" (first sample's Lab ID on a new draft)
-    fireEvent.click(screen.getByRole("button", { name: /MC for JOB\/01/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
+    // Matrix button aria-label uses the generated Lab ID for the first sample.
+    fireEvent.click(screen.getByRole("button", { name: /MC for 26-0419\/01/ }));
 
     fireEvent.click(screen.getByRole("button", { name: /Receive ·/ }));
 
@@ -214,6 +389,8 @@ describe("Log consignment wizard", () => {
     const saved = receptionMocks.saveReceptionConsignment.mock
       .calls[0][0] as ReceptionConsignmentInput;
     expect(saved.client).toBe("Kenya Railways");
+    expect(saved.jobNo).toBe("26-0419");
+    expect(saved.clientRef).toBe("CR-26-0419");
     expect(saved.status).toBe("logged");
     expect(saved.receivedBy).toBe("Eng. Anthony Murage");
     await waitFor(() => expect(receptionMocks.generateReceptionAckPDF).toHaveBeenCalled());
@@ -223,12 +400,15 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: "Soil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
-    fireEvent.change(screen.getByLabelText("Job / project"), { target: { value: "26-0419" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
-    fireEvent.click(screen.getByRole("button", { name: /UU for JOB\/01/ }));
     fireEvent.click(screen.getByRole("button", { name: "Seal broken" }));
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
+    fireEvent.click(screen.getByRole("button", { name: /UU for 26-0419\/01/ }));
 
     fireEvent.click(screen.getByRole("button", { name: /Receive ·/ }));
 
@@ -242,10 +422,10 @@ describe("Log consignment wizard", () => {
     renderLogConsignment();
 
     await screen.findByText(/RC-26-0419/);
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     expect(screen.getByRole("button", { name: "Add consignment photos" })).toBeInTheDocument();
 
-    const customAreas = ["consignment", "transport", "sample", "test request"];
-    customAreas.forEach((area) => {
+    const addCustomInput = (area: string) => {
       fireEvent.click(screen.getByRole("button", { name: `Add ${area} custom input` }));
       fireEvent.change(screen.getByLabelText(`${area[0].toUpperCase()}${area.slice(1)} custom field name`), {
         target: { value: `${area.replace(/ /g, "_")}_note` },
@@ -253,7 +433,14 @@ describe("Log consignment wizard", () => {
       fireEvent.change(screen.getByLabelText(`${area[0].toUpperCase()}${area.slice(1)} custom field value`), {
         target: { value: `${area} value` },
       });
-    });
+    };
+    expect(screen.queryByRole("button", { name: "Add consignment custom input" })).not.toBeInTheDocument();
+    addCustomInput("transport");
+    fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
+    addCustomInput("sample");
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
+    addCustomInput("consignment");
+    addCustomInput("test request");
 
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(receptionMocks.saveReceptionConsignment).toHaveBeenCalled());
@@ -289,6 +476,6 @@ describe("Log consignment wizard", () => {
       },
       { timeout: 5000 },
     );
-    expect(screen.getByDisplayValue("26-0418/04")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Lab IDs 26-0418/01, 26-0418/04")).toBeInTheDocument();
   });
 });

@@ -19,8 +19,8 @@ export interface ReceptionSampleInput {
   depthLabel: string;
   sampleType: string;
   container: string;
-  massKg: string;
   condition: ReceptionCondition;
+  dueDate?: string;
   onHoldReason?: string;
   tests: string[];
   customFields?: { key: string; value: string }[];
@@ -60,19 +60,20 @@ export interface ReceptionConsignmentInput {
   project: string;
   clientRef: string;
   deliveredBy: string;
-  vehicleReg: string;
   receivedAt: string;
   methodSet: string;
   receivedBy: string;
   storagePlan: string;
   status: "draft" | "logged" | "on-hold" | "in-testing" | "processed";
   samples: ReceptionSampleInput[];
+  receivedMaterials?: string[];
   /** Transport checks ticked on receipt ("Cool box used for U100s", …). */
   transportChecks?: {
     coolBox?: boolean;
     tubesUpright?: boolean;
     fieldLog?: boolean;
   };
+  sampleTypeTags?: string[];
   /** User-defined custom fields per area. Stored inside payload_json keyed by field_key. */
   customFields?: { key: string; value: string }[];            // consignment-level fields
   transportCustomFields?: { key: string; value: string }[];   // transport-check fields
@@ -173,10 +174,14 @@ export const emptyReceptionSample = (labId: string): ReceptionSampleInput => ({
   depthLabel: "",
   sampleType: "",
   container: "",
-  massKg: "",
   condition: "Intact",
   tests: [],
 });
+
+const localDateTime = (date: Date): string => {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 
 /** A blank consignment draft matching the wizard defaults. */
 export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInput => ({
@@ -186,13 +191,14 @@ export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInp
   project: "",
   clientRef: "",
   deliveredBy: "",
-  vehicleReg: "",
-  receivedAt: new Date().toISOString().slice(0, 16),
+  receivedAt: localDateTime(new Date()),
   methodSet: "BS 1377-2:2022",
   receivedBy: "",
   storagePlan: "Auto by type",
   status: "draft",
   samples: [],
+  receivedMaterials: [],
+  sampleTypeTags: [],
   customFields: [],
   transportCustomFields: [],
   photos: [],
@@ -209,6 +215,11 @@ export const SAMPLE_TYPE_NOTES: Record<string, string> = {
 
 /** The type/container pair used when a sample type is chosen on the grid. */
 export const SAMPLE_TYPE_CONTAINERS: Record<string, string> = {
+  Soil: "Soil sample",
+  "Rock samples": "Rock sample",
+  "Concrete cubes": "150 mm cube",
+  Water: "1 L bottle",
+  "Reinforcement bars": "Bar sample",
   "Disturbed bulk": "Heavy-duty bag",
   "Undisturbed U100": "U100 tube, waxed & capped",
   "SPT split-spoon": "Jar, sealed",
@@ -224,7 +235,8 @@ export const sampleTypeTag = (sampleType: string): string => {
   if (trimmed === "SPT split-spoon") return "SPT";
   if (trimmed === "Disturbed bulk") return "Bulk";
   if (trimmed === "Groundwater") return "Water";
-  if (trimmed === "Concrete cube") return "Cube";
+  if (trimmed === "Concrete cube" || trimmed === "Concrete cubes") return "Cube";
+  if (trimmed === "Water") return "Water";
   return trimmed;
 };
 

@@ -16,7 +16,7 @@ const RECEIPT_TEST_LABELS: Record<string, string> = {
   CHEM: "Sulfate, chloride, pH",
 };
 
-const receiptSampleType = (sample: { sampleType: string; container: string; massKg: string }): string => {
+const receiptSampleType = (sample: { sampleType: string; container: string }): string => {
   if (sample.sampleType.includes("U100")) {
     const containerDetail = sample.container
       .split(",")
@@ -27,7 +27,7 @@ const receiptSampleType = (sample: { sampleType: string; container: string; mass
       .trim();
     if (containerDetail) return `${sampleTypeTag(sample.sampleType)}, ${containerDetail}`;
   }
-  return `${sample.sampleType}${sample.massKg ? `, ${sample.massKg} kg` : ""}`;
+  return sample.sampleType;
 };
 import type { ReceptionConsignmentInput } from "./reception";
 import { fetchReportBrand, FALLBACK_COMPANY_DETAILS, formatCompanyAddress, formatCompanyPhones, type CompanyDetails } from "./companyDetails";
@@ -305,4 +305,3 @@ export const generateReceptionAckPDF = async (options: ReceptionAckOptions): Pro
   }
   return d;
 };
-

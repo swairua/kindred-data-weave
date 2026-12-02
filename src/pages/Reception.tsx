@@ -196,7 +196,7 @@ const Reception = () => {
 
   /** Cubes due for crushing, computed from the consignment's cast date. */
   const cubesDue = useMemo(() => {
-    const entries: Array<{ date: Date; label: string; days: number; job: string }> = [];
+    const entries: Array<{ date: Date; dateKey: string; label: string; days: number; job: string }> = [];
     for (const consignment of consignments) {
       const castDate = consignment.cubeCastDate;
       if (!castDate) continue;
@@ -208,6 +208,7 @@ const Reception = () => {
       if (due.sevenDay) {
         entries.push({
           date: new Date(due.sevenDay),
+          dateKey: due.sevenDay,
           label: `${cubeSamples.length} cubes`,
           days: 7,
           job: consignment.project || consignment.jobNo,
@@ -216,6 +217,7 @@ const Reception = () => {
       if (due.twentyEightDay) {
         entries.push({
           date: new Date(due.twentyEightDay),
+          dateKey: due.twentyEightDay,
           label: `${cubeSamples.length} cubes`,
           days: 28,
           job: consignment.project || consignment.jobNo,
@@ -224,6 +226,9 @@ const Reception = () => {
     }
     return entries.sort((a, b) => a.date.getTime() - b.date.getTime());
   }, [consignments]);
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const cubesDueToday = cubesDue.filter((entry) => entry.dateKey === todayKey);
 
   /**
    * Opens the recording wizard for a sample, carrying the reception Lab ID so
@@ -302,9 +307,9 @@ const Reception = () => {
                 accent: heldSamples.length > 0,
               },
               {
-                label: "Cubes due this week",
-                value: cubesDue.length,
-                hint: `across ${new Set(cubesDue.map((c) => c.job)).size} jobs`,
+                label: "Cubes due today",
+                value: cubesDueToday.length,
+                hint: `across ${new Set(cubesDueToday.map((c) => c.job)).size} jobs`,
               },
             ].map((stat) => (
               <Card key={stat.label}>

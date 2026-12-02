@@ -87,7 +87,7 @@ describe("dynamic company details", () => {
     mocks.fetchAdminImagesAsBase64.mockResolvedValue({});
     const doc = await generateReceptionAckPDF({
       rcNo: "RC-TEST-1", jobNo: "TEST", client: "TEST", project: "TEST",
-      clientRef: "", deliveredBy: "TEST", vehicleReg: "", receivedAt: "2026-11-27T10:00",
+      clientRef: "", deliveredBy: "TEST", receivedAt: "2026-11-27T10:00",
       methodSet: "", receivedBy: "Admin", storagePlan: "", status: "logged", samples: [],
       skipDownload: true,
     });
