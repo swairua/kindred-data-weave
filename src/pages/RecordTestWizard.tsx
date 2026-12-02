@@ -743,7 +743,7 @@ const RecordTestWizard = () => {
 
     testData.updateProjectMetadata(projectMetadata);
 
-    if (isGradingTest || isProctorTest) {
+    if (isGradingTest || isProctorTest || state.testKey === "atterberg") {
       const recordMetadata = toRecordMetadata(state);
       if (isProctorTest) recordMetadata.testedBy = state.testedBy;
       testData.updateRecordMetadata(state.testKey!, recordMetadata);
