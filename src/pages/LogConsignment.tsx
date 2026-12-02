@@ -96,7 +96,7 @@ const LogConsignment = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [isPrinting, setIsPrinting] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [hasAttemptedReceive, setHasAttemptedReceive] = useState(false);
   const [fieldDefs, setFieldDefs] = useState<ReceptionFieldDefinition[]>([]);
   const [defsLoaded, setDefsLoaded] = useState(false);
 
@@ -141,6 +141,7 @@ const LogConsignment = () => {
   }, [rcNo, retryTick]);
 
   const summary = useMemo(() => receptionSummary(draft.samples), [draft.samples]);
+  const errors = hasAttemptedReceive ? validateConsignment(draft) : [];
 
   const patchDraft = (patch: Partial<ReceptionConsignmentInput>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -231,9 +232,13 @@ const LogConsignment = () => {
       receivedBy: draft.receivedBy || user?.name || "",
     };
     const found = validateConsignment(prepared);
-    setErrors(found);
+    setDraft(prepared);
+    setHasAttemptedReceive(true);
     if (found.length > 0) {
       toast.error(found[0]);
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      });
       return;
     }
     setIsSaving(true);
@@ -330,6 +335,8 @@ const LogConsignment = () => {
                       value={draft.client}
                       onChange={(e) => patchDraft({ client: e.target.value })}
                       placeholder="Kenya Railways"
+                      aria-invalid={errors.length > 0 && !draft.client.trim()}
+                      className={errors.length > 0 && !draft.client.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -339,6 +346,8 @@ const LogConsignment = () => {
                       value={draft.jobNo}
                       onChange={(e) => patchDraft({ jobNo: e.target.value })}
                       placeholder="26-0418"
+                      aria-invalid={errors.length > 0 && !draft.jobNo.trim()}
+                      className={errors.length > 0 && !draft.jobNo.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -366,6 +375,8 @@ const LogConsignment = () => {
                       value={draft.deliveredBy}
                       onChange={(e) => patchDraft({ deliveredBy: e.target.value })}
                       placeholder="Joel Wairua (CMTC field team)"
+                      aria-invalid={errors.length > 0 && !draft.deliveredBy.trim()}
+                      className={errors.length > 0 && !draft.deliveredBy.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -445,7 +456,13 @@ const LogConsignment = () => {
               <Card>
                 <CardHeader className="flex-row items-center justify-between space-y-0">
                   <CardTitle className="text-sm">2 · Samples & condition on receipt</CardTitle>
-                  <Button variant="outline" size="sm" className="gap-1.5 w-full sm:w-auto" onClick={addSample}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={`gap-1.5 w-full sm:w-auto ${errors.length > 0 && draft.samples.length === 0 ? "border-destructive text-destructive" : ""}`}
+                    onClick={addSample}
+                    aria-invalid={errors.length > 0 && draft.samples.length === 0}
+                  >
                     <Plus className="h-4 w-4" /> Add sample
                   </Button>
                 </CardHeader>
@@ -483,15 +500,17 @@ const LogConsignment = () => {
                             <Input
                               value={sample.labId}
                               onChange={(e) => patchSample(index, { labId: e.target.value })}
-                              className="h-8 w-28 font-mono text-xs"
+                              className={`h-8 w-28 font-mono text-xs ${errors.length > 0 && !sample.labId.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
+                              aria-invalid={errors.length > 0 && !sample.labId.trim()}
                             />
                           </td>
                           <td className="px-3 py-3">
                             <Input
                               value={sample.clientMark}
                               onChange={(e) => patchSample(index, { clientMark: e.target.value })}
-                              className="h-8 w-28 text-xs"
+                              className={`h-8 w-28 text-xs ${errors.length > 0 && !sample.clientMark.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
                               placeholder="BH07-D1"
+                              aria-invalid={errors.length > 0 && !sample.clientMark.trim()}
                             />
                           </td>
                           <td className="px-3 py-3">
@@ -647,13 +666,16 @@ const LogConsignment = () => {
                                   type="button"
                                   onClick={() => toggleTest(index, code)}
                                   aria-pressed={checked}
+                                  aria-invalid={errors.length > 0 && sample.tests.length === 0}
                                   aria-label={`${code} for ${sample.labId || index + 1}`}
-className={`inline-flex h-7 w-7 items-center justify-center rounded border transition-colors ${
+                                  className={`inline-flex h-7 w-7 items-center justify-center rounded border transition-colors ${
                                     checked
                                       ? blocked
                                         ? "border-amber-700 bg-amber-700 text-white"
                                         : "border-[#0f6b5c] bg-[#0f6b5c] text-white"
-                                      : "border-border bg-background hover:border-[#0f6b5c]"
+                                      : errors.length > 0 && sample.tests.length === 0
+                                        ? "border-destructive bg-destructive/5 hover:border-destructive"
+                                        : "border-border bg-background hover:border-[#0f6b5c]"
                                   }`}
                                   >
                                     {checked && <Check className="h-3.5 w-3.5" />}
@@ -766,7 +788,8 @@ className={`inline-flex h-7 w-7 items-center justify-center rounded border trans
                       value={draft.receivedBy}
                       onChange={(e) => patchDraft({ receivedBy: e.target.value })}
                       placeholder="Eng. Anthony Murage"
-                      className="text-xs"
+                      className={`text-xs ${errors.length > 0 && !draft.receivedBy.trim() ? "border-destructive ring-1 ring-destructive" : ""}`}
+                      aria-invalid={errors.length > 0 && !draft.receivedBy.trim()}
                     />
                   </div>
 
