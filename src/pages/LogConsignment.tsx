@@ -323,11 +323,17 @@ const LogConsignment = () => {
             </Button>
             <div className="flex items-center gap-3 w-full sm:w-auto sm:ml-auto">
               <h1 className="text-sm font-semibold">Log a consignment</h1>
-              <span className="text-xs text-emerald-200 whitespace-nowrap">
-                {draft.rcNo} · {draft.status}
-              </span>
+              <span className="text-xs text-emerald-200 whitespace-nowrap">{draft.status}</span>
             </div>
           </header>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-white px-6 py-2 text-xs text-muted-foreground">
+            <span><span className="font-medium text-foreground">Consignment</span> {draft.rcNo}</span>
+            <span><span className="font-medium text-foreground">Job</span> {draft.jobNo || "—"}</span>
+            <span><span className="font-medium text-foreground">Client ref.</span> {draft.clientRef || "—"}</span>
+            <span><span className="font-medium text-foreground">Received</span> {draft.receivedAt.replace("T", " ") || "—"}</span>
+            <span><span className="font-medium text-foreground">Tests</span> {summary.tests} selected</span>
+          </div>
 
           <ol className="flex flex-wrap items-center gap-2 border-b bg-white px-6 py-3 text-sm">
             {["Received materials", "Client, project & samples", "Due dates & tests"].map((label, index) => {
@@ -397,34 +403,12 @@ const LogConsignment = () => {
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-job">Job / project</Label>
-                    <Input
-                      id="lc-job"
-                      value={draft.jobNo}
-                      readOnly
-                      aria-readonly="true"
-                      placeholder="26-0418"
-                      className="read-only:cursor-not-allowed read-only:bg-muted"
-                    />
-                  </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
                     <Label htmlFor="lc-project">Project</Label>
                     <Input
                       id="lc-project"
                       value={draft.project}
                       onChange={(e) => patchDraft({ project: e.target.value })}
                       placeholder="KUMIP Line 1"
-                    />
-                  </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-clientref">Client request form ref.</Label>
-                    <Input
-                      id="lc-clientref"
-                      value={draft.clientRef}
-                      readOnly
-                      aria-readonly="true"
-                      placeholder="CR-26-0418"
-                      className="read-only:cursor-not-allowed read-only:bg-muted"
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
@@ -438,18 +422,6 @@ const LogConsignment = () => {
                       className={errors.length > 0 && !draft.deliveredBy.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-received">Received · date & time</Label>
-                    <Input
-                      id="lc-received"
-                      type="datetime-local"
-                      value={draft.receivedAt}
-                      readOnly
-                      aria-readonly="true"
-                      className="read-only:cursor-not-allowed read-only:bg-muted"
-                    />
-                  </div>
-
                   <div className="w-full space-y-1.5">
                     <Label>Transport check</Label>
                     <div className="flex flex-wrap gap-5 pt-1">

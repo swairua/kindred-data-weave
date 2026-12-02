@@ -185,9 +185,11 @@ describe("Log consignment wizard", () => {
   it("seeds a new draft with the next consignment number and a first sample", async () => {
     renderLogConsignment();
 
-    expect(await screen.findByText(/RC-26-0419/)).toBeInTheDocument();
-    expect(screen.getByDisplayValue("26-0419")).toHaveProperty("readOnly", true);
-    expect(screen.getByDisplayValue("CR-26-0419")).toHaveProperty("readOnly", true);
+    expect(await screen.findByText("RC-26-0419")).toBeInTheDocument();
+    expect(screen.getByText("26-0419")).toBeInTheDocument();
+    expect(screen.getByText("CR-26-0419")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Tests 0 selected")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && /Received \d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(element.textContent?.replace(/\s+/g, " ").trim() ?? ""))).toBeInTheDocument();
     expect(screen.getByDisplayValue("26-0419/01")).toHaveProperty("readOnly", true);
     expect(screen.queryByText("Summary")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Receive ·/ })).not.toBeInTheDocument();
@@ -255,8 +257,10 @@ describe("Log consignment wizard", () => {
   it("preserves generated and client-entered references on existing consignments", async () => {
     renderLogConsignment("/reception/RC-26-0418");
 
-    expect(await screen.findByDisplayValue("26-0418")).toHaveProperty("readOnly", true);
-    expect(screen.getByDisplayValue("KR-SSF-0093")).toHaveProperty("readOnly", true);
+    expect(await screen.findByText("26-0418")).toBeInTheDocument();
+    expect(screen.getByText("KR-SSF-0093")).toBeInTheDocument();
+    expect(screen.getByText("2026-10-19 09:58")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === "Tests 6 selected")).toBeInTheDocument();
   });
 
   it("prefills the receiver with the signed-in technician", async () => {
