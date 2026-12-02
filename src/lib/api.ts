@@ -1158,8 +1158,18 @@ export const fetchFullProject = async (projectId: string | number) => {
   }
 };
 
-export const createRecord = async <T>(table: string, data: Record<string, unknown>) =>
-  coerceWriteResponse(await apiRequest<ApiWriteResponse<T>>({ method: "POST", body: JSON.stringify({ table, data }) }, { action: "create" }));
+const isEmptyTestResult = (table: string, data: Record<string, unknown>) => {
+  if (table !== "test_results" || Number(data.data_points ?? -1) !== 0) return false;
+  const hasSampleId = [data.sample_key, data.sample_label].some((value) => typeof value === "string" && value.trim() !== "");
+  return !hasSampleId;
+};
+
+export const createRecord = async <T>(table: string, data: Record<string, unknown>) => {
+  if (isEmptyTestResult(table, data)) {
+    throw new Error("A test result needs at least one sample or data point before it can be saved.");
+  }
+  return coerceWriteResponse(await apiRequest<ApiWriteResponse<T>>({ method: "POST", body: JSON.stringify({ table, data }) }, { action: "create" }));
+};
 
 export const updateRecord = async <T>(table: string, id: string | number, data: Record<string, unknown>) =>
   coerceWriteResponse(await apiRequest<ApiWriteResponse<T>>({ method: "PUT", body: JSON.stringify({ table, id, data }) }, { action: "update" }));
