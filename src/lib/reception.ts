@@ -19,7 +19,6 @@ export interface ReceptionSampleInput {
   depthLabel: string;
   sampleType: string;
   container: string;
-  massKg: string;
   condition: ReceptionCondition;
   onHoldReason?: string;
   tests: string[];
@@ -173,7 +172,6 @@ export const emptyReceptionSample = (labId: string): ReceptionSampleInput => ({
   depthLabel: "",
   sampleType: "",
   container: "",
-  massKg: "",
   condition: "Intact",
   tests: [],
 });

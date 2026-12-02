@@ -34,7 +34,6 @@ const mockFullConsignment = (): ReceptionConsignmentInput => {
       depthLabel: "0.50-1.00",
       sampleType: "Disturbed bulk",
       container: "Heavy-duty bag",
-      massKg: "18.4",
       condition: "Intact",
       tests: ["MC", "PSD", "ATT", "CMP", "CBR"],
     },
@@ -55,7 +54,6 @@ const mockFullConsignment = (): ReceptionConsignmentInput => {
       depthLabel: "3.00-3.45",
       sampleType: "SPT split-spoon",
       container: "Jar, sealed",
-      massKg: "0.6",
       condition: "Intact",
       tests: ["MC", "PSD", "ATT"],
     },
@@ -203,4 +201,3 @@ describe("deriveConsignmentStatus", () => {
     expect(deriveConsignmentStatus(consignment)).toBe("logged");
   });
 });
-

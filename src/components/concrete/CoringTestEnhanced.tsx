@@ -762,7 +762,6 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
         sample.sampleType = "Concrete core";
         sample.container = "Core sample";
         sample.tests = ["CORE"];
-        sample.massKg = row.weightInAir ? String(parseFloat(row.weightInAir) / 1000) : "";
         sample.condition = "Intact";
         return sample;
       });

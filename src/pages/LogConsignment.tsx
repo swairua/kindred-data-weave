@@ -467,14 +467,13 @@ const LogConsignment = () => {
                   </Button>
                 </CardHeader>
                 <CardContent className="overflow-x-auto p-0">
-                  <table className="w-full min-w-[880px] text-sm">
+                  <table className="w-full min-w-[800px] text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Lab ID</th>
                         <th className="px-3 py-2 font-medium">Client mark</th>
                         <th className="px-3 py-2 font-medium">Location · depth (m)</th>
                         <th className="px-3 py-2 font-medium">Type · container</th>
-                        <th className="px-3 py-2 font-medium">Mass (kg)</th>
                         <th className="px-3 py-2 font-medium">Condition</th>
                         <th className="px-3 py-2 font-medium">Fields</th>
                         <th className="px-3 py-2" />
@@ -483,7 +482,7 @@ const LogConsignment = () => {
                     <tbody>
                       {draft.samples.length === 0 && (
                         <tr>
-                          <td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                          <td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">
                             No samples yet — use “Add sample”.
                           </td>
                         </tr>
@@ -551,14 +550,6 @@ const LogConsignment = () => {
                             <p className="mt-1 text-[11px] text-muted-foreground">
                               {sample.container || SAMPLE_TYPE_CONTAINERS[sample.sampleType] || "—"}
                             </p>
-                          </td>
-                          <td className="px-3 py-3">
-                            <Input
-                              value={sample.massKg}
-                              onChange={(e) => patchSample(index, { massKg: e.target.value })}
-                              className="h-8 w-20 text-xs"
-                              placeholder="18.4"
-                            />
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex flex-wrap gap-1.5">
