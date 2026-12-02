@@ -74,7 +74,7 @@ describe("demo mode", () => {
     mocks.addFittedImage.mockClear();
     await generateReceptionAckPDF({
       rcNo: "RC-DEMO-1", jobNo: "DEMO", client: "DEMO", project: "DEMO", clientRef: "",
-      deliveredBy: "DEMO", vehicleReg: "", receivedAt: "2026-11-27T10:00", methodSet: "",
+      deliveredBy: "DEMO", receivedAt: "2026-11-27T10:00", methodSet: "",
       receivedBy: "Admin", storagePlan: "", status: "logged", samples: [], skipDownload: true,
     });
     const demo = getDemoImages();

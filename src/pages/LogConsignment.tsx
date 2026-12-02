@@ -385,15 +385,6 @@ const LogConsignment = () => {
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">
-                    <Label htmlFor="lc-vehicle">Vehicle reg.</Label>
-                    <Input
-                      id="lc-vehicle"
-                      value={draft.vehicleReg}
-                      onChange={(e) => patchDraft({ vehicleReg: e.target.value })}
-                      placeholder="KDx 000X"
-                    />
-                  </div>
-                  <div className="space-y-1.5 w-full lg:w-1/3">
                     <Label htmlFor="lc-received">Received · date & time</Label>
                     <Input
                       id="lc-received"

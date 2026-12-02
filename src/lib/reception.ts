@@ -59,7 +59,6 @@ export interface ReceptionConsignmentInput {
   project: string;
   clientRef: string;
   deliveredBy: string;
-  vehicleReg: string;
   receivedAt: string;
   methodSet: string;
   receivedBy: string;
@@ -189,7 +188,6 @@ export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInp
   project: "",
   clientRef: "",
   deliveredBy: "",
-  vehicleReg: "",
   receivedAt: localDateTime(new Date()),
   methodSet: "BS 1377-2:2022",
   receivedBy: "",

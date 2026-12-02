@@ -40,7 +40,6 @@ $client      = 'Kiriani Construction Ltd';
 $project     = 'KIRIAINI AHP';
 $clientRef   = 'KIR-RC-GF-001';
 $deliveredBy = 'Kiriani Transport';
-$vehicleReg  = 'KBX 123M';
 $receivedBy  = 'Site Lab Tech';
 $storagePlan = 'Auto by type';
 
@@ -451,7 +450,6 @@ $payload = [
     'project'              => $project,
     'clientRef'            => $clientRef,
     'deliveredBy'          => $deliveredBy,
-    'vehicleReg'           => $vehicleReg,
     'receivedAt'           => $receivedAt,
     'methodSet'            => 'BS 1377-2:2022',
     'receivedBy'           => $receivedBy,

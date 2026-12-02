@@ -47,7 +47,6 @@ const mockConsignment = (): ReceptionConsignmentInput => ({
   project: "KUMIP Line 1",
   clientRef: "KR-SSF-0093",
   deliveredBy: "Joel Wairua",
-  vehicleReg: "KDx 000X",
   receivedAt: "2026-10-19T09:58",
   methodSet: "BS 1377-2:2022",
   receivedBy: "Eng. Anthony Murage",

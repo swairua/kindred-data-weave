@@ -22,7 +22,6 @@ const mockFullConsignment = (): ReceptionConsignmentInput => {
   consignment.project = "KUMIP Line 1 (Golf Bridge-Limuru)";
   consignment.clientRef = "KR-SSF-0093";
   consignment.deliveredBy = "Joel Wairua (CMTC field team)";
-  consignment.vehicleReg = "KDx 000X";
   consignment.receivedAt = "2026-10-19T09:58";
   consignment.methodSet = "BS 1377-2:2022";
   consignment.receivedBy = "Eng. Anthony Murage";
