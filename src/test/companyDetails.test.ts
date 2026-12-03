@@ -99,4 +99,28 @@ describe("dynamic company details", () => {
     expect(output).toContain("+254 700");
     expect(output).toContain("lab@example.test");
   });
+
+  it("keeps each sample table header cell light with readable black text", async () => {
+    mocks.fetchAdminImagesAsBase64.mockResolvedValue({});
+    const doc = await generateReceptionAckPDF({
+      rcNo: "RC-TEST-2", jobNo: "TEST", client: "TEST", project: "TEST",
+      clientRef: "", deliveredBy: "TEST", receivedAt: "2026-11-27T10:00",
+      methodSet: "", receivedBy: "Admin", storagePlan: "", status: "logged",
+      samples: [{
+        labId: "TEST/01", clientMark: "A", location: "", depthLabel: "", sampleType: "Concrete cube",
+        container: "150 mm cube", condition: "Intact", tests: ["CMP"],
+      }],
+      skipDownload: true,
+    });
+    const output = (doc.internal.pages as unknown as string[][]).flat().join("\n");
+    const firstHeaderText = output.indexOf("Lab ID");
+    const firstHeaderRect = output.lastIndexOf(" re", firstHeaderText);
+    const lastHeaderText = output.indexOf("Tests requested");
+    const headerStart = output.lastIndexOf("rg", firstHeaderRect);
+    const header = output.slice(headerStart, output.indexOf("ET", lastHeaderText));
+
+    expect(firstHeaderText).toBeGreaterThan(-1);
+    expect(header.match(/\brg\b/g)).toHaveLength(6);
+    expect(header).toContain("0. g");
+  });
 });
