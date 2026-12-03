@@ -42,6 +42,13 @@ const ReceptionPage: React.FC = () => {
   const [processingTestType, setProcessingTestType] = useState<string | null>(null);
   const [expandedRcNos, setExpandedRcNos] = useState<Set<string>>(() => new Set());
   const [showProcessed, setShowProcessed] = useState(false);
+  const toggleExpanded = (rcNo: string) =>
+    setExpandedRcNos((current) => {
+      const next = new Set(current);
+      if (next.has(rcNo)) next.delete(rcNo);
+      else next.add(rcNo);
+      return next;
+    });
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
@@ -137,7 +144,7 @@ const ReceptionPage: React.FC = () => {
     <div className="p-8">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-xl font-bold">Sample Reception Dashboard</h1>
-        <Button onClick={() => navigate("/reception/new")} className="gap-2">
+        <Button onClick={() => navigate("/reception/new")} className="ml-auto gap-2">
           <Plus className="h-4 w-4" />
           Log new consignment
         </Button>
@@ -189,6 +196,7 @@ const ReceptionPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            className="ml-auto"
             aria-pressed={showProcessed}
             onClick={() => {
               setShowProcessed((visible) => !visible);
@@ -245,11 +253,12 @@ const ReceptionPage: React.FC = () => {
               className="shadow-sm cursor-pointer transition-shadow hover:shadow-md"
               role="button"
               tabIndex={0}
-              onClick={() => navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)}
+              aria-expanded={isExpanded}
+              onClick={() => toggleExpanded(consignment.rcNo)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
+                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                   e.preventDefault();
-                  navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
+                  toggleExpanded(consignment.rcNo);
                 }
               }}
             >
@@ -271,12 +280,7 @@ const ReceptionPage: React.FC = () => {
                     aria-expanded={isExpanded}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setExpandedRcNos((current) => {
-                        const next = new Set(current);
-                        if (next.has(consignment.rcNo)) next.delete(consignment.rcNo);
-                        else next.add(consignment.rcNo);
-                        return next;
-                      });
+                      toggleExpanded(consignment.rcNo);
                     }}
                     className="rounded-md p-1 text-muted-foreground hover:bg-muted"
                   >
@@ -329,13 +333,12 @@ const ReceptionPage: React.FC = () => {
                             <span className="text-xs text-gray-500">{tp.progress}% complete</span>
                             {!tp.processed && tp.pendingPairs.length > 0 && !tp.isProcessing && (
                               <Button
-                                size="sm"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleProcessToProject(consignment, tp.testType);
                                 }}
                                 disabled={tp.isProcessing}
-                                className="gap-1"
+                                className="gap-1 h-10 w-36"
                               >
                                 {tp.isProcessing ? (
                                   <>
@@ -379,7 +382,7 @@ const ReceptionPage: React.FC = () => {
                       handleProcessAllTestTypes(consignment);
                     }}
                     disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                    className="w-full mt-3"
+                    className="w-36 mt-3 h-10"
                   >
                     {testTypeProgress.some(tp => tp.isProcessing) ? (
                       <>
@@ -396,13 +399,13 @@ const ReceptionPage: React.FC = () => {
                 )}
 
                 {/* Log Consignment Link */}
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="warning"
                   onClick={(e) => {
                     e.stopPropagation();
                     navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
                   }}
-                  className="w-full mt-3"
+                  className="ml-auto mr-[13px] mt-3 flex min-h-10 w-36 whitespace-normal py-2 text-center"
                 >
                   View/Log Consignment
                 </Button>
