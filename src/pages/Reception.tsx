@@ -156,20 +156,24 @@ const Reception = () => {
     });
   }, [consignments, query]);
 
+  const isOpen = (c: ReceptionConsignmentInput) =>
+    c.status === "logged" || c.status === "on-hold" || c.status === "in-testing";
+
   const counts = useMemo(() => {
     const onHold = searched.filter((c) => c.status === "on-hold").length;
     const toLog = searched.filter((c) => c.status === "draft").length;
+    const open = searched.filter(isOpen).length;
     const waitingSamples = searched
       .filter((c) => c.status === "draft")
       .reduce((n, c) => n + c.samples.length, 0);
-    return { open: searched.length - toLog, toLog, onHold, waitingSamples };
+    return { open, toLog, onHold, waitingSamples };
   }, [searched]);
 
   const visible = useMemo(() => {
     if (filter === "all") return searched;
     if (filter === "to-log") return searched.filter((c) => c.status === "draft");
     if (filter === "on-hold") return searched.filter((c) => c.status === "on-hold");
-    return searched.filter((c) => c.status !== "draft");
+    return searched.filter(isOpen);
   }, [searched, filter]);
 
   /** Samples held across every consignment, for the "on hold" rail. */
