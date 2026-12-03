@@ -91,12 +91,39 @@ export interface ReceptionConsignmentInput {
   photos?: ReceptionPhoto[];
   /** Date the cubes in this consignment were cast — drives the crushing due dates. */
   cubeCastDate?: string;
-  /** Linked project ID(s) created from this reception. */
+  /** Latest linked project ID, kept for the reception table's project column. */
   projectId?: number | null;
   projectIds?: number[];
-  /** When the reception was processed into project(s). */
+  /** One project per processed test type, each with the record IDs it created. */
+  processedProjects?: ReceptionProcessedProject[];
+  /** When every sample×test was processed into project(s). */
   processedAt?: string | null;
 }
+
+export interface ReceptionProcessedProject {
+  testType: string;
+  projectId: number;
+  processedAt: string;
+  /** Sample×test pairs (`labId:code`) covered by this project. */
+  pairKeys: string[];
+  /** Test-result ID per pair key; the "coring" key holds the coring record. */
+  resultIds: Record<string, number>;
+  compressiveTestId?: number;
+}
+
+export interface ReceptionPendingPair {
+  key: string;
+  labId: string;
+  code: string;
+  testType: string;
+  sample: ReceptionSampleInput;
+}
+
+export const receptionPairKey = (labId: string, code: string): string => `${labId}:${code}`;
+
+/** Consignments processed before per-type tracking only carry a project link. */
+export const hasLegacyProjectLink = (consignment: ReceptionConsignmentInput): boolean =>
+  !consignment.processedProjects && Boolean(consignment.projectId || consignment.processedAt);
 
 /** Test-code columns of the "Tests requested" matrix. */
 export const RECEPTION_TEST_CODES = [
@@ -375,6 +402,44 @@ export const receptionTestCodeToTestType = (code: string): "compressive" | "atte
       return null;
   }
 };
+
+/** Sample×test pairs not yet covered by a processed project, in intake order. */
+export const pendingReceptionPairs = (
+  consignment: ReceptionConsignmentInput,
+  overrides: Record<string, string> = {},
+): ReceptionPendingPair[] => {
+  if (hasLegacyProjectLink(consignment)) return [];
+  const covered = new Set((consignment.processedProjects ?? []).flatMap((p) => p.pairKeys));
+  const pending: ReceptionPendingPair[] = [];
+  for (const sample of consignment.samples || []) {
+    for (const code of sample.tests || []) {
+      const key = receptionPairKey(sample.labId, code);
+      if (covered.has(key)) continue;
+      const testType = overrides[key] || receptionTestCodeToTestType(code);
+      if (!testType) continue;
+      pending.push({ key, labId: sample.labId, code, testType, sample });
+    }
+  }
+  return pending;
+};
+
+/** Describes samples whose test codes cannot become project records; null when every code maps. */
+export const intakeTestWarning = (consignment: ReceptionConsignmentInput): string | null => {
+  const untested = (consignment.samples || []).filter((s) => (s.tests || []).length === 0).length;
+  const unmapped = new Set<string>();
+  for (const sample of consignment.samples || []) {
+    for (const code of sample.tests || []) {
+      if (!receptionTestCodeToTestType(code)) unmapped.add(code);
+    }
+  }
+  const parts: string[] = [];
+  if (untested > 0) parts.push(`${untested} sample${untested === 1 ? " has" : "s have"} no test selected`);
+  if (unmapped.size > 0) parts.push(`${[...unmapped].join(", ")} ${unmapped.size === 1 ? "has" : "have"} no project test type`);
+  return parts.length > 0 ? `${parts.join("; ")}. These will not be created as project records.` : null;
+};
+
+export const isReceptionFullyProcessed = (consignment: ReceptionConsignmentInput): boolean =>
+  hasLegacyProjectLink(consignment) || (!!consignment.processedProjects?.length && pendingReceptionPairs(consignment).length === 0);
 
 export const getTestTypesFromConsignment = (consignment: ReceptionConsignmentInput): Set<string> => {
   const types = new Set<string>();

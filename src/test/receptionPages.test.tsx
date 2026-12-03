@@ -12,6 +12,7 @@ const receptionMocks = vi.hoisted(() => ({
   listReceptionFieldDefinitions: vi.fn().mockResolvedValue([]),
   listReceptionPhotos: vi.fn().mockResolvedValue([]),
   readRecord: vi.fn(),
+  listRecords: vi.fn().mockResolvedValue({ data: [] }),
   uploadReceptionPhotoWithProgress: vi.fn().mockResolvedValue(null),
   deleteReceptionPhoto: vi.fn().mockResolvedValue(true),
   generateReceptionAckPDF: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("@/lib/api", () => ({
   listReceptionFieldDefinitions: receptionMocks.listReceptionFieldDefinitions,
   listReceptionPhotos: receptionMocks.listReceptionPhotos,
   readRecord: receptionMocks.readRecord,
+  listRecords: receptionMocks.listRecords,
   uploadReceptionPhotoWithProgress: receptionMocks.uploadReceptionPhotoWithProgress,
   deleteReceptionPhoto: receptionMocks.deleteReceptionPhoto,
 }));

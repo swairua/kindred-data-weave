@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { listReceptionConsignments, processReceptionToProject } from "@/lib/api";
+import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
+import type { ApiProjectRow } from "@/types/api";
 import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import { toast } from "sonner";
 import { AlertTriangle, CalendarClock, Plus, Search } from "lucide-react";
@@ -17,7 +18,9 @@ import {
   cubeDueDates,
   getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
+  isReceptionFullyProcessed,
   isSampleOnHold,
+  pendingReceptionPairs,
   receptionTestCodeToTestType,
   sampleTypeTag,
   type ReceptionConsignmentInput,
@@ -49,26 +52,29 @@ const STATUS_STYLES: Record<ReceptionConsignmentInput["status"], string> = {
   processed: "bg-slate-50 text-slate-700 border-slate-200",
 };
 
+type ConsignmentFilter = "open" | "to-log" | "on-hold" | "processed" | "all";
+
 const Reception = () => {
   const navigate = useNavigate();
 
-  const [consignments, setConsignments] = useState<ReceptionConsignmentInput & { project_id?: number | null }[]>([]);
+  const [consignments, setConsignments] = useState<(ReceptionConsignmentInput & { project_id?: number | null })[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ConsignmentFilter>("open");
   const [processing, setProcessing] = useState<string | null>(null);
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [selectedForProcess, setSelectedForProcess] = useState<ReceptionConsignmentInput & { project_id?: number | null } | null>(null);
-  const [selectedTestType, setSelectedTestType] = useState<string>("");
   const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
+  const [projectsById, setProjectsById] = useState<Record<number, ApiProjectRow>>({});
+  const [showProcessed, setShowProcessed] = useState(false);
+  const [placeholderType, setPlaceholderType] = useState("atterberg");
 
   const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     e.stopPropagation();
-    if (consignment.projectId || consignment.project_id || consignment.processedAt) {
+    if (isReceptionFullyProcessed(consignment)) {
       toast.info("Already processed to project");
       return;
     }
-    const recommended = getPrimaryTestTypeFromConsignment(consignment);
     const overrides: Record<string, string> = {};
     for (const sample of consignment.samples || []) {
       for (const code of sample.tests || []) {
@@ -77,16 +83,17 @@ const Reception = () => {
       }
     }
     setSampleTypeOverrides(overrides);
+    setPlaceholderType(getPrimaryTestTypeFromConsignment(consignment));
     setSelectedForProcess(consignment);
-    setSelectedTestType(recommended);
+    setProcessDialogOpen(true);
   };
 
-  const confirmProcess = async () => {
+  const processTestType = async (testType: string) => {
     if (!selectedForProcess) return;
     setProcessing(selectedForProcess.rcNo);
     try {
-      const res = await processReceptionToProject(selectedForProcess, selectedTestType, undefined, sampleTypeOverrides);
-      toast.success(`Created project #${res.projectId} from ${selectedForProcess.rcNo}`);
+      const res = await processReceptionToProject(selectedForProcess, testType, undefined, sampleTypeOverrides);
+      toast.success(`Created ${testType} project #${res.projectId} from ${selectedForProcess.rcNo}`);
       try {
         const rows = await listReceptionConsignments();
         setConsignments(rows);
@@ -95,15 +102,35 @@ const Reception = () => {
         setLoadError(refreshError instanceof Error ? refreshError.message : 'Could not reload consignments');
       }
       setProcessDialogOpen(false);
-      if (selectedTestType === "coring") {
-        navigate(`/record?${new URLSearchParams({ material: "concrete", test: "coring", projectId: String(res.projectId) }).toString()}`);
-      }
+      const material = testType === "compressive" || testType === "coring" ? "concrete" : "soil";
+      navigate(`/record?${new URLSearchParams({ material, test: testType, projectId: String(res.projectId) }).toString()}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to process reception");
     } finally {
       setProcessing(null);
     }
   };
+
+  const linkedProjectsOf = (c: ReceptionConsignmentInput & { project_id?: number | null }) => {
+    if (c.processedProjects?.length) return c.processedProjects.map((p) => ({ projectId: p.projectId, testType: p.testType }));
+    const legacyId = c.projectId ?? c.project_id;
+    return legacyId ? [{ projectId: legacyId, testType: "" }] : [];
+  };
+
+  const progressLabel = (c: ReceptionConsignmentInput): string | null => {
+    const done = c.processedProjects ?? [];
+    if (done.length === 0) return null;
+    const pendingCounts = new Map<string, number>();
+    for (const pair of pendingReceptionPairs(c)) {
+      pendingCounts.set(pair.testType, (pendingCounts.get(pair.testType) ?? 0) + 1);
+    }
+    const doneText = `Done: ${done.map((p) => p.testType).join(", ")}`;
+    const pendingText = [...pendingCounts].map(([type, count]) => `${type} (${count})`).join(", ");
+    return pendingText ? `${doneText} · Pending: ${pendingText}` : doneText;
+  };
+
+  const canProcess = (c: ReceptionConsignmentInput) =>
+    (c.status === "logged" || c.status === "on-hold" || c.status === "in-testing") && !isReceptionFullyProcessed(c);
 
   const handleProcessToProject = async (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     openProcessDialog(e, consignment);
@@ -127,6 +154,13 @@ const Reception = () => {
       })
       .catch((error) => {
         setLoadError(error instanceof Error ? error.message : "Could not load consignments");
+      });
+    listRecords<ApiProjectRow>("projects", { limit: 500 })
+      .then((res) => {
+        setProjectsById(Object.fromEntries((res.data || []).map((project) => [project.id, project])));
+      })
+      .catch((error) => {
+        console.error("[Reception] could not load projects", error);
       });
   }, []);
 
@@ -155,21 +189,37 @@ const Reception = () => {
     });
   }, [consignments, query]);
 
+  const isOpen = (c: ReceptionConsignmentInput) =>
+    c.status === "logged" || c.status === "on-hold" || c.status === "in-testing";
+
   const counts = useMemo(() => {
     const onHold = searched.filter((c) => c.status === "on-hold").length;
     const toLog = searched.filter((c) => c.status === "draft").length;
+    const open = searched.filter(isOpen).length;
+    const processed = searched.filter((c) => c.status === "processed").length;
     const waitingSamples = searched
       .filter((c) => c.status === "draft")
       .reduce((n, c) => n + c.samples.length, 0);
-    return { open: searched.length - toLog, toLog, onHold, waitingSamples };
+    return { open, toLog, onHold, processed, waitingSamples };
   }, [searched]);
 
   const visible = useMemo(() => {
     if (filter === "all") return searched;
     if (filter === "to-log") return searched.filter((c) => c.status === "draft");
     if (filter === "on-hold") return searched.filter((c) => c.status === "on-hold");
-    return searched.filter((c) => c.status !== "draft");
+    if (filter === "processed") return searched.filter((c) => c.status === "processed");
+    return searched.filter(isOpen);
   }, [searched, filter]);
+
+  const accordionRows = useMemo(
+    () => (filter === "open" ? searched.filter((c) => c.status === "processed") : []),
+    [searched, filter],
+  );
+
+  const rowsToRender = useMemo(
+    () => (showProcessed ? [...visible, ...accordionRows] : visible),
+    [visible, accordionRows, showProcessed],
+  );
 
   /** Samples held across every consignment, for the "on hold" rail. */
   const heldSamples = useMemo(
@@ -231,6 +281,12 @@ const Reception = () => {
     navigate(`/record?${params.toString()}`);
   };
 
+  const pendingPairs = selectedForProcess ? pendingReceptionPairs(selectedForProcess, sampleTypeOverrides) : [];
+  const existingByType = new Map((selectedForProcess?.processedProjects ?? []).map((p) => [p.testType, p] as const));
+  const pendingTypeCounts = [
+    ...pendingPairs.reduce((counts, pair) => counts.set(pair.testType, (counts.get(pair.testType) ?? 0) + 1), new Map<string, number>()),
+  ];
+
   return (
     <>
       {loadError && (
@@ -280,8 +336,8 @@ const Reception = () => {
           {[
             {
               label: "Total received",
-              value: consignments.reduce((n, c) => n + c.samples.length, 0),
-              hint: `Total of ${consignments.reduce((n, c) => n + c.samples.length, 0)} samples`,
+              value: consignments.length,
+              hint: `${consignments.length === 1 ? "1 consignment" : `${consignments.length} consignments`} · ${consignments.reduce((n, c) => n + c.samples.length, 0)} samples`,
             },
             {
               label: "Waiting to be logged",
@@ -326,6 +382,7 @@ const Reception = () => {
                     ["open", `Open · ${counts.open}`],
                     ["to-log", `To log · ${counts.toLog}`],
                     ["on-hold", `On hold · ${counts.onHold}`],
+                    ["processed", `Processed · ${counts.processed}`],
                     ["all", "All"],
                   ] as Array<[ConsignmentFilter, string]>
                 ).map(([key, label]) => (
@@ -345,7 +402,19 @@ const Reception = () => {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              {visible.length === 0 ? (
+              {accordionRows.length > 0 && (
+                <div className="border-b px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowProcessed((v) => !v)}
+                    className="text-xs font-medium text-[#0f6b5c] hover:underline"
+                    aria-expanded={showProcessed}
+                  >
+                    {showProcessed ? "Hide" : "Show"} processed receptions · {accordionRows.length}
+                  </button>
+                </div>
+              )}
+              {rowsToRender.length === 0 ? (
                 <p className="px-6 py-12 text-center text-sm text-muted-foreground">
                   No consignments yet — use “Log consignment” to receive the first one.
                 </p>
@@ -363,14 +432,14 @@ const Reception = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {visible.map((consignment) => {
+                      {rowsToRender.map((consignment) => {
                         const held = consignment.samples.filter((s) => isSampleOnHold(s.condition));
                         return (
                           <tr
                             key={consignment.rcNo}
                             className="cursor-pointer border-b transition-colors hover:bg-muted/40"
                             onClick={(e) => {
-                              if (!consignment.projectId && !consignment.project_id && (consignment.status === "draft" || consignment.status === "on-hold" || consignment.status === "in-testing")) {
+                              if (canProcess(consignment)) {
                                 handleProcessToProject(e, consignment);
                               } else {
                                 navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
@@ -388,6 +457,26 @@ const Reception = () => {
                             <td className="px-4 py-3">
                               <p className="font-medium">{consignment.client || "—"}</p>
                               <p className="text-xs text-muted-foreground">{consignment.project || "—"}</p>
+                              {linkedProjectsOf(consignment).map(({ projectId, testType }) => {
+                                const project = projectsById[projectId];
+                                return (
+                                  <div key={projectId} className="mt-1 text-xs">
+                                    <button
+                                      type="button"
+                                      className="font-medium text-[#0f6b5c] hover:underline"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        navigate(`/projects/${projectId}`);
+                                      }}
+                                    >
+                                      {project?.name || `Project #${projectId}`}
+                                    </button>
+                                    <p className="text-muted-foreground">
+                                      {[testType || project?.test_type, project?.standard, project?.client_name].filter(Boolean).join(" · ") || "—"}
+                                    </p>
+                                  </div>
+                                );
+                              })}
                             </td>
                             <td className="px-4 py-3 text-xs">{consignmentMaterial(consignment)}</td>
                             <td className="px-4 py-3 text-xs">
@@ -422,17 +511,15 @@ const Reception = () => {
                                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                                 {RECEPTION_STATUS_LABELS[consignment.status]}
                               </span>
-                              {(consignment.projectId || consignment.project_id) && (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  Project #{consignment.projectId || consignment.project_id}
-                                </p>
-                              )}
                               {held.length > 0 && (
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {held.length} sample{held.length === 1 ? "" : "s"} held (seal broken)
                                 </p>
                               )}
-                              {!consignment.projectId && !consignment.project_id && (consignment.status === "logged" || consignment.status === "on-hold" || consignment.status === "in-testing") && (
+                              {progressLabel(consignment) && (
+                                <p className="mt-1 text-xs text-muted-foreground">{progressLabel(consignment)}</p>
+                              )}
+                              {canProcess(consignment) && (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -541,7 +628,7 @@ const Reception = () => {
           <DialogHeader>
             <DialogTitle>Process reception to project</DialogTitle>
             <DialogDescription>
-              {selectedForProcess ? `Convert ${selectedForProcess.rcNo} (${selectedForProcess.client}) to a project.` : ""}
+              {selectedForProcess ? `Create one project per test type for ${selectedForProcess.rcNo} (${selectedForProcess.client}).` : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -556,23 +643,28 @@ const Reception = () => {
                     {(selectedForProcess?.samples || []).flatMap((sample) =>
                       (sample.tests || []).map((code) => {
                         const key = `${sample.labId}:${code}`;
+                        const doneBy = selectedForProcess?.processedProjects?.find((p) => p.pairKeys.includes(key));
                         return (
                           <tr key={key} className="border-t">
                             <td className="p-2 font-mono">{sample.labId}</td>
                             <td className="p-2">{sample.clientMark || "—"}</td>
                             <td className="p-2">{code}</td>
                             <td className="p-1">
-                              <Select
-                                value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
-                                onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
-                              >
-                                <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                  {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
-                                    <SelectItem key={type} value={type}>{type}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                              {doneBy ? (
+                                <span className="px-2 text-xs">{doneBy.testType} · Project #{doneBy.projectId}</span>
+                              ) : (
+                                <Select
+                                  value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
+                                  onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
+                                >
+                                  <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
+                                      <SelectItem key={type} value={type}>{type}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              )}
                             </td>
                           </tr >
                         )
@@ -585,31 +677,45 @@ const Reception = () => {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">Each mapped row becomes a sample record in the new project.</p>
+              <p className="text-xs text-muted-foreground">Rows marked with a project are already processed.</p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-type">Project type</Label>
-              <Select value={selectedTestType} onValueChange={setSelectedTestType}>
-                <SelectTrigger id="project-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="compressive">Compressive (Concrete)</SelectItem>
-                  <SelectItem value="coring">Coring (Concrete cores)</SelectItem>
-                  <SelectItem value="atterberg">Atterberg (Soil classification)</SelectItem>
-                  <SelectItem value="grading">Grading/Particle size</SelectItem>
-                  <SelectItem value="proctor">Proctor/Compaction</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Recommended based on test codes. You can change this if the classification is incorrect.
-              </p>
-            </div >
+              <p className="font-medium">Create a project per test type</p>
+              {pendingTypeCounts.length === 0 && selectedForProcess && !selectedForProcess.processedProjects?.length ? (
+                <div className="flex items-center justify-between gap-3 rounded border px-3 py-2">
+                  <span className="text-sm">No test codes on this reception</span>
+                  <div className="flex items-center gap-2">
+                    <Select value={placeholderType} onValueChange={setPlaceholderType}>
+                      <SelectTrigger className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
+                          <SelectItem key={type} value={type}>{type}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button size="sm" onClick={() => processTestType(placeholderType)} disabled={processing === selectedForProcess.rcNo}>
+                      {processing === selectedForProcess.rcNo ? "Processing..." : "Create placeholder project"}
+                    </Button>
+                  </div>
+                </div>
+              ) : pendingTypeCounts.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Every test on this reception is already processed.</p>
+              ) : pendingTypeCounts.map(([type, count]) => (
+                <div key={type} className="flex items-center justify-between gap-3 rounded border px-3 py-2">
+                  <span className="text-sm">{type} · {count} test{count === 1 ? "" : "s"}</span>
+                  {existingByType.get(type) ? (
+                    <span className="text-xs text-muted-foreground">{type} already created · Project #{existingByType.get(type)?.projectId}</span>
+                  ) : (
+                    <Button size="sm" onClick={() => processTestType(type)} disabled={processing === selectedForProcess?.rcNo}>
+                      {processing === selectedForProcess?.rcNo ? "Processing..." : `Create ${type} project`}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setProcessDialogOpen(false)}>Cancel</Button>
-            <Button onClick={confirmProcess} disabled={processing === selectedForProcess?.rcNo}>
-              {processing === selectedForProcess?.rcNo ? "Processing..." : "Create project"}
-            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
