@@ -46,7 +46,7 @@ import { registerAllTests } from "@/lib/testRegistration";
 import { registry } from "@/lib/testRegistry";
 import { isTestEnabled } from "@/lib/testDefinitions";
 import { useNavigationLoading } from "@/context/NavigationLoadingContext";
-import { useCompanyDetails } from "@/hooks/useCompanyDetails";
+import { TestErrorBoundary } from "@/components/ui/TestErrorBoundary";
 
 
 // Initialize test registry once on module load
@@ -176,7 +176,11 @@ const TestsViewContent = ({
             if (!TestComponent) {
               return null;
             }
-            return <TestComponent key={test.key} testKey={test.key} />;
+            return (
+              <TestErrorBoundary key={test.key} testKey={test.key} onError={(err) => toast.error(`${test.label} test error: ${err.message}`)}>
+                <TestComponent testKey={test.key} />
+              </TestErrorBoundary>
+            );
           })
         )}
       </section>
@@ -197,7 +201,11 @@ const TestsViewContent = ({
         </Card>
       );
     }
-    return <TestComponent testKey={testKey} />;
+    return (
+      <TestErrorBoundary testKey={testKey} onError={(err) => toast.error(`Test error: ${err.message}`)}>
+        <TestComponent testKey={testKey} />
+      </TestErrorBoundary>
+    );
   }
 
   return (

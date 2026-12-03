@@ -8,6 +8,7 @@ import { useTestReport } from "@/hooks/useTestReport";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
 import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import { rederiveSlumpEntry, type SlumpEntry } from "@/lib/slumpCalculations";
+import { useDraftPersistence } from "@/hooks/useDraftPersistence";
 
 interface SlumpTestProps {
   testKey?: string;
@@ -34,6 +35,30 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
   const projectId = project.currentProjectId ?? null;
   const [recordId, setRecordId] = useState<number | null>(null);
   const [isSaved, setIsSaved] = useState(false);
+
+  // Draft persistence
+  const draftState = useMemo(() => ({
+    entry,
+    remarks,
+    testedBy,
+    dateTested,
+  }), [entry, remarks, testedBy, dateTested]);
+
+  const { clearDraft: clearSlumpDraft, setSkipPersist } = useDraftPersistence({
+    draftKey: "slump",
+    state: draftState,
+    onRestore: (draft) => {
+      setEntry(draft.entry);
+      setRemarks(draft.remarks);
+      setTestedBy(draft.testedBy);
+      setDateTested(draft.dateTested);
+    },
+    isValidForContext: (draft) => {
+      // Only restore draft if it matches current project or no project selected
+      return !projectId || (draft as { projectId?: string | number })?.projectId === projectId;
+    },
+    enabled: true,
+  });
 
   // Slump, class, workability, compliance and validity are all derived from
   // the raw readings, recomputed on every edit as one consistent bundle.
@@ -144,7 +169,7 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
   );
 
   return (
-    <TestSection title="Slump Test" testKey={testKey} onSave={save} onClear={() => { setEntry({ mouldHeight: "300", measuredHeight: "", targetSlump: "", slump: "" }); setRemarks(""); setTestedBy(""); setDateTested(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+    <TestSection title="Slump Test" testKey={testKey} onSave={save} onClear={() => { setEntry({ mouldHeight: "300", measuredHeight: "", targetSlump: "", slump: "" }); setRemarks(""); setTestedBy(""); setDateTested(""); clearSlumpDraft(); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
       {!hasProjectSelected && !derived.slump ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center">

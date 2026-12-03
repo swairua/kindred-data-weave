@@ -18,6 +18,7 @@ import { calculateGrading, panMass, calculateGradationCoefficients, calculateHyd
 import { mergePsdSeries } from "@/lib/psdChartGeometry";
 import { calculateAashtoGroupIndex, classifySoilAASHTO, classifySoilUSCS, getAashtoEvidenceWarnings, rateAashtoGroup } from "@/lib/soilClassification";
 import { toast } from "sonner";
+import { useDraftPersistence } from "@/hooks/useDraftPersistence";
 
 interface GradingTestProps {
   testKey?: string;
@@ -297,6 +298,19 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [pendingExport, setPendingExport] = useState<"pdf" | "print" | "xlsx" | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Draft persistence
+  const { clearDraft: clearGradingDraft, setSkipPersist: setSkipGradingPersist } = useDraftPersistence({
+    draftKey: "grading",
+    state: record,
+    onRestore: (draft) => {
+      setRecord(draft);
+    },
+    isValidForContext: (draft) => {
+      return !projectId || (draft as { projectId?: string | number })?.projectId === projectId;
+    },
+    enabled: true,
+  });
 
   const moisture = useMemo(() => calculateMoisture(record.moisture.wetMass, record.moisture.dryMass), [record.moisture]);
   const moistureCorrectedMass = useMemo(() => {
