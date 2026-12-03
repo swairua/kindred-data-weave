@@ -133,7 +133,7 @@ interface CompressiveStrengthTestProps {
 
 const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
   const project = useProject();
-  const { updateConcreteTestMetadata } = useTestData();
+  const testData = useTestData();
   const location = useLocation();
   const [rows, setRows] = useState<Row[]>(() => [emptyCubeRow()]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -255,7 +255,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
       const fallback = testData.projectMetadata.county || "";
       setTestDetails(prev => (prev.county ? prev : { ...prev, county: fallback }));
     }
-  }, []);
+  }, [testData.projectMetadata?.contractor, testData.projectMetadata?.county]);
 
   // Load the cubes and the test details of the test being edited. This is what
   // makes an existing test editable: previously the grid always rendered one
@@ -523,7 +523,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
     } finally {
       setIsSaving(false);
     }
-  }, [project.currentProjectId, rows, testDetails, isLoadingCubes, isLoadingDetails, activeTestId]);
+  }, [project.currentProjectId, rows, testDetails, isLoadingCubes, isLoadingDetails, activeTestId, testData]);
 
   /**
    * Target strength for the simple tally. Taken from the recorded concrete class when there is
