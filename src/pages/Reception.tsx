@@ -49,6 +49,8 @@ const STATUS_STYLES: Record<ReceptionConsignmentInput["status"], string> = {
   processed: "bg-slate-50 text-slate-700 border-slate-200",
 };
 
+type ConsignmentFilter = "open" | "to-log" | "on-hold" | "processed" | "all";
+
 const Reception = () => {
   const navigate = useNavigate();
 
@@ -96,9 +98,8 @@ const Reception = () => {
         setLoadError(refreshError instanceof Error ? refreshError.message : 'Could not reload consignments');
       }
       setProcessDialogOpen(false);
-      if (selectedTestType === "coring") {
-        navigate(`/record?${new URLSearchParams({ material: "concrete", test: "coring", projectId: String(res.projectId) }).toString()}`);
-      }
+      const material = selectedTestType === "compressive" || selectedTestType === "coring" ? "concrete" : "soil";
+      navigate(`/record?${new URLSearchParams({ material, test: selectedTestType, projectId: String(res.projectId) }).toString()}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to process reception");
     } finally {
@@ -163,16 +164,18 @@ const Reception = () => {
     const onHold = searched.filter((c) => c.status === "on-hold").length;
     const toLog = searched.filter((c) => c.status === "draft").length;
     const open = searched.filter(isOpen).length;
+    const processed = searched.filter((c) => c.status === "processed").length;
     const waitingSamples = searched
       .filter((c) => c.status === "draft")
       .reduce((n, c) => n + c.samples.length, 0);
-    return { open, toLog, onHold, waitingSamples };
+    return { open, toLog, onHold, processed, waitingSamples };
   }, [searched]);
 
   const visible = useMemo(() => {
     if (filter === "all") return searched;
     if (filter === "to-log") return searched.filter((c) => c.status === "draft");
     if (filter === "on-hold") return searched.filter((c) => c.status === "on-hold");
+    if (filter === "processed") return searched.filter((c) => c.status === "processed");
     return searched.filter(isOpen);
   }, [searched, filter]);
 
@@ -331,6 +334,7 @@ const Reception = () => {
                     ["open", `Open · ${counts.open}`],
                     ["to-log", `To log · ${counts.toLog}`],
                     ["on-hold", `On hold · ${counts.onHold}`],
+                    ["processed", `Processed · ${counts.processed}`],
                     ["all", "All"],
                   ] as Array<[ConsignmentFilter, string]>
                 ).map(([key, label]) => (
