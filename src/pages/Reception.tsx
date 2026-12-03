@@ -381,7 +381,7 @@ const ReceptionPage: React.FC = () => {
                       handleProcessAllTestTypes(consignment);
                     }}
                     disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                    className="w-full mt-3 h-10"
+                    className="w-36 mt-3 h-10"
                   >
                     {testTypeProgress.some(tp => tp.isProcessing) ? (
                       <>
@@ -404,7 +404,7 @@ const ReceptionPage: React.FC = () => {
                     e.stopPropagation();
                     navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
                   }}
-                  className="w-full mt-3 h-10"
+                  className="w-36 mt-3 h-10"
                 >
                   View/Log Consignment
                 </Button>
