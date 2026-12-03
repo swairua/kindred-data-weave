@@ -377,12 +377,14 @@ const RecordTestWizard = () => {
       return;
     }
     if (!testData.testDefinitionsError && isInitialTestValid(initialMaterial, initialTest, selectedDefinitionEnabled, initialTest ? registry.hasTest(initialTest) : false)) {
-      const targetStepId = initialTest === "compressive" ? "existing" : "project";
+      const targetStepId = initialTest === "compressive"
+        ? "existing"
+        : projectIdFromParam !== null ? "sample" : "project";
       const targetStep = getSteps(initialTest)
         .findIndex((wizardStep) => wizardStep.id === targetStepId);
       if (targetStep !== -1) setStep(targetStep);
     }
-  }, [testData.testDefinitionsLoading, testData.testDefinitions, testData.testDefinitionsError, state.material, state.testKey, initialMaterial, initialTest, compressiveTests]);
+  }, [testData.testDefinitionsLoading, testData.testDefinitions, testData.testDefinitionsError, state.material, state.testKey, initialMaterial, initialTest, compressiveTests, projectIdFromParam]);
 
   const tests = useMemo<TestOption[]>(() => {
     if (!state.material) return [];
