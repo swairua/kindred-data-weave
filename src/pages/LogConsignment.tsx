@@ -361,6 +361,8 @@ const LogConsignment = () => {
     const prepared: ReceptionConsignmentInput = {
       ...draft,
       receivedBy: draft.receivedBy || user?.name || "",
+      // Auto-generate report number if not provided
+      reportNo: draft.reportNo || `RPT-${draft.rcNo}-${Date.now().toString(36).toUpperCase()}`,
     };
     const found = validateConsignment(prepared);
     setDraft(prepared);
