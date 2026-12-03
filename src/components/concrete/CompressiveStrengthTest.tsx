@@ -682,8 +682,11 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
 
   const renderTable = () => (
     <div className="flex flex-col gap-4">
-      <div className="summary-above-form mb-6 text-sm font-medium text-foreground">
-        {project.clientName && <span>Client: {project.clientName}</span>}{testDetails.labRef && <span> Lab Ref: {testDetails.labRef}</span>}
+      <div className="summary-above-form mb-6 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        {project.clientName && <span>Client: {project.clientName}</span>}
+        {testDetails.labRef && <span>Lab Ref: {testDetails.labRef}</span>}
+        {testDetails.reportNo && <span>Report No.: {testDetails.reportNo}</span>}
+        {testDetails.dateReceived && <span>Date Received: {testDetails.dateReceived}</span>}
       </div>
       {/* Test Details Section */}
       <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-amber-100 rounded-lg border border-amber-200">
@@ -699,9 +702,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
             { label: "Section", field: "section", placeholder: "—" },
             { label: "Made By", field: "madeBy", placeholder: "Technician" },
             { label: "Slump (mm)", field: "slump", inputType: "number", placeholder: "e.g. 75" },
-            // Client Ref and Lab Ref are now shown in the summary line above the form
-            { label: "Report No.", field: "reportNo", placeholder: "—" },
-            { label: "Date Received", field: "dateReceived", inputType: "date" },
+            // Report No., Date Received, Client Ref and Lab Ref are now shown in the summary line above the form
             { label: "Curing", field: "curing", placeholder: "e.g. water cured" },
             { label: "Mode of Failure", field: "modeOfFailure", placeholder: "—" },
             { label: "Comment", field: "comment", placeholder: "—", multiline: true },
