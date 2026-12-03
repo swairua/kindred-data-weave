@@ -259,6 +259,16 @@ const Reception = () => {
     navigate(`/record?${params.toString()}`);
   };
 
+  const mappedTestTypes = new Set(
+    (selectedForProcess?.samples || [])
+      .flatMap((sample) =>
+        (sample.tests || []).map(
+          (code) => sampleTypeOverrides[`${sample.labId}:${code}`] || receptionTestCodeToTestType(code),
+        ),
+      )
+      .filter((type): type is string => Boolean(type)),
+  );
+
   return (
     <>
       {loadError && (
@@ -650,6 +660,11 @@ const Reception = () => {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">Each mapped row becomes a sample record in the new project.</p>
+              {mappedTestTypes.size > 1 && (
+                <p role="alert" className="rounded border border-amber-300/60 bg-amber-50/70 px-2 py-1.5 text-xs text-amber-800">
+                  These rows use {mappedTestTypes.size} test types ({[...mappedTestTypes].join(", ")}). The project will have one project type, so check the selection below.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="project-type">Project type</Label>
