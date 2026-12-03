@@ -81,31 +81,6 @@ const ReceptionPage: React.FC = () => {
     }
   };
 
-  const handleProcessAllTestTypes = async (consignment: ReceptionConsignmentInput) => {
-    const testTypes = getTestTypesFromConsignment(consignment);
-    setProcessingTestType("all");
-    let successCount = 0;
-    let errorCount = 0;
-    
-    for (const testType of testTypes) {
-      try {
-        await processReceptionToProject(consignment, testType);
-        successCount++;
-      } catch (error) {
-        errorCount++;
-        console.error(`Failed to process ${testType}:`, error);
-      }
-    }
-    
-    if (successCount > 0) {
-      toast.success(`${successCount} test type(s) processed successfully for ${consignment.rcNo}.`);
-    }
-    if (errorCount > 0) {
-      toast.error(`${errorCount} test type(s) failed to process.`);
-    }
-    setProcessingTestType(null);
-  };
-
   const totalSummary = useMemo(() => {
     if (consignments.length === 0) return { samples: 0, tests: 0, onHold: 0, heldTests: 0 };
     const allSamples = consignments.flatMap((c) => c.samples || []);
@@ -375,31 +350,6 @@ const ReceptionPage: React.FC = () => {
                   <p className="text-sm text-orange-600">
                     ⚠️ No project linked. Click "Process to project" to proceed or manually link.
                   </p>
-                )}
-
-                {/* Process All Button - for consignments with multiple test types */}
-                {testTypeProgress.length > 1 && !consignment.projectId && (
-                  <Button 
-                    variant="default"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleProcessAllTestTypes(consignment);
-                    }}
-                    disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                    className="w-36 mt-3 h-10"
-                  >
-                    {testTypeProgress.some(tp => tp.isProcessing) ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                        Processing all test types...
-                      </>
-                    ) : (
-                      <>
-                        <ArrowRight className="h-4 w-4 mr-2" />
-                        Process All Test Types
-                      </>
-                    )}
-                  </Button>
                 )}
 
                 {/* Log Consignment Link */}
