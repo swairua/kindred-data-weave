@@ -165,10 +165,12 @@ const drawSamplesTable = (d: jsPDF, o: ReceptionAckOptions, y: number): number =
   const LINE_H = 3.6;
   d.setFont("helvetica", "bold");
   d.setFontSize(8);
-  d.setFillColor(232, 237, 233);
   let x = MARGIN;
   headers.forEach((h, i) => {
+    d.setFillColor(232, 237, 233);
+    d.setDrawColor(0, 0, 0);
     d.rect(x, y, cols[i], 7, "FD");
+    d.setTextColor(0, 0, 0);
     d.text(h, x + 1.5, y + 4.8);
     x += cols[i];
   });

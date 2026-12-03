@@ -10,7 +10,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import type { ApiProjectRow } from "@/types/api";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
   consignmentIsOnHold,
@@ -41,6 +41,8 @@ const ReceptionPage: React.FC = () => {
   const [selectedConsignmentId, setSelectedConsignmentId] = useState<string | null>(null);
   const [processingTestType, setProcessingTestType] = useState<string | null>(null);
   const [expandedRcNos, setExpandedRcNos] = useState<Set<string>>(() => new Set());
+  const [showProcessed, setShowProcessed] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +100,34 @@ const ReceptionPage: React.FC = () => {
     const allSamples = consignments.flatMap((c) => c.samples || []);
     return receptionSummary(allSamples);
   }, [consignments]);
+  const dueTodayJobs = useMemo(() => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return consignments.filter((consignment) => {
+      if (!consignment.cubeCastDate) return false;
+      const dueDates = cubeDueDates(consignment.cubeCastDate);
+      return dueDates.sevenDay === today || dueDates.twentyEightDay === today;
+    }).length;
+  }, [consignments]);
+  const sortedConsignments = useMemo(() => [...consignments].sort((a, b) => {
+    const aReceived = Date.parse(a.receivedAt || "");
+    const bReceived = Date.parse(b.receivedAt || "");
+    if (Number.isFinite(aReceived) && Number.isFinite(bReceived) && aReceived !== bReceived) {
+      return bReceived - aReceived;
+    }
+    if (Number.isFinite(aReceived) !== Number.isFinite(bReceived)) return Number.isFinite(bReceived) ? 1 : -1;
+    return b.rcNo.localeCompare(a.rcNo, undefined, { numeric: true });
+  }), [consignments]);
+  const processedConsignments = sortedConsignments.filter((consignment) =>
+    consignment.status === "processed" || isReceptionFullyProcessed(consignment),
+  );
+  const visibleConsignments = sortedConsignments.filter((consignment) =>
+    showProcessed || (consignment.status !== "processed" && !isReceptionFullyProcessed(consignment)),
+  );
+  const pageSize = 10;
+  const pageCount = Math.ceil(visibleConsignments.length / pageSize);
+  const pageStart = (currentPage - 1) * pageSize;
+  const pagedConsignments = visibleConsignments.slice(pageStart, pageStart + pageSize);
 
   if (loading) {
     return <div className="p-8 text-center">Loading reception data...</div>;
@@ -106,7 +136,7 @@ const ReceptionPage: React.FC = () => {
   return (
     <div className="p-8">
       <div className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Sample Reception Dashboard</h1>
+        <h1 className="text-xl font-bold">Sample Reception Dashboard</h1>
         <Button onClick={() => navigate("/reception/new")} className="gap-2">
           <Plus className="h-4 w-4" />
           Log new consignment
@@ -115,25 +145,30 @@ const ReceptionPage: React.FC = () => {
 
       <Card className="mb-8 shadow-lg border-l-4 border-blue-500">
         <CardHeader>
-          <CardTitle>Reception Summary</CardTitle>
+          <CardTitle className="text-lg">Reception Summary</CardTitle>
           <CardDescription>Total samples received across all consignments.</CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-4 gap-4 text-center">
-          <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-blue-700">{totalSummary.samples}</p>
+        <CardContent className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
+            <p className="text-xl font-semibold text-blue-700">{totalSummary.samples}</p>
             <p className="text-sm text-gray-500">Total Samples</p>
           </div>
-          <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-blue-700">{totalSummary.tests}</p>
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
+            <p className="text-xl font-semibold text-blue-700">{totalSummary.tests}</p>
             <p className="text-sm text-gray-500">Total Tests</p>
           </div>
-          <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-red-700">{totalSummary.onHold}</p>
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
+            <p className="text-xl font-semibold text-red-700">{totalSummary.onHold}</p>
             <p className="text-sm text-gray-500">On Hold Samples</p>
           </div>
-          <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-orange-700">{totalSummary.heldTests}</p>
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
+            <p className="text-xl font-semibold text-orange-700">{totalSummary.heldTests}</p>
             <p className="text-sm text-gray-500">Tests on Hold</p>
+          </div>
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
+            <p className="text-xl font-semibold text-amber-700">{dueTodayJobs}</p>
+            <p className="text-sm text-gray-500">Cubes due today</p>
+            <p className="text-xs text-gray-500">across {dueTodayJobs} jobs</p>
           </div>
         </CardContent>
       </Card>
@@ -148,10 +183,30 @@ const ReceptionPage: React.FC = () => {
         </div>
       </div>
 
-      <h2 className="text-2xl font-semibold mb-4">Consignments ({consignments.length})</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Consignments ({visibleConsignments.length}{showProcessed ? "" : ` of ${consignments.length}`})</h2>
+        {processedConsignments.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-pressed={showProcessed}
+            onClick={() => {
+              setShowProcessed((visible) => !visible);
+              setCurrentPage(1);
+            }}
+          >
+            {showProcessed ? "Hide" : "Show"} processed ({processedConsignments.length})
+          </Button>
+        )}
+      </div>
 
-      <div className="space-y-6">
-        {consignments.map((consignment) => {
+      <div className="space-y-2">
+        {pagedConsignments.length === 0 && (
+          <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
+            No consignments to show.
+          </p>
+        )}
+        {pagedConsignments.map((consignment) => {
           const testTypes = getTestTypesFromConsignment(consignment);
           const processedProjects = consignment.processedProjects || [];
           const pending = pendingReceptionPairs(consignment);
@@ -187,7 +242,7 @@ const ReceptionPage: React.FC = () => {
           return (
             <Card
               key={consignment.rcNo}
-              className="shadow-md cursor-pointer transition-shadow hover:shadow-lg"
+              className="shadow-sm cursor-pointer transition-shadow hover:shadow-md"
               role="button"
               tabIndex={0}
               onClick={() => navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)}
@@ -199,11 +254,11 @@ const ReceptionPage: React.FC = () => {
               }}
             >
               <CardHeader className="flex flex-row justify-between items-center space-y-0">
-                <CardTitle className="text-xl">
+                <CardTitle className="text-sm">
                   {consignment.rcNo} - {consignmentMaterial(consignment)}
                 </CardTitle>
                 <div className="flex items-center gap-3">
-                  <span className={`px-3 py-1 text-xs font-medium rounded-full ${
+                  <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
                     consignment.status === 'processed' ? 'bg-green-100 text-green-800' :
                     consignment.status === 'on-hold' ? 'bg-red-100 text-red-800' :
                     'bg-blue-100 text-blue-800'
@@ -357,6 +412,34 @@ const ReceptionPage: React.FC = () => {
           );
         })}
       </div>
+      {pageCount > 1 && (
+        <div className="mt-4 flex items-center justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">
+            Showing {pageStart + 1}–{Math.min(pageStart + pageSize, visibleConsignments.length)} of {visibleConsignments.length}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Previous page"
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage((page) => page - 1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span aria-live="polite">Page {currentPage} of {pageCount}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Next page"
+              disabled={currentPage === pageCount}
+              onClick={() => setCurrentPage((page) => page + 1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -57,7 +57,6 @@ interface AtterbergRecordViewProps {
   onUpdateSampleNumber: (value: string) => void;
   onUpdateDateSubmitted: (value: string) => void;
   onUpdateDateTested: (value: string) => void;
-  onUpdateTestedBy: (value: string) => void;
   onAddTest: (type: AtterbergTestType) => void;
   onUpdateLiquidLimitTrials: (testId: string, trials: LiquidLimitTrial[]) => void;
   onUpdatePlasticLimitTrials: (testId: string, trials: PlasticLimitTrial[]) => void;
@@ -127,7 +126,6 @@ const AtterbergRecordView = ({
   onUpdateSampleNumber,
   onUpdateDateSubmitted,
   onUpdateDateTested,
-  onUpdateTestedBy,
   onAddTest,
   onUpdateLiquidLimitTrials,
   onUpdatePlasticLimitTrials,
@@ -143,19 +141,8 @@ const AtterbergRecordView = ({
   const wizardDepth = sampleMetadata?.sampleDepthFrom || sampleMetadata?.sampleDepthTo
     ? `${sampleMetadata.sampleDepthFrom || "—"} to ${sampleMetadata.sampleDepthTo || "—"}`
     : "";
-  const summaryItems = [
-    { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
-    { label: "Sample #", value: record.sampleNumber || "" },
-    { label: "Depth", value: record.sampleNumber || wizardDepth },
-    { label: "Laboratory", value: project.labOrganization || "" },
-    { label: "Date reported", value: project.dateReported || "" },
-    { label: "Date tested", value: record.dateTested || "" },
-    { label: "Date submitted", value: record.dateSubmitted || "" },
-    { label: "Tested by", value: record.testedBy || "" },
-    { label: "Record", value: `Record ${recordIndex + 1}` },
-  ].filter((item) => item.value);
   // Arrow keys cover the whole report form: across the A–G trial grid, then
-  // on to Linear Shrinkage, Passing 425 µm and Tested by.
+  // on to Linear Shrinkage and Passing 425 µm.
   const formNav = useGridArrowNavigation<HTMLDivElement>();
 
   // Locate primary tests
@@ -221,6 +208,18 @@ const AtterbergRecordView = ({
       ? "—"
       : `${b.BS_classification ?? "—"}${b.plasticity_description ? ` — ${b.plasticity_description}` : ""}`;
   }, [liquidLimit, plasticLimit, plasticityIndex, record.nonPlastic]);
+  const summaryItems = [
+    { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
+    { label: "Sample #", value: record.sampleNumber || "" },
+    { label: "Depth", value: record.sampleNumber || wizardDepth },
+    { label: "Classification", value: bs },
+    { label: "Laboratory", value: project.labOrganization || "" },
+    { label: "Date reported", value: project.dateReported || "" },
+    { label: "Date tested", value: record.dateTested || "" },
+    { label: "Date submitted", value: record.dateSubmitted || "" },
+    { label: "Tested by", value: record.testedBy || "" },
+    { label: "Record", value: `Record ${recordIndex + 1}` },
+  ].filter((item) => item.value);
 
   // Mutators (pad arrays so user can type into any column without first creating it)
   const updateLLAt = (index: number, field: keyof LiquidLimitTrial, value: string) => {
@@ -606,31 +605,20 @@ const AtterbergRecordView = ({
                 </KvRow>
               </div>
             </div>
+
+            <div className="card overflow-hidden">
+              <div className="card-header border-b-0 rounded-b-none">
+                <div className="card-header-title">Classification</div>
+              </div>
+              <div className="divide-y">
+                <KvRow label="BS 1377">
+                  <span className="text-sm font-semibold" data-testid="atterberg-classification-preview">{bs}</span>
+                </KvRow>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Soil classification + tested by */}
-        <section className="grid gap-4 lg:grid-cols-5 items-start">
-          <div className="lg:col-span-3 card overflow-hidden">
-            <div className="card-header border-b-0 rounded-b-none">
-              <div className="card-header-title">Soil Classification</div>
-            </div>
-            <div className="divide-y">
-              <KvRow label="BS 1377">
-                <span className="text-sm font-semibold">{bs}</span>
-              </KvRow>
-            </div>
-          </div>
-          <div className="lg:col-span-2 flex items-center gap-3 px-1 pt-2">
-            <span className="text-xs text-muted-foreground">Tested by</span>
-            <Input
-              value={record.testedBy || ""}
-              onChange={(e) => onUpdateTestedBy(e.target.value)}
-              className="h-8 text-sm font-medium border-0 border-b rounded-none focus-visible:ring-0 focus-visible:border-primary px-0"
-              placeholder="Enter name"
-            />
-          </div>
-        </section>
       </div>
 
       {/* ===== Sticky action bar ===== */}

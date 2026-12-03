@@ -1872,7 +1872,6 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
                 onUpdateSampleNumber={(sampleNumber) => updateRecord(record.id, (current) => ({ ...current, sampleNumber }))}
                 onUpdateDateSubmitted={(dateSubmitted) => updateRecord(record.id, (current) => ({ ...current, dateSubmitted }))}
                 onUpdateDateTested={(dateTested) => updateRecord(record.id, (current) => ({ ...current, dateTested }))}
-                onUpdateTestedBy={(testedBy) => updateRecord(record.id, (current) => ({ ...current, testedBy }))}
                 onUpdatePassing425um={(passing425um) => updateRecord(record.id, (current) => ({ ...current, passing425um }))}
                 onUpdateNonPlastic={(nonPlastic) => updateRecord(record.id, (current) => ({ ...current, nonPlastic }))}
                 onAddTest={(type) => addTest(record.id, type, { silent: true })}
@@ -2020,7 +2019,6 @@ interface RecordCardProps {
   onUpdateSampleNumber: (sampleNumber: string) => void;
   onUpdateDateSubmitted: (dateSubmitted: string) => void;
   onUpdateDateTested: (dateTested: string) => void;
-  onUpdateTestedBy: (testedBy: string) => void;
   onUpdatePassing425um?: (value: string) => void;
   onUpdateNonPlastic?: (value: boolean) => void;
   onAddTest: (type: AtterbergTestType) => void;
@@ -2050,7 +2048,6 @@ const RecordCard = ({
   onUpdateSampleNumber,
   onUpdateDateSubmitted,
   onUpdateDateTested,
-  onUpdateTestedBy,
   onUpdatePassing425um,
   onUpdateNonPlastic,
   onAddTest,
@@ -2071,7 +2068,6 @@ const RecordCard = ({
       onUpdateSampleNumber={onUpdateSampleNumber}
       onUpdateDateSubmitted={onUpdateDateSubmitted}
       onUpdateDateTested={onUpdateDateTested}
-      onUpdateTestedBy={onUpdateTestedBy}
       onUpdatePassing425um={onUpdatePassing425um}
       onUpdateNonPlastic={handleNonPlastic}
       onAddTest={onAddTest}
