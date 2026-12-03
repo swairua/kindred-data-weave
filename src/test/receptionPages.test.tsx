@@ -145,10 +145,37 @@ describe("Reception dashboard", () => {
   it("lists the consignment with its client, samples and status", async () => {
     renderReception();
 
-    expect(await screen.findByText("RC-26-0418")).toBeInTheDocument();
+    expect(await screen.findByText(/RC-26-0418/)).toBeInTheDocument();
     expect(screen.getByText("Kenya Railways")).toBeInTheDocument();
     // The status pill for the RC-26-0418 row says "On hold"
     expect(screen.getAllByText("On hold").length).toBeGreaterThan(0);
+  });
+
+  it("hides processed consignments by default and paginates newest-first in groups of ten", async () => {
+    const consignments = Array.from({ length: 12 }, (_, index) => {
+      const received = new Date(2026, 10, 19 - index);
+      return {
+        ...mockConsignment(),
+        rcNo: `RC-26-${String(421 - index).padStart(4, "0")}`,
+        receivedAt: `${received.getFullYear()}-${String(received.getMonth() + 1).padStart(2, "0")}-${String(received.getDate()).padStart(2, "0")}T09:00`,
+        status: index === 0 ? "processed" as const : "logged" as const,
+      };
+    });
+    receptionMocks.listReceptionConsignments.mockResolvedValue(consignments);
+    renderReception();
+
+    expect(await screen.findByText("RC-26-0420 - Soil: bulk, U100")).toBeInTheDocument();
+    expect(screen.queryByText("RC-26-0421 - Soil: bulk, U100")).not.toBeInTheDocument();
+    expect(screen.queryByText("RC-26-0410 - Soil: bulk, U100")).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 1–10 of 11")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("RC-26-0410 - Soil: bulk, U100")).toBeInTheDocument();
+    expect(screen.getByText("Showing 11–11 of 11")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Show processed/ }));
+    expect(await screen.findByText("RC-26-0421 - Soil: bulk, U100")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–10 of 12")).toBeInTheDocument();
   });
 
   it("shows the held sample in the on-hold rail", async () => {
@@ -164,8 +191,8 @@ describe("Reception dashboard", () => {
     ]);
     renderReception();
 
-    await screen.findByText("RC-26-0418");
-    expect(screen.queryByText("RC-26-0416")).not.toBeInTheDocument();
+    await screen.findByText(/RC-26-0418/);
+    expect(screen.queryByText(/RC-26-0416/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /To log/ }));
 
@@ -179,11 +206,11 @@ describe("Reception dashboard", () => {
     ]);
     renderReception();
 
-    await screen.findByText("RC-26-0418");
+    await screen.findByText(/RC-26-0418/);
     fireEvent.change(screen.getByPlaceholderText(/Scan label/), { target: { value: "26-0418/04" } });
 
-    expect(await screen.findByText("RC-26-0418")).toBeInTheDocument();
-    expect(screen.queryByText("RC-26-0416")).not.toBeInTheDocument();
+    expect(await screen.findByText(/RC-26-0418/)).toBeInTheDocument();
+    expect(screen.queryByText(/RC-26-0416/)).not.toBeInTheDocument();
   });
 });
 describe("Log consignment wizard", () => {
