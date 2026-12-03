@@ -97,6 +97,11 @@ const ConcreteCubesTest = ({ testKey }: ConcreteCubesTestProps) => {
 
   return (
     <TestSection title="Concrete Cubes" testKey={testKey} onSave={() => setIsSaved(true)} onClear={() => setRows([{ cubeId: "C1", age: "7", load: "", size: "150", mass: "" }])} onExportPDF={exportPDF} canExport={canExport}>
+      {/* Summary line - target grade */}
+      <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        <span>Target Grade: C{gradeTarget} MPa</span>
+      </div>
+
       <div className="flex items-center gap-3 mb-4">
         <Label className="text-xs text-muted-foreground whitespace-nowrap">Target Grade (MPa)</Label>
         <Select value={gradeTarget} onValueChange={setGradeTarget}>

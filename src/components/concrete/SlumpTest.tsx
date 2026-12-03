@@ -154,6 +154,12 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
         </div>
       ) : (
         <>
+          {/* Summary line - key test info */}
+          <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+            {testedBy && <span>By: {testedBy}</span>}
+            {dateTested && <span>Date: {dateTested}</span>}
+          </div>
+
           <div ref={formNav.ref} onKeyDown={formNav.onKeyDown} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">Cone Height (mm)</Label>

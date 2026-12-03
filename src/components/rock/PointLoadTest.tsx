@@ -181,6 +181,14 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
 
   return (
     <TestSection title="Point Load Test" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("P1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setRemarks(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport} actionsPlacement="footer">
+
+      {/* Summary line - key method fields */}
+      <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        {orientationToBedding && <span>Orientation: {orientationToBedding}</span>}
+        {testedBy && <span>By: {testedBy}</span>}
+        {dateTested && <span>Date: {dateTested}</span>}
+      </div>
+
       {/* Method documentation - required for a conforming test. */}
       <div className="mb-4 rounded-md border p-3">
         <div className="mb-2 flex items-center justify-between">

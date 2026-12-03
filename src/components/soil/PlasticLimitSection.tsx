@@ -34,12 +34,14 @@ const PlasticLimitSection = ({ trials, result, onChangeTrials, liquidLimitMoistu
   const displayTrials = trials.filter((t) => t.containerNo !== "PR" && t.containerNo !== "MG");
 
   // Ensure at least 2 default trials on first mount
+  const isFirstMount = useRef(true);
   useEffect(() => {
     // Only initialize if trials array is empty
-    if (trials.length === 0) {
+    if (isFirstMount.current && trials.length === 0) {
+      isFirstMount.current = false;
       onChangeTrials([createTrial(0), createTrial(1)]);
     }
-  }, []); // Only run once on mount
+  }, [onChangeTrials, trials.length]);
 
   const updateTrial = (index: number, field: keyof PlasticLimitTrial, value: string) => {
     const updatedDisplayTrials = displayTrials.map((trial, trialIndex) =>

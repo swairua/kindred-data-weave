@@ -133,7 +133,7 @@ interface CompressiveStrengthTestProps {
 
 const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
   const project = useProject();
-  const testData = useTestData();
+  const { updateConcreteTestMetadata } = useTestData();
   const location = useLocation();
   const [rows, setRows] = useState<Row[]>(() => [emptyCubeRow()]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -255,7 +255,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
       const fallback = testData.projectMetadata.county || "";
       setTestDetails(prev => (prev.county ? prev : { ...prev, county: fallback }));
     }
-  }, [testData.projectMetadata?.contractor, testData.projectMetadata?.county]);
+  }, []);
 
   // Load the cubes and the test details of the test being edited. This is what
   // makes an existing test editable: previously the grid always rendered one
@@ -523,7 +523,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
     } finally {
       setIsSaving(false);
     }
-  }, [project.currentProjectId, rows, testDetails, isLoadingCubes, isLoadingDetails, activeTestId, testData.updateConcreteTestMetadata]);
+  }, [project.currentProjectId, rows, testDetails, isLoadingCubes, isLoadingDetails, activeTestId]);
 
   /**
    * Target strength for the simple tally. Taken from the recorded concrete class when there is
@@ -682,6 +682,10 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
 
   const renderTable = () => (
     <div className="flex flex-col gap-4">
+      <div className="summary-above-form mb-6 text-sm font-medium text-foreground">
+        {project.clientName && <span>Client: {project.clientName}</span>}{testDetails.labRef && <span> Lab Ref: {testDetails.labRef}</span>}
+      </div>
+      {/* Test Details Section */}
       <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-amber-100 rounded-lg border border-amber-200">
         <h3 className="text-sm font-semibold text-gray-800 mb-3">Test Details</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -695,10 +699,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
             { label: "Section", field: "section", placeholder: "—" },
             { label: "Made By", field: "madeBy", placeholder: "Technician" },
             { label: "Slump (mm)", field: "slump", inputType: "number", placeholder: "e.g. 75" },
-            { label: "Client Ref", field: "clientRef", placeholder: "—" },
-            // Stacked lab references (one per line) print stacked in the
-            // report cell, as on the laboratory's own sheet.
-            { label: "Lab Ref", field: "labRef", placeholder: "—", multiline: true },
+            // Client Ref and Lab Ref are now shown in the summary line above the form
             { label: "Report No.", field: "reportNo", placeholder: "—" },
             { label: "Date Received", field: "dateReceived", inputType: "date" },
             { label: "Curing", field: "curing", placeholder: "e.g. water cured" },

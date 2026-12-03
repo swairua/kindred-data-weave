@@ -174,7 +174,7 @@ const RecordTestWizard = () => {
 
   useEffect(() => {
     void testData.refreshTestDefinitions();
-  }, [testData.refreshTestDefinitions]);
+  }, [testData]);
 
   const [state, setState] = useState<WizardState>(() => {
     const defaults = {
@@ -311,7 +311,7 @@ const RecordTestWizard = () => {
     };
     preloadProjectFromParam();
     return () => { active = false; };
-  }, [projectIdFromParam, testData.updateProjectMetadata]);
+  }, [projectIdFromParam, testData]);
 
   // Load compressive tests when selecting compressive strength test
   useEffect(() => {
@@ -419,7 +419,7 @@ const RecordTestWizard = () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [checksSampleIdAgainstProject, state.projectId, state.testKey, preflightSampleId]);
+  }, [checksSampleIdAgainstProject, state.projectId, state.testKey, preflightSampleId, state]);
   const sampleIdNotice = sampleIdConflict
     ? <p role="alert" className="text-xs text-destructive">{duplicateSampleIdMessage(sampleIdConflict)}</p>
     : null;
@@ -549,7 +549,7 @@ const RecordTestWizard = () => {
       })
       .finally(() => active && setLoadingProjects(false));
     return () => { active = false; };
-  }, [step, projectLoadKey, projectsLoadedKey, navigate, steps]);
+  }, [step, projectLoadKey, projectsLoadedKey, navigate, steps, state.testKey]);
 
   const handleNext = () => {
     if (step < steps.length - 1) setStep(step + 1);
@@ -1598,13 +1598,16 @@ const RecordTestWizard = () => {
               <h2 className="text-lg font-semibold tracking-tight">Ready to record</h2>
               <p className="mt-1 text-xs text-muted-foreground">Review and start data entry.</p>
             </div>
+            <div className="summary-above-form space-y-1 text-sm font-medium text-foreground">
+              {state.clientName && <span>Client: {state.clientName}</span>}
+              {state.sampleId && <span>Lab ID: {state.sampleId}</span>}
+              {state.projectName && <span>Project: {state.projectName}</span>}
+            </div>
             <FormCard>
               <div className="space-y-3 text-sm">
                 <Row label="Material" value={state.material ? MATERIAL_PRESENTATION[state.material].label : "—"} />
                 <Row label="Test" value={tests.find((t) => t.key === state.testKey)?.name ?? "—"} />
                 <Row label="Project" value={state.projectName || "—"} />
-                {state.clientName && <Row label="Client" value={state.clientName} />}
-                <Row label="Sample ID" value={state.sampleId || "—"} />
                 {(state.sampleDepthFrom || state.sampleDepthTo) && <Row label="Depth" value={`${state.sampleDepthFrom || "—"} to ${state.sampleDepthTo || "—"}`} />}
                 {state.sampleNotes && <Row label="Notes" value={state.sampleNotes} />}
               </div>

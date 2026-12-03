@@ -168,7 +168,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
       })
       .finally(() => active && setIsLoading(false));
     return () => { active = false; };
-  }, [projectId, location.search, metadataKey, metadata]);
+  }, [projectId, location.search, metadataKey, metadata, project.standard]);
 
   const pointCalculations = useMemo(() => rows.map((row) => calculateProctorPoint(row, mouldVolume)), [rows, mouldVolume]);
   const measuredPoints = useMemo(() => pointCalculations

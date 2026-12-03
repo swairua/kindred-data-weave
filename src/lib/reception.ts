@@ -136,6 +136,7 @@ export const RECEPTION_TEST_CODES = [
   "UU",
   "CON",
   "CHEM",
+  "CORE",
 ] as const;
 
 export type ReceptionTestCode = (typeof RECEPTION_TEST_CODES)[number];
@@ -380,7 +381,7 @@ export const consignmentMaterial = (consignment: ReceptionConsignmentInput): str
 };
 
 /** Material column of the dashboard table, derived from the sample types. */
-export const receptionTestCodeToTestType = (code: string): "compressive" | "atterberg" | "grading" | "proctor" | null => {
+export const receptionTestCodeToTestType = (code: string): "compressive" | "atterberg" | "grading" | "proctor" | "coring" | null => {
   switch (code) {
     // CMP is Compaction (Proctor) in the reception matrix, not concrete cubes.
     case "CMP":
@@ -398,6 +399,8 @@ export const receptionTestCodeToTestType = (code: string): "compressive" | "atte
     case "CBR":
     case "CHEM":
       return "grading";
+    case "CORE":
+      return "coring";
     default:
       return null;
   }

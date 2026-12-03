@@ -145,6 +145,13 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
 
   return (
     <TestSection title="CPT (Cone Penetration Test)" testKey={testKey} onSave={save} onClear={() => { setRows([{ depth: "", coneResistance: "", sleeveFriction: "", frictionRatio: "", soilClass: "" }]); setTestedBy(""); setDateTested(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+
+      {/* Summary line */}
+      <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        {testedBy && <span>By: {testedBy}</span>}
+        {dateTested && <span>Date: {dateTested}</span>}
+      </div>
+
       <div className="overflow-x-auto">
         <table ref={gridNav.ref} onKeyDown={gridNav.onKeyDown} className="w-full text-sm">
           <thead><tr className="border-b"><th className="text-left py-2 px-2 font-medium text-muted-foreground">Depth (m)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Cone Resistance qc (MPa)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Sleeve Friction fs (kPa)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Friction Ratio Rf (%)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Soil Classification</th><th className="w-10"></th></tr></thead>

@@ -191,6 +191,7 @@ const LogConsignment = () => {
                   projectId: undefined,
                   projectIds: [],
                   processedAt: undefined,
+                  processedProjects: [],
                 });
                 setDraft(reopened);
                 setCurrentStep(firstIncompleteStep(reopened));
@@ -231,7 +232,7 @@ const LogConsignment = () => {
     return () => {
       active = false;
     };
-  }, [rcNo, retryTick]);
+  }, [rcNo, retryTick, user?.name, navigate]);
 
   const summary = useMemo(() => receptionSummary(draft.samples), [draft.samples]);
   const sampleTypes = Array.from(new Set([

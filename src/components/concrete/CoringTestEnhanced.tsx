@@ -1008,13 +1008,26 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
         </div>
       )}
 
+      {/* Summary line - key project/sample fields */}
+      <div className="summary-above-form mb-3 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        {projectDetails.projectName && <span>Project: {projectDetails.projectName}</span>}
+        {projectDetails.tower && <span>Location: {projectDetails.tower}</span>}
+        {projectDetails.sampleNo && <span>Sample: {projectDetails.sampleNo}</span>}
+        {projectDetails.concreteClass && <span>Class: {projectDetails.concreteClass}</span>}
+        {projectDetails.ageOfConcrete && <span>Age: {projectDetails.ageOfConcrete}</span>}
+        {projectDetails.dateOfTest && <span>Date of Test: {projectDetails.dateOfTest}</span>}
+        {projectDetails.testedBy && <span>By: {projectDetails.testedBy}</span>}
+        {projectDetails.checkedBy && <span>Checked: {projectDetails.checkedBy}</span>}
+        {projectDetails.dateReported && <span>Reported: {projectDetails.dateReported}</span>}
+      </div>
+
       <div className="record-card mb-4 flex items-center justify-between gap-3 p-3">
         <div className="min-w-0">
           <h1 className="text-sm font-semibold">{projectDetails.projectName || "Record test"}</h1>
           <p className="text-[11px] text-muted-foreground">
-            {[projectDetails.tower, projectDetails.sampleNo && `Sample ${projectDetails.sampleNo}`, projectDetails.dateOfTest]
-              .filter(Boolean)
-              .join(" · ") || "No sample details yet"}
+            {projectDetails.tower || projectDetails.sampleNo || projectDetails.dateOfTest
+              ? `${[projectDetails.tower, projectDetails.sampleNo && `Sample ${projectDetails.sampleNo}`, projectDetails.dateOfTest].filter(Boolean).join(" · ")}`
+              : "No sample details yet"}
           </p>
         </div>
         <Button

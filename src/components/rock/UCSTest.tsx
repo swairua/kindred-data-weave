@@ -196,6 +196,16 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
         </div>
       ) : (
         <>
+          {/* Summary line - key method fields */}
+          <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+            {orientationToBedding && <span>Orientation: {orientationToBedding}</span>}
+            {stressRate && <span>Stress Rate: {stressRate} MPa/s</span>}
+            {failureMode && <span>Failure Mode: {failureMode}</span>}
+            {flatEnds !== "not recorded yet" && <span>Ends: {flatEnds}</span>}
+            {testedBy && <span>By: {testedBy}</span>}
+            {dateTested && <span>Date: {dateTested}</span>}
+          </div>
+
           {/* Method documentation - required for a conforming test. */}
           <div className="mb-4 rounded-md border p-3">
             <div className="mb-2 flex items-center justify-between">

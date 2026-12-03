@@ -270,6 +270,17 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
   return (
     <TestSection title={testName} testKey={testKey} onSave={save} onClear={() => { setRows([emptyRow("L1")]); setTestedBy(""); setDateTested(""); setOrientation(""); setSurfaceCondition(""); setAnvilCalibration(""); setCarbonationDepth(""); setCalibrationSlope(""); setCalibrationIntercept(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
 
+      {/* Summary line - key equipment/method fields */}
+      <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        {orientation && <span>Orientation: {orientation}</span>}
+        {surfaceCondition && <span>Surface: {surfaceCondition}</span>}
+        {anvilCalibration && <span>Anvil: {anvilCalibration}</span>}
+        {!isRock && carbonationDepth && <span>Carbonation: {carbonationDepth} mm</span>}
+        {!isRock && calibrationSlope && calibrationIntercept && <span>Correlation: {calibrationSlope}x + {calibrationIntercept}</span>}
+        {testedBy && <span>By: {testedBy}</span>}
+        {dateTested && <span>Date: {dateTested}</span>}
+      </div>
+
       {/* Equipment & method - all four are required for a completed test. */}
       <div className="mb-4 rounded-md border p-3">
         <div className="mb-2 flex items-center justify-between">

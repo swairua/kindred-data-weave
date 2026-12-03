@@ -125,6 +125,8 @@ const AtterbergRecordView = ({
   onRemove,
   onUpdateLabel,
   onUpdateSampleNumber,
+  onUpdateDateSubmitted,
+  onUpdateDateTested,
   onUpdateTestedBy,
   onAddTest,
   onUpdateLiquidLimitTrials,
@@ -143,9 +145,13 @@ const AtterbergRecordView = ({
     : "";
   const summaryItems = [
     { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
+    { label: "Sample #", value: record.sampleNumber || "" },
     { label: "Depth", value: record.sampleNumber || wizardDepth },
     { label: "Laboratory", value: project.labOrganization || "" },
     { label: "Date reported", value: project.dateReported || "" },
+    { label: "Date tested", value: record.dateTested || "" },
+    { label: "Date submitted", value: record.dateSubmitted || "" },
+    { label: "Tested by", value: record.testedBy || "" },
     { label: "Record", value: `Record ${recordIndex + 1}` },
   ].filter((item) => item.value);
   // Arrow keys cover the whole report form: across the A–G trial grid, then
@@ -289,10 +295,22 @@ const AtterbergRecordView = ({
           <ContextField label="Test type" value="Atterberg Limits" />
           <ContextEditableField label="Sample ID" value={record.label} onChange={onUpdateLabel} placeholder="e.g. BH1" />
           <ContextEditableField
-            label="Sample depth (m)"
+            label="Sample #"
             value={record.sampleNumber || ""}
             onChange={onUpdateSampleNumber}
-            placeholder="e.g. 1–2"
+            placeholder="e.g. 1"
+          />
+          <ContextEditableField
+            label="Date tested"
+            value={record.dateTested || ""}
+            onChange={onUpdateDateTested}
+            placeholder="YYYY-MM-DD"
+          />
+          <ContextEditableField
+            label="Date submitted"
+            value={record.dateSubmitted || ""}
+            onChange={onUpdateDateSubmitted}
+            placeholder="YYYY-MM-DD"
           />
         </div>
       </div>

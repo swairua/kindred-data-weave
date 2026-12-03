@@ -27,7 +27,7 @@ interface ConsolidationTestProps {
 
 const ConsolidationTest = ({ testKey }: ConsolidationTestProps) => {
   const project = useProject();
-  const defaultRows: Row[] = [{ time: "", settlement: "" },{ time: "", settlement: "" },{ time: "", settlement: "" }];
+  const defaultRows = useMemo(() => [{ time: "", settlement: "" },{ time: "", settlement: "" },{ time: "", settlement: "" }], []);
   const [rows, setRows] = useState<Row[]>(project.currentProjectId ? defaultRows : []);
   const hasProjectSelected = !!project.currentProjectId;
   const projectId = project.currentProjectId ?? null;
@@ -70,7 +70,7 @@ const ConsolidationTest = ({ testKey }: ConsolidationTestProps) => {
       })
       .catch((error) => console.error("Failed to load consolidation result", error));
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, defaultRows]);
 
   const chartConfig = { settlement: { label: "Settlement (mm)", color: "hsl(var(--primary))" } };
 

@@ -975,7 +975,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         clearTimeout(hydrationDebounceRef.current);
       }
     };
-  }, [effectiveProjectLookup, lookupCacheKey, project.currentProjectId, recordsRetryKey]);
+  }, [effectiveProjectLookup, lookupCacheKey, project.currentProjectId, recordsRetryKey, location.search, navigate]);
 
   // Cleanup save status timeout on unmount
   useEffect(() => {
@@ -984,7 +984,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         clearTimeout(saveStatusTimeoutRef.current);
       }
     };
-  }, []);
+  }, [saveStatusTimeoutRef]);
 
   // Listen for reset project event
   useEffect(() => {
@@ -1387,6 +1387,11 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         setLastSavedAt(now);
       }
       setLastSaveError(null);
+      
+      // Auto-reset save status to idle after 3 seconds
+      saveStatusTimeoutRef.current = setTimeout(() => {
+        setSaveStatus("idle");
+      }, 3000);
     } catch (error) {
       let errorMessage = 'Failed to save project';
 
@@ -1409,7 +1414,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
     } finally {
       isSavingRef.current = false;
     }
-  }, [persistedState, effectiveProjectLookup, aggregateResults, status, totalDataPoints, project.currentProjectId]);
+  }, [persistedState, effectiveProjectLookup, aggregateResults, status, totalDataPoints, project.currentProjectId, buildExportPayload]);
 
   // Create a debounced save handler to prevent rapid consecutive saves (500ms debounce)
   // This prevents race conditions when users rapidly add/modify records and save
@@ -1583,7 +1588,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
     addRecord();
     // Reset to idle state so Save button reappears
     setSaveStatus("idle");
-  }, []);
+  }, [addRecord]);
 
   const handleSaveOnly = useCallback(async () => {
     if (saveStatus === "saving") {
@@ -1630,7 +1635,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
       console.error("Failed to clear Atterberg project:", error);
       toast.error("Failed to clear Atterberg project");
     }
-  }, [effectiveProjectLookup]);
+  }, [effectiveProjectLookup, project.currentProjectId]);
 
   const handleClearRequest = useCallback(() => {
     setIsClearDialogOpen(true);
@@ -1656,7 +1661,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
         records: persistedState.records,
       },
     };
-  }, [persistedState.records, project.clientName, project.date, project.projectName, projectState.clientName, projectState.projectName, projectState.labOrganization, projectState.dateReported, projectState.checkedBy]);
+  }, [persistedState.records, project.clientName, project.date, project.projectName, project.standard, projectState.clientName, projectState.projectName, projectState.labOrganization, projectState.dateReported, projectState.checkedBy]);
 
   // Helper functions for chart capture and export (defined before usage)
 
@@ -1704,7 +1709,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
     }
 
     return true;
-  }, [computedRecords, project.clientName, project.date, project.projectName, projectState]);
+  }, [computedRecords, project.clientName, project.date, project.projectName, projectState, project.standard]);
 
 
   const handleRecordExportPDF = useCallback(
@@ -1730,7 +1735,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
 
       return true;
     },
-    [computedRecords, project.clientName, project.date, project.projectName, projectState],
+    [computedRecords, project.clientName, project.date, project.projectName, projectState, project.standard],
   );
 
   const handleRecordExportJSON = useCallback(

@@ -331,7 +331,7 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
   );
   const finesPercentage = useMemo(
     () => fineMass === null || calculations.totalWeight <= 0 ? null : (fineMass / calculations.totalWeight) * 100,
-    [fineMass, record.samplePreparation.initialDryMass],
+    [fineMass, calculations],
   );
   const preparedRecord = useMemo<GradingRecord>(() => ({
     ...record,
@@ -847,11 +847,22 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
       <div className="grading-record space-y-3 pb-6" data-test-key={testKey || "grading"}>
       {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
 
+      {/* Summary line - key sample identity fields */}
+      <div className="summary-above-form mb-3 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        {record.sampleNumber && <span>Sample No.: {record.sampleNumber}</span>}
+        {record.label && <span>Sample ID: {record.label}</span>}
+        {record.sampleDepthFrom && <span>Depth From: {record.sampleDepthFrom} m</span>}
+        {record.sampleDepthTo && <span>Depth To: {record.sampleDepthTo} m</span>}
+        {record.sampledSubmittedBy && <span>Submitted By: {record.sampledSubmittedBy}</span>}
+        {record.testedBy && <span>Tested By: {record.testedBy}</span>}
+        {record.dateTested && <span>Date Tested: {record.dateTested}</span>}
+      </div>
+
       <section className="record-card record-identity">
         <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-          <div><h1 className="text-sm font-semibold">{project.projectName || "Particle Size Distribution"}</h1><p className="text-[11px] text-muted-foreground">{project.clientName || (record.sampleNumber ? `Sample ${record.sampleNumber}` : "Sample details")}</p></div>
+          <div><h1 className="text-sm font-semibold">{project.projectName || "Particle Size Distribution"}</h1><p className="text-[11px] text-muted-foreground">{project.clientName || "Sample details"}</p></div>
         </div>
-        <div className="flex flex-wrap gap-x-2 gap-y-1 px-4 py-2 text-[10px] text-muted-foreground"><span>Material: <strong className="text-foreground">Soil</strong></span><span>·</span><span>Test type: <strong className="text-foreground">Particle Size Distribution</strong></span><span>·</span><span>Sample ID: <strong className="text-foreground">{record.label || "—"}</strong></span><span>·</span><span>Sample No.: <strong className="text-foreground">{record.sampleNumber || "—"}</strong></span><span>·</span><span>Sample Depth From (m): <strong className="text-foreground">{record.sampleDepthFrom || "—"}</strong></span><span>·</span><span>Sample Depth To (m): <strong className="text-foreground">{record.sampleDepthTo || "—"}</strong></span></div>
+        <div className="flex flex-wrap gap-x-2 gap-y-1 px-4 py-2 text-[10px] text-muted-foreground"><span>Material: <strong className="text-foreground">Soil</strong></span><span>·</span><span>Test type: <strong className="text-foreground">Particle Size Distribution</strong></span></div>
       </section>
 
       <div className="px-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Record results — BS 1377 Part 2</div>

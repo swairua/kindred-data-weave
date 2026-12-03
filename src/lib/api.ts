@@ -43,6 +43,13 @@ const isSessionStorageAvailable = (): boolean => {
   }
 };
 
+// Helper to redact sensitive data in logs
+const redactToken = (token: string | null | undefined): string => {
+  if (!token) return "null";
+  if (token.length <= 8) return "****";
+  return `${token.substring(0, 4)}...${token.substring(token.length - 4)}`;
+};
+
 // Initialize on module load: restore token from localStorage/sessionStorage if available
 const initializeTokenFromStorage = (): string | null => {
   try {
@@ -50,7 +57,7 @@ const initializeTokenFromStorage = (): string | null => {
     const storedToken = localStorage.getItem(SESSION_STORAGE_KEY);
     if (storedToken) {
       sessionTokenMemory = storedToken;
-      console.debug(`[API] ✓ Session token restored from localStorage on module load (${storedToken.substring(0, 20)}...)`);
+      console.debug(`[API] ✓ Session token restored from localStorage on module load (${redactToken(storedToken)})`);
       return storedToken;
     }
   } catch (e) {
@@ -62,7 +69,7 @@ const initializeTokenFromStorage = (): string | null => {
     const sessionToken = sessionStorage.getItem(SESSION_STORAGE_SESSION_KEY);
     if (sessionToken) {
       sessionTokenMemory = sessionToken;
-      console.debug(`[API] ✓ Session token restored from sessionStorage on module load (${sessionToken.substring(0, 20)}...)`);
+      console.debug(`[API] ✓ Session token restored from sessionStorage on module load (${redactToken(sessionToken)})`);
       return sessionToken;
     }
   } catch (e) {
@@ -100,7 +107,7 @@ export const setSessionToken = (token: string | null) => {
 
     // Always keep in memory as ultimate fallback
     sessionTokenMemory = token;
-    console.log(`[API] ${timestamp} ✓ Session token STORED (${token.substring(0, 20)}...) [localStorage: ${savedToLocalStorage ? "✓" : "✗"}, sessionStorage: ${savedToSessionStorage ? "✓" : "✗"}, memory: ✓]`);
+    console.log(`[API] ${timestamp} ✓ Session token STORED (${redactToken(token)}) [localStorage: ${savedToLocalStorage ? "✓" : "✗"}, sessionStorage: ${savedToSessionStorage ? "✓" : "✗"}, memory: ✓]`);
   } else {
     // Clear from all storage locations
     let clearedFromStorage = false;
@@ -121,7 +128,7 @@ export const setSessionToken = (token: string | null) => {
     }
 
     sessionTokenMemory = null;
-    console.log(`[API] ${timestamp} ✗ Session token CLEARED${previousToken ? ` (was: ${previousToken.substring(0, 20)}...)` : ""} [localStorage: ${clearedFromStorage ? "✓" : "✗"}, sessionStorage: cleared, memory: ✓]`);
+    console.log(`[API] ${timestamp} ✗ Session token CLEARED${previousToken ? ` (was: ${redactToken(previousToken)})` : ""} [localStorage: ${clearedFromStorage ? "✓" : "✗"}, sessionStorage: cleared, memory: ✓]`);
   }
 };
 
@@ -174,8 +181,9 @@ export const getStoredSessionId = (): string | null => {
 
 // Debug function - can be called from browser console
 export const debugAuthState = () => {
+  const token = getSessionToken();
   console.log("[API] === AUTH STATE DEBUG ===");
-  console.log("[API] Session token available:", token ? `✓ Yes` : "✗ No");
+  console.log("[API] Session token available:", token ? `✓ Yes (${redactToken(token)})` : "✗ No");
   console.log("[API] If you see '✗ Not sent', the token was lost. Try logging in again.");
 };
 
@@ -377,7 +385,7 @@ export const apiRequest = async <T>(
           console.error(`[API] 🔍 DIAGNOSTIC: Token is missing! Checking storage...`);
           try {
             const localStorageToken = localStorage.getItem(SESSION_STORAGE_KEY);
-            console.error(`[API]   - localStorage has token: ${localStorageToken ? `✓ Yes (${localStorageToken.substring(0, 20)}...)` : "✗ No"}`);
+            console.error(`[API]   - localStorage has token: ${localStorageToken ? `✓ Yes (${redactToken(localStorageToken)})` : "✗ No"}`);
           } catch (e) {
             console.error(`[API]   - localStorage inaccessible:`, e instanceof Error ? e.message : e);
           }
@@ -475,7 +483,7 @@ export const loginUser = async (email: string, password: string) => {
     if (response.session_token) {
       setSessionToken(response.session_token);
       console.log("[API] ✓ Session token received in response body and stored");
-      console.log("[API] Token:", response.session_token.substring(0, 20) + "...");
+      console.log("[API] Token:", redactToken(response.session_token));
     } else {
       console.log("[API] ℹ️ No session_token in response body (may be in response headers via apiRequest)");
       console.log("[API] Check if backend is returning: { \"session_token\": \"...\" } in response body");
@@ -483,7 +491,7 @@ export const loginUser = async (email: string, password: string) => {
 
     const storedToken = getSessionToken();
     if (storedToken) {
-      console.log("[API] ✓ Stored session token available:", `✓ Yes (${storedToken.substring(0, 20)}...)`);
+      console.log("[API] ✓ Stored session token available:", `✓ Yes (${redactToken(storedToken)})`);
       console.log("[API] This token will be sent as X-Session-Token header in future requests");
     } else {
       console.warn("[API] ⚠️ WARNING: No session token found after login!");
@@ -1388,7 +1396,7 @@ const createProjectFromReception = async (
       testedBy: consignment.receivedBy || "",
     });
 
-    const categoryOfType = (type: string): "concrete" | "soil" => (type === "compressive" ? "concrete" : "soil");
+    const categoryOfType = (type: string): "concrete" | "soil" => (type === "compressive" || type === "coring" ? "concrete" : "soil");
 
     for (const { key, sample, type } of recordPairs) {
       const tr = await createRecord<{ id: number }>("test_results", {
@@ -1488,7 +1496,7 @@ const createProjectFromReception = async (
 export const logoutUser = async () => {
   const timestamp = new Date().toISOString();
   console.log(`[API] ${timestamp} === LOGOUT REQUEST START ===`);
-  console.log("[API] Current session token:", getSessionToken() ? "✓ Present" : "✗ Not found");
+  console.log("[API] Current session token:", getSessionToken() ? `✓ Present (${redactToken(getSessionToken())})` : "✗ Not found");
 
   try {
     const response = await apiRequest<LogoutResponse>({ method: "POST" }, { action: "logout" });

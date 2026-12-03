@@ -277,12 +277,12 @@ const Index = ({ initialTab }: IndexProps) => {
 
   // Enable debug logging via URL param (?debug=1)
   const debugMode = new URLSearchParams(location.search).get("debug") === "1";
-  const log = (msg: string, ...args: unknown[]) => {
+  const log = useCallback((msg: string, ...args: unknown[]) => {
     if (debugMode) console.log(msg, ...args);
-  };
-  const warn = (msg: string, ...args: unknown[]) => {
+  }, [debugMode]);
+  const warn = useCallback((msg: string, ...args: unknown[]) => {
     if (debugMode) console.warn(msg, ...args);
-  };
+  }, [debugMode]);
 
   // Initialize auth state - restore session if available
   useEffect(() => {
@@ -305,13 +305,12 @@ const Index = ({ initialTab }: IndexProps) => {
         setCurrentUser(null);
         setAuthStatus("unauthenticated");
         // Don't navigate here - let the route protection effect handle redirects
-        // This prevents race conditions when user navigates directly to protected routes
       } finally {
         setIsCheckingAuth(false);
       }
     };
     restoreSession();
-  }, []);
+  }, [log]);
 
   // Keep session alive while authenticated to prevent backend timeout
   // Pings every 5 minutes to refresh the session on backend
@@ -319,7 +318,7 @@ const Index = ({ initialTab }: IndexProps) => {
 
   useEffect(() => {
     log("[Index] authStatus changed to:", authStatus);
-  }, [authStatus]);
+  }, [authStatus, log]);
 
   // Protect routes - redirect unauthenticated users away from protected pages
   // Skip redirect while checking auth to avoid premature redirect before session is restored
@@ -337,7 +336,7 @@ const Index = ({ initialTab }: IndexProps) => {
       log("[Index] Redirecting unauthenticated user from protected route:", location.pathname);
       navigate("/", { replace: true });
     }
-  }, [location.pathname, isAuthenticated, isCheckingAuth, navigate]);
+  }, [location.pathname, isAuthenticated, isCheckingAuth, navigate, log]);
 
   // Sync view state with URL changes
   useEffect(() => {
@@ -469,7 +468,7 @@ const Index = ({ initialTab }: IndexProps) => {
     };
 
     loadProjectFromSource();
-  }, [location.hash, location.search, isTestsPage, projectHistory, testData]);
+  }, [location.hash, location.search, isTestsPage, projectHistory, testData, completeNavigation, log, warn, updateProgress, currentProjectId]);
 
   // Load project from route parameter when on /tests/:projectId page
   useEffect(() => {
@@ -531,7 +530,7 @@ const Index = ({ initialTab }: IndexProps) => {
     };
 
     loadProjectFromRoute();
-  }, [location.pathname, projectHistory]);
+  }, [location.pathname, location.search, projectHistory, log, warn, testData]);
 
   useEffect(() => {
     if (authStatus !== "authenticated") {
@@ -600,23 +599,23 @@ const Index = ({ initialTab }: IndexProps) => {
     return () => {
       isMounted = false;
     };
-  }, [authStatus]);
+  }, [authStatus, currentUser, log, warn]);
 
-  const handleProjectNameChange = (value: string) => {
+  const handleProjectNameChange = useCallback((value: string) => {
     setProjectName(value);
     testData.updateProjectMetadata({ projectName: value });
-  };
+  }, [testData]);
 
-  const handleClientNameChange = (value: string) => {
+  const handleClientNameChange = useCallback((value: string) => {
     setClientName(value);
     testData.updateProjectMetadata({ clientName: value });
-  };
+  }, [testData]);
 
-  const handleMetadataChange = (key: "labOrganization" | "dateReported" | "checkedBy" | "dateTested" | "testedBy", value: string) => {
+  const handleMetadataChange = useCallback((key: "labOrganization" | "dateReported" | "checkedBy" | "dateTested" | "testedBy", value: string) => {
     testData.updateProjectMetadata({ [key]: value });
-  };
+  }, [testData]);
 
-  const handleLoadProject = async (projectId: string | number) => {
+  const handleLoadProject = useCallback(async (projectId: string | number) => {
     const numProjectId = typeof projectId === 'string' ? parseInt(projectId, 10) : projectId;
 
     // First, try to find it in projectHistory
@@ -653,9 +652,9 @@ const Index = ({ initialTab }: IndexProps) => {
       county: (project as ProjectRecord).county || "",
     });
     toast.success(`Loaded project: ${project.name}`);
-  };
+  }, [projectHistory, log, warn, testData]);
 
-  const handleStartNewProject = () => {
+  const handleStartNewProject = useCallback(() => {
     const timestamp = new Date().toISOString();
     log(`[Index] ${timestamp} === START NEW PROJECT ===`);
     log("[Index] Clearing project data but PRESERVING user session");
@@ -685,7 +684,7 @@ const Index = ({ initialTab }: IndexProps) => {
     toast.success("New project started - form cleared and data reset");
 
     log(`[Index] ${timestamp} New project initialization complete`);
-  };
+  }, [log, testData]);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -777,7 +776,7 @@ const Index = ({ initialTab }: IndexProps) => {
       onStartNewProject: handleStartNewProject,
       onMetadataChange: handleMetadataChange,
     }),
-    [projectName, clientName, today, currentProjectId, projectDate, testData.projectMetadata, projectHistory, isLoadingProjects],
+    [projectName, clientName, today, currentProjectId, projectDate, testData.projectMetadata, projectHistory, isLoadingProjects, handleProjectNameChange, handleClientNameChange, handleMetadataChange, handleLoadProject, handleStartNewProject],
   );
 
   // Silent splash while session is being restored — avoids the login-form flash

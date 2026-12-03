@@ -264,6 +264,18 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
 
   return (
     <TestSection title="SPT (Standard Penetration Test)" testKey={testKey} onSave={save} onClear={() => { setRows([{ depth: "", blowCount: "", n60: "", n1_60: "" }]); setTestedBy(""); setDateTested(""); setEnergyRatio("60"); setBoreholeDiameter("100"); setRodLength("10"); setSamplingMethod("standard"); setUnitWeight("18"); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+
+      {/* Summary line - correction factors */}
+      <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
+        <span>ER: {energyRatio}%</span>
+        <span>Borehole: {boreholeDiameter} mm</span>
+        <span>Rod: {rodLength} m</span>
+        <span>Sampler: {samplingMethod}</span>
+        <span>γ: {unitWeight} kN/m³</span>
+        {testedBy && <span>By: {testedBy}</span>}
+        {dateTested && <span>Date: {dateTested}</span>}
+      </div>
+
       <div className="overflow-x-auto">
         <table ref={gridNav.ref} onKeyDown={gridNav.onKeyDown} className="w-full text-sm">
           <thead><tr className="border-b"><th className="text-left py-2 px-2 font-medium text-muted-foreground">Depth (m)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Blow Count (N)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">N60</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">N1,60</th><th className="w-10"></th></tr></thead>
