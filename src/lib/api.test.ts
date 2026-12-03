@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildApiUrl, createRecord, fetchCurrentUser, getSessionToken, listAllRecords, listReceptionFieldDefinitions, listReceptionPhotos, listRecords, processReceptionToProject, readRecord, setSessionToken } from "@/lib/api";
+import { buildApiUrl, createRecord, fetchCurrentUser, getSessionToken, listAllRecords, listReceptionFieldDefinitions, listReceptionPhotos, listRecords, processReceptionToProject, readRecord, saveReceptionConsignment, setSessionToken } from "@/lib/api";
 import { emptyReceptionConsignment, emptyReceptionSample } from "@/lib/reception";
 
 const fetchMock = vi.fn();
@@ -250,6 +250,16 @@ describe("reception API response mapping", () => {
       v: "2026-06-13 10:00:00",
     }));
     expect(photos[0].filePath).not.toContain(window.location.origin);
+  });
+});
+
+describe("saveReceptionConsignment", () => {
+  it("refuses to save a consignment with no samples", async () => {
+    const consignment = emptyReceptionConsignment("RC-26-0424");
+    consignment.samples = [];
+
+    await expect(saveReceptionConsignment(consignment)).rejects.toThrow("at least one sample");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

@@ -1,5 +1,5 @@
 import type { ReceptionConsignmentInput, ReceptionFieldArea, ReceptionFieldDefinition, ReceptionPhoto } from "@/lib/reception";
-import { consignmentIsOnHold, getPrimaryTestTypeFromConsignment, getTestTypesFromConsignment, receptionTestCodeToTestType, type ReceptionSampleInput } from "@/lib/reception";
+import { cleanReceivedMaterials, consignmentIsOnHold, deriveReceivedMaterials, getPrimaryTestTypeFromConsignment, getTestTypesFromConsignment, receptionTestCodeToTestType, type ReceptionSampleInput } from "@/lib/reception";
 import { emitReceptionLoad } from "@/lib/receptionEvents";
 import { type ApiCompressiveTestRow, type ApiTestDefinitionRow } from "@/types/api";
 import { emitAuthLost } from "@/lib/authEvents";
@@ -739,6 +739,11 @@ export const listReceptionConsignments = async (): Promise<ReceptionConsignmentI
     const rows = stored.data || [];
     if (rows.length > 0) {
       const consignments: ReceptionConsignmentInput[] = [];
+      const withMaterials = (c: ReceptionConsignmentInput): ReceptionConsignmentInput => {
+        const saved = cleanReceivedMaterials(c.receivedMaterials);
+        c.receivedMaterials = saved.length ? saved : deriveReceivedMaterials(c);
+        return c;
+      };
       for (const row of rows) {
         const payload = row.payload_json;
         const parsed = typeof payload === "string" ? JSON.parse(payload) as unknown : payload;
@@ -747,7 +752,7 @@ export const listReceptionConsignments = async (): Promise<ReceptionConsignmentI
           if (row.project_id !== undefined && row.project_id !== null) c.projectId = row.project_id;
           else if ((c as ReceptionConsignmentInput & ConsignmentLegacyFields).project_id !== undefined) c.projectId = (c as ReceptionConsignmentInput & ConsignmentLegacyFields).project_id;
           if (row.processed_at) c.processedAt = row.processed_at;
-          consignments.push(c);
+          consignments.push(withMaterials(c));
         } else if (parsed && typeof parsed === "object") {
           const c = parsed as { rcNo?: string; jobNo?: string; status?: string; projectId?: number | null; processedAt?: string | null };
           c.rcNo = c.rcNo || row.rc_no;
@@ -755,7 +760,7 @@ export const listReceptionConsignments = async (): Promise<ReceptionConsignmentI
           c.status = c.status || row.status;
           if (row.project_id) c.projectId = row.project_id;
           if (row.processed_at) c.processedAt = row.processed_at;
-          consignments.push(c as ReceptionConsignmentInput);
+          consignments.push(withMaterials(c as ReceptionConsignmentInput));
         }
       }
       if (consignments.length > 0) return consignments;
@@ -794,6 +799,11 @@ export const listReceptionConsignments = async (): Promise<ReceptionConsignmentI
 };
 
 export const saveReceptionConsignment = async (consignment: ReceptionConsignmentInput): Promise<void> => {
+  // Never persist an empty shell. A consignment without samples cannot be
+  // received, processed or reported, and only clutters the "To log" list.
+  if (!Array.isArray(consignment.samples) || consignment.samples.length === 0) {
+    throw new Error("A reception consignment needs at least one sample before it can be saved.");
+  }
   try {
     const stored = await listRecords<{ id: number; rc_no?: string; payload_json?: unknown }>("reception_consignments", { limit: 500 });
     const match = (stored.data || []).find((row) => {

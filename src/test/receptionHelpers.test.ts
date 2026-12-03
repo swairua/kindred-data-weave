@@ -3,7 +3,9 @@ import {
   consignmentIsOnHold,
   consignmentMaterial,
   cubeDueDates,
+  cleanReceivedMaterials,
   deriveConsignmentStatus,
+  deriveReceivedMaterials,
   emptyReceptionConsignment,
   emptyReceptionSample,
   isSampleOnHold,
@@ -12,6 +14,7 @@ import {
   receptionSummary,
   receptionTestCodeToTestType,
   getPrimaryTestTypeFromConsignment,
+  RECEIVED_MATERIALS,
   sampleTypeTag,
   type ReceptionConsignmentInput,
 } from "@/lib/reception";
@@ -221,5 +224,28 @@ describe("deriveConsignmentStatus", () => {
     consignment.status = "logged";
     consignment.samples[3].condition = "Intact";
     expect(deriveConsignmentStatus(consignment)).toBe("logged");
+  });
+});
+
+describe("deriveReceivedMaterials", () => {
+  it("infers Soil from an ATT test when no sample type was recorded", () => {
+    const consignment = emptyReceptionConsignment("RC-26-0421");
+    consignment.samples = [{ ...emptyReceptionSample("JOB/01"), clientMark: "7866", tests: ["ATT"] }];
+    expect(deriveReceivedMaterials(consignment)).toEqual(["Soil"]);
+  });
+
+  it("infers every material from the mock consignment's sample types", () => {
+    expect(deriveReceivedMaterials(mockFullConsignment()).sort()).toEqual(["Soil", "Water"]);
+  });
+
+  it("returns nothing when there is no evidence, keeping step 1 active", () => {
+    const consignment = emptyReceptionConsignment("RC-26-0419");
+    consignment.samples = [{ ...emptyReceptionSample("26-0419/01"), tests: ["UNKNOWN"] }];
+    expect(deriveReceivedMaterials(consignment)).toEqual([]);
+  });
+
+  it("cleans blank and duplicate stored chips", () => {
+    expect(cleanReceivedMaterials([" Soil ", "", "Soil", "Water"])).toEqual(["Soil", "Water"]);
+    expect(RECEIVED_MATERIALS).toContain("Soil");
   });
 });

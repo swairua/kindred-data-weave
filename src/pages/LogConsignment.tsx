@@ -12,18 +12,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listReceptionConsignments, listReceptionFieldDefinitions, listReceptionPhotos, saveReceptionConsignment } from "@/lib/api";
+import { listReceptionConsignments, listReceptionFieldDefinitions, listReceptionPhotos, readRecord, saveReceptionConsignment } from "@/lib/api";
 import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import {
   RECEPTION_TEST_CODES,
   SAMPLE_TYPE_CONTAINERS,
+  cleanReceivedMaterials,
   consignmentIsOnHold,
   cubeDueDates,
+  deriveReceivedMaterials,
   emptyReceptionConsignment,
   emptyReceptionSample,
   isSampleOnHold,
   nextLabId,
   nextRcNo,
+  RECEIVED_MATERIALS,
   receptionSummary,
   sampleTypeTag,
   type ReceptionCondition,
@@ -41,7 +44,6 @@ import { AlertTriangle, Check, Loader2, Plus, Trash2 } from "lucide-react";
 const CONDITIONS: ReceptionCondition[] = ["Intact", "Disturbed", "Seal broken", "Too little"];
 
 const SAMPLE_TYPES = Object.keys(SAMPLE_TYPE_CONTAINERS);
-const RECEIVED_MATERIALS = ["Soil", "Rock samples", "Concrete cubes", "Water", "Reinforcement bars"];
 
 /** Test-code legend shown under the requested-tests matrix. */
 const TEST_CODE_LABELS: Record<string, string> = {
@@ -75,7 +77,7 @@ const TRANSPORT_CHECKS = [
 /** Field-level validation for the wizard. Returns a list of human messages. */
 const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
   const errors: string[] = [];
-  if (!draft.receivedMaterials?.length) errors.push("Select at least one material received.");
+  if (!cleanReceivedMaterials(draft.receivedMaterials).length) errors.push("Select at least one material received.");
   if (!draft.client.trim()) errors.push("Client is required.");
   if (!draft.jobNo.trim()) errors.push("Job / project is required.");
   if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
@@ -91,7 +93,7 @@ const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
 
 const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] => {
   if (step === 1) {
-    return draft.receivedMaterials?.length ? [] : ["Select at least one material received."];
+    return cleanReceivedMaterials(draft.receivedMaterials).length ? [] : ["Select at least one material received."];
   }
 
   if (step === 2) {
@@ -113,6 +115,28 @@ const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] 
   }
 
   return [];
+};
+
+/** Existing consignments resume at the first step that still needs data. */
+const firstIncompleteStep = (draft: ReceptionConsignmentInput): number => {
+  for (const step of [1, 2, 3]) {
+    if (validateStep(step, draft).length > 0) return step;
+  }
+  return 4;
+};
+
+/**
+ * Older saved consignments predate step 1, so their material chips are absent.
+ * Infer them from sample types / requested tests rather than asking again; a
+ * genuine no-evidence case still leaves step 1 active.
+ */
+const prepareExistingConsignment = (draft: ReceptionConsignmentInput): ReceptionConsignmentInput => {
+  const saved = cleanReceivedMaterials(draft.receivedMaterials);
+  return {
+    ...draft,
+    receivedMaterials: saved.length ? saved : deriveReceivedMaterials(draft),
+    transportChecks: draft.transportChecks ?? {},
+  };
 };
 
 const LogConsignment = () => {
@@ -142,7 +166,7 @@ const LogConsignment = () => {
   useEffect(() => {
     let active = true;
     Promise.all([listReceptionConsignments(), listReceptionFieldDefinitions()])
-      .then(([rows, defs]) => {
+      .then(async ([rows, defs]) => {
         if (!active) return;
         setFieldDefs(defs);
         setDefsLoaded(true);
@@ -150,14 +174,37 @@ const LogConsignment = () => {
           const match = rows.find((r) => r.rcNo === decodeURIComponent(rcNo));
           const projectId = match?.projectId ?? match?.projectIds?.[0];
           if (match && (match.processedAt || projectId || match.status === "processed")) {
-            if (projectId) navigate(`/projects/${projectId}`, { replace: true });
-            else {
+            if (projectId) {
+              // A consignment can outlive its project (e.g. the project was deleted).
+              // Verify the link before redirecting, otherwise the user lands on
+              // "Record not found" with no way back into the consignment.
+              try {
+                await readRecord("projects", projectId);
+                if (active) navigate(`/projects/${projectId}`, { replace: true });
+              } catch {
+                if (!active) return;
+                toast.error("The linked project no longer exists. This consignment has been reopened for re-processing.");
+                const reopened = prepareExistingConsignment({
+                  ...match,
+                  status: "logged",
+                  projectId: undefined,
+                  projectIds: [],
+                  processedAt: undefined,
+                });
+                setDraft(reopened);
+                setCurrentStep(firstIncompleteStep(reopened));
+              }
+            } else {
               toast.info("This consignment has already been processed");
               navigate("/reception", { replace: true });
             }
             return;
           }
-          if (match) setDraft({ ...match, transportChecks: match.transportChecks ?? {} });
+          if (match) {
+            const prepared = prepareExistingConsignment(match);
+            setDraft(prepared);
+            setCurrentStep(firstIncompleteStep(prepared));
+          }
         } else {
           const fresh = emptyReceptionConsignment(nextRcNo(rows.map((r) => r.rcNo)));
           const referenceNumber = fresh.rcNo.replace(/^RC-/, "");
@@ -215,7 +262,7 @@ const LogConsignment = () => {
 
   const toggleReceivedMaterial = (material: string) =>
     setDraft((prev) => {
-      const selected = prev.receivedMaterials ?? [];
+      const selected = cleanReceivedMaterials(prev.receivedMaterials);
       return {
         ...prev,
         receivedMaterials: selected.includes(material)
@@ -276,6 +323,10 @@ const LogConsignment = () => {
   };
 
   const handleSaveDraft = async () => {
+    if (draft.samples.length === 0) {
+      toast.error("Add at least one sample before saving the draft.");
+      return;
+    }
     setIsSaving(true);
     try {
       await persist("draft");
@@ -319,7 +370,7 @@ const LogConsignment = () => {
       );
       const missingConsignment = !prepared.client.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
       setCurrentStep(
-        !prepared.receivedMaterials?.length ? 1 : missingConsignment ? 2 : missingSample ? 3 : 4,
+        !cleanReceivedMaterials(prepared.receivedMaterials).length ? 1 : missingConsignment ? 2 : missingSample ? 3 : 4,
       );
       requestAnimationFrame(() => {
         Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
@@ -356,7 +407,7 @@ const LogConsignment = () => {
   };
 
   const heldSamples = draft.samples.filter((s) => isSampleOnHold(s.condition));
-  const missingMaterialSelection = errors.includes("Select at least one material received.") && !draft.receivedMaterials?.length;
+  const missingMaterialSelection = errors.includes("Select at least one material received.") && !cleanReceivedMaterials(draft.receivedMaterials).length;
 
   const goToStep = (targetStep: number) => {
     if (targetStep === currentStep) return;

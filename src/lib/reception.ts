@@ -12,6 +12,15 @@
 /** Sample condition chips exactly as shown on the log-a-consignment grid. */
 export type ReceptionCondition = "Intact" | "Disturbed" | "Seal broken" | "Too little";
 
+/** Material chips offered in step 1 of the log-a-consignment wizard. */
+export const RECEIVED_MATERIALS = [
+  "Soil",
+  "Rock samples",
+  "Concrete cubes",
+  "Water",
+  "Reinforcement bars",
+] as const;
+
 export interface ReceptionSampleInput {
   labId: string;
   clientMark: string;
@@ -239,6 +248,62 @@ export const sampleTypeTag = (sampleType: string): string => {
   if (trimmed === "Water") return "Water";
   return trimmed;
 };
+
+/**
+ * Best-effort material inference for older consignments that were saved before
+ * step 1 existed. Sample type wins; requested test codes are the fallback when
+ * the sample type was never entered. Never guesses when there is no evidence —
+ * an empty result keeps the "What are we receiving?" step active.
+ */
+const MATERIAL_BY_SAMPLE_TYPE: Record<string, string> = {
+  "disturbed bulk": "Soil",
+  "undisturbed u100": "Soil",
+  "spt split-spoon": "Soil",
+  groundwater: "Water",
+  water: "Water",
+  "concrete cube": "Concrete cubes",
+  "concrete cubes": "Concrete cubes",
+  rock: "Rock samples",
+  "rock samples": "Rock samples",
+  "reinforcement bars": "Reinforcement bars",
+  rebar: "Reinforcement bars",
+};
+
+const MATERIAL_BY_TEST_CODE: Record<string, string> = {
+  ATT: "Soil",
+  MC: "Soil",
+  PSD: "Soil",
+  HYD: "Soil",
+  CBR: "Soil",
+  CHEM: "Soil",
+  CMP: "Soil",
+  SPT: "Soil",
+  CPT: "Soil",
+  UU: "Soil",
+  CON: "Soil",
+  SLUMP: "Concrete cubes",
+  NDT: "Concrete cubes",
+  CORING: "Concrete cubes",
+  COMP: "Concrete cubes",
+  CS: "Concrete cubes",
+};
+
+export const deriveReceivedMaterials = (consignment: ReceptionConsignmentInput): string[] => {
+  const found = new Set<string>();
+  for (const sample of consignment.samples || []) {
+    const byType = MATERIAL_BY_SAMPLE_TYPE[(sample.sampleType || "").trim().toLowerCase()];
+    if (byType) found.add(byType);
+    for (const code of sample.tests || []) {
+      const byCode = MATERIAL_BY_TEST_CODE[(code || "").trim().toUpperCase()];
+      if (byCode) found.add(byCode);
+    }
+  }
+  return Array.from(found);
+};
+
+/** Normalise the stored material chips: trim, drop blanks and duplicates. */
+export const cleanReceivedMaterials = (materials: string[] | undefined): string[] =>
+  Array.from(new Set((materials || []).map((material) => material.trim()).filter(Boolean)));
 
 /** Human-readable consignment status, matching the dashboard status pills. */
 export const RECEPTION_STATUS_LABELS: Record<ReceptionConsignmentInput["status"], string> = {

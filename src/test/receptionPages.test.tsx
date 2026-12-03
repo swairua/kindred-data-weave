@@ -11,6 +11,7 @@ const receptionMocks = vi.hoisted(() => ({
   saveReceptionConsignment: vi.fn(),
   listReceptionFieldDefinitions: vi.fn().mockResolvedValue([]),
   listReceptionPhotos: vi.fn().mockResolvedValue([]),
+  readRecord: vi.fn(),
   uploadReceptionPhotoWithProgress: vi.fn().mockResolvedValue(null),
   deleteReceptionPhoto: vi.fn().mockResolvedValue(true),
   generateReceptionAckPDF: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("@/lib/api", () => ({
   saveReceptionConsignment: receptionMocks.saveReceptionConsignment,
   listReceptionFieldDefinitions: receptionMocks.listReceptionFieldDefinitions,
   listReceptionPhotos: receptionMocks.listReceptionPhotos,
+  readRecord: receptionMocks.readRecord,
   uploadReceptionPhotoWithProgress: receptionMocks.uploadReceptionPhotoWithProgress,
   deleteReceptionPhoto: receptionMocks.deleteReceptionPhoto,
 }));
@@ -116,6 +118,7 @@ beforeAll(() => {
 beforeEach(() => {
   receptionMocks.listReceptionConsignments.mockReset().mockResolvedValue([mockConsignment()]);
   receptionMocks.saveReceptionConsignment.mockReset().mockResolvedValue(undefined);
+  receptionMocks.readRecord.mockReset().mockResolvedValue({ data: { id: 110 } });
   receptionMocks.generateReceptionAckPDF.mockReset().mockResolvedValue(undefined);
 });
 
@@ -483,6 +486,28 @@ describe("Log consignment wizard", () => {
 
     await waitFor(() => expect(screen.getByTestId("current-location")).toHaveTextContent("/projects/110"));
     expect(screen.queryByLabelText("Client")).not.toBeInTheDocument();
+  });
+
+  it("reopens a processed consignment when its linked project no longer exists", async () => {
+    receptionMocks.listReceptionConsignments.mockResolvedValue([
+      { ...mockConsignment(), status: "processed", projectIds: [110], projectId: 110, processedAt: "2026-12-02T06:40:00Z" },
+    ]);
+    receptionMocks.readRecord.mockRejectedValueOnce(new Error("Record not found"));
+    renderLogConsignment("/reception/RC-26-0418");
+
+    await waitFor(() => expect(screen.getByLabelText("Client")).toBeInTheDocument());
+    expect(screen.getByTestId("current-location")).toHaveTextContent("/reception/RC-26-0418");
+  });
+
+  it("prefills materials and resumes at the first incomplete step for an older consignment", async () => {
+    renderLogConsignment("/reception/RC-26-0418");
+
+    await waitFor(() =>
+      expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Which tests to be conducted"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Received materials" }));
+    expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("reopens an existing consignment instead of starting a new one", async () => {
