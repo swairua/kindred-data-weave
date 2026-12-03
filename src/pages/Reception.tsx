@@ -10,7 +10,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import type { ApiProjectRow } from "@/types/api";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, Loader2 } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
   consignmentIsOnHold,
@@ -40,6 +40,7 @@ const ReceptionPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedConsignmentId, setSelectedConsignmentId] = useState<string | null>(null);
   const [processingTestType, setProcessingTestType] = useState<string | null>(null);
+  const [expandedRcNos, setExpandedRcNos] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -154,6 +155,7 @@ const ReceptionPage: React.FC = () => {
           const testTypes = getTestTypesFromConsignment(consignment);
           const processedProjects = consignment.processedProjects || [];
           const pending = pendingReceptionPairs(consignment);
+          const isExpanded = expandedRcNos.has(consignment.rcNo);
           
           // Group pending pairs by test type
           const pendingByType = new Map<string, typeof pending>();
@@ -196,18 +198,38 @@ const ReceptionPage: React.FC = () => {
                 }
               }}
             >
-              <CardHeader className="flex justify-between items-center">
+              <CardHeader className="flex flex-row justify-between items-center space-y-0">
                 <CardTitle className="text-xl">
                   {consignment.rcNo} - {consignmentMaterial(consignment)}
                 </CardTitle>
-                <span className={`px-3 py-1 text-xs font-medium rounded-full ${
-                  consignment.status === 'processed' ? 'bg-green-100 text-green-800' :
-                  consignment.status === 'on-hold' ? 'bg-red-100 text-red-800' :
-                  'bg-blue-100 text-blue-800'
-                }`}>
-                  {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className={`px-3 py-1 text-xs font-medium rounded-full ${
+                    consignment.status === 'processed' ? 'bg-green-100 text-green-800' :
+                    consignment.status === 'on-hold' ? 'bg-red-100 text-red-800' :
+                    'bg-blue-100 text-blue-800'
+                  }`}>
+                    {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={isExpanded ? 'Collapse consignment' : 'Expand consignment'}
+                    aria-expanded={isExpanded}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedRcNos((current) => {
+                        const next = new Set(current);
+                        if (next.has(consignment.rcNo)) next.delete(consignment.rcNo);
+                        else next.add(consignment.rcNo);
+                        return next;
+                      });
+                    }}
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+                  >
+                    <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
               </CardHeader>
+              {isExpanded && (
               <CardContent className="space-y-4">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Samples:</span>
@@ -330,6 +352,7 @@ const ReceptionPage: React.FC = () => {
                   View/Log Consignment
                 </Button>
               </CardContent>
+              )}
             </Card>
           );
         })}
