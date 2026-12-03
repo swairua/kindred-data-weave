@@ -590,6 +590,9 @@ const AtterbergRecordView = ({
                     <ResultValue value={plasticityIndex} suffix="%" />
                   </span>
                 </KvRow>
+                <KvRow label="Classification">
+                  <span className="text-sm font-semibold" data-testid="atterberg-classification-preview">{bs}</span>
+                </KvRow>
                 <KvRow label="Passing 425 µm (%)">
                   <Input
                     inputMode="decimal"
@@ -610,28 +613,15 @@ const AtterbergRecordView = ({
           </div>
         </section>
 
-        {/* Soil classification + tested by */}
-        <section className="grid gap-4 lg:grid-cols-5 items-start">
-          <div className="lg:col-span-3 card overflow-hidden">
-            <div className="card-header border-b-0 rounded-b-none">
-              <div className="card-header-title">Soil Classification</div>
-            </div>
-            <div className="divide-y">
-              <KvRow label="BS 1377">
-                <span className="text-sm font-semibold">{bs}</span>
-              </KvRow>
-            </div>
-          </div>
-          <div className="lg:col-span-2 flex items-center gap-3 px-1 pt-2">
-            <span className="text-xs text-muted-foreground">Tested by</span>
-            <Input
-              value={record.testedBy || ""}
-              onChange={(e) => onUpdateTestedBy(e.target.value)}
-              className="h-8 text-sm font-medium border-0 border-b rounded-none focus-visible:ring-0 focus-visible:border-primary px-0"
-              placeholder="Enter name"
-            />
-          </div>
-        </section>
+        <div className="flex items-center gap-3 px-1 pt-2 lg:w-2/5">
+          <span className="text-xs text-muted-foreground">Tested by</span>
+          <Input
+            value={record.testedBy || ""}
+            onChange={(e) => onUpdateTestedBy(e.target.value)}
+            className="h-8 text-sm font-medium border-0 border-b rounded-none focus-visible:ring-0 focus-visible:border-primary px-0"
+            placeholder="Enter name"
+          />
+        </div>
       </div>
 
       {/* ===== Sticky action bar ===== */}

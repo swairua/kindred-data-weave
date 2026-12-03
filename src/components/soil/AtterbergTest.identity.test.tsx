@@ -60,6 +60,7 @@ describe("Atterberg selected-project hydration", () => {
     expect(await screen.findByTestId("atterberg-sample-strip")).toBeInTheDocument();
     const recordSummary = await screen.findByTestId("atterberg-record-summary");
     expect(recordSummary).toHaveTextContent("Classification:");
+    expect(screen.getByTestId("atterberg-classification-preview")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add sample" })).toBeInTheDocument();
   });
 });
