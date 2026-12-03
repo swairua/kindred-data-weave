@@ -124,16 +124,39 @@ const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] 
  * genuine no-evidence case still leaves step 1 active.
  */
 const prepareExistingConsignment = (draft: ReceptionConsignmentInput): ReceptionConsignmentInput => {
+  const prepared: ReceptionConsignmentInput = {
+    ...draft,
+    jobNo: draft.jobNo ?? "",
+    client: draft.client ?? "",
+    project: draft.project ?? "",
+    clientRef: draft.clientRef ?? "",
+    deliveredBy: draft.deliveredBy ?? "",
+    receivedAt: draft.receivedAt ?? "",
+    methodSet: draft.methodSet ?? METHOD_SETS[0],
+    receivedBy: draft.receivedBy ?? "",
+    storagePlan: draft.storagePlan ?? "Auto by type",
+    samples: (draft.samples ?? []).map((sample) => ({
+      ...sample,
+      labId: sample.labId ?? "",
+      clientMark: sample.clientMark ?? "",
+      location: sample.location ?? "",
+      depthLabel: sample.depthLabel ?? "",
+      sampleType: sample.sampleType ?? "",
+      container: sample.container ?? "",
+      condition: sample.condition ?? "Intact",
+      tests: Array.isArray(sample.tests) ? sample.tests : [],
+    })),
+    transportChecks: draft.transportChecks ?? {},
+  };
   const saved = cleanReceivedMaterials(draft.receivedMaterials);
   return {
-    ...draft,
-    receivedMaterials: saved.length ? saved : deriveReceivedMaterials(draft),
-    transportChecks: draft.transportChecks ?? {},
+    ...prepared,
+    receivedMaterials: saved.length ? saved : deriveReceivedMaterials(prepared),
   };
 };
 
-const sanitizeReceivedAt = (value: string): string => {
-  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value.trim());
+const sanitizeReceivedAt = (value: string | null | undefined): string => {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec((value ?? "").trim());
   if (dateMatch) {
     const [, year, month, day, hour = "00", minute = "00"] = dateMatch;
     const date = new Date(Number(year), Number(month) - 1, Number(day));

@@ -111,6 +111,11 @@ const renderLogConsignment = (entry = "/reception/new") =>
     </MemoryRouter>,
   );
 
+const findConsignmentHeader = (rcNo: string) =>
+  screen.findByText((_, element) =>
+    element?.tagName === "SPAN" && element.textContent?.replace(/\s+/g, " ").trim() === `Consignment ${rcNo}`,
+  );
+
 afterEach(cleanup);
 
 beforeAll(() => {
@@ -230,7 +235,7 @@ describe("Log consignment wizard", () => {
   it("blocks step one until a received material is selected", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-invalid", "true");
@@ -245,7 +250,7 @@ describe("Log consignment wizard", () => {
   it("blocks step two and highlights missing client details", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -253,12 +258,13 @@ describe("Log consignment wizard", () => {
     expect(screen.getByLabelText("Client")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("Client is required.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
+    await waitFor(() => expect(screen.getByLabelText("Client")).toHaveFocus());
   });
 
   it("blocks step three and highlights missing sample details", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -269,12 +275,33 @@ describe("Log consignment wizard", () => {
     expect(screen.getByPlaceholderText("BH07-D1")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("Sample 1 needs a client mark.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sample details & due dates/ })).toHaveAttribute("aria-current", "step");
+    await waitFor(() => expect(screen.getByPlaceholderText("BH07-D1")).toHaveFocus());
+  });
+
+  it("normalizes nullable saved required fields and focuses the first one on continue", async () => {
+    receptionMocks.listReceptionConsignments.mockResolvedValue([
+      {
+        ...mockConsignment(),
+        client: null as unknown as string,
+        deliveredBy: null as unknown as string,
+        samples: [{ ...mockConsignment().samples[0], clientMark: null as unknown as string }],
+      },
+    ]);
+    renderLogConsignment("/reception/RC-26-0418");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByLabelText("Client")).toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(screen.getByLabelText("Client")).toHaveFocus());
+    expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
   });
 
   it("shows sample details in step three and the summary in step four", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -297,7 +324,7 @@ describe("Log consignment wizard", () => {
   it("shows automatic 7- and 28-day cube due dates from the cast date", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Concrete cubes" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -313,7 +340,7 @@ describe("Log consignment wizard", () => {
   it("stores a due date for an individual non-cube sample", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByLabelText("Due date for 26-0419/01"), { target: { value: "2026-01-15" } });
@@ -327,7 +354,7 @@ describe("Log consignment wizard", () => {
   it("adds a custom sample tag to the sample type list", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Add custom item" }));
     fireEvent.change(screen.getByLabelText("Custom sample tag"), { target: { value: "Reinforcement bar" } });
     fireEvent.click(screen.getByRole("button", { name: "Add item" }));
@@ -360,7 +387,7 @@ describe("Log consignment wizard", () => {
   it("prefills the receiver with the signed-in technician", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -374,7 +401,7 @@ describe("Log consignment wizard", () => {
   it("holds a sample when its condition is a broken seal", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -392,7 +419,7 @@ describe("Log consignment wizard", () => {
   it("refuses to receive a consignment that is missing its client", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     // Step navigation is validation-gated: moving to tests with no client stops
     // on the client step and surfaces its error; no Receive action is reachable.
@@ -406,7 +433,7 @@ describe("Log consignment wizard", () => {
   it("saves the consignment and prints the acknowledgement on receive", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -433,7 +460,7 @@ describe("Log consignment wizard", () => {
   it("marks the consignment on hold when a sample is held at receive time", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
@@ -455,7 +482,7 @@ describe("Log consignment wizard", () => {
   it("saves custom inputs from each reception area and keeps photo upload available", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     // Step 1 must be valid before the wizard will open Client/project.
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
@@ -497,7 +524,7 @@ describe("Log consignment wizard", () => {
   it("saves a draft without receiving it", async () => {
     renderLogConsignment();
 
-    await screen.findByText(/RC-26-0419/);
+    await findConsignmentHeader("RC-26-0419");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
     await waitFor(() => expect(receptionMocks.saveReceptionConsignment).toHaveBeenCalled());
