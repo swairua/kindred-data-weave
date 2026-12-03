@@ -47,6 +47,7 @@ import { registry } from "@/lib/testRegistry";
 import { isTestEnabled } from "@/lib/testDefinitions";
 import { useNavigationLoading } from "@/context/NavigationLoadingContext";
 import { TestErrorBoundary } from "@/components/ui/TestErrorBoundary";
+import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 
 
 // Initialize test registry once on module load
