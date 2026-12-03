@@ -405,7 +405,7 @@ const ReceptionPage: React.FC = () => {
                     e.stopPropagation();
                     navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
                   }}
-                  className="mx-auto mt-3 flex h-10 w-36"
+                  className="ml-auto mt-3 flex h-10 px-4"
                 >
                   View/Log Consignment
                 </Button>
