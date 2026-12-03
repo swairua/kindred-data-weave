@@ -16,6 +16,7 @@ import {
   RECEPTION_STATUS_LABELS,
   consignmentMaterial,
   cubeDueDates,
+  getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
   isReceptionFullyProcessed,
   isSampleOnHold,
@@ -115,7 +116,7 @@ const Reception = () => {
   };
 
   const canProcess = (c: ReceptionConsignmentInput) =>
-    (c.status === "logged" || c.status === "on-hold" || c.status === "in-testing") && pendingReceptionPairs(c).length > 0;
+    (c.status === "logged" || c.status === "on-hold" || c.status === "in-testing") && !isReceptionFullyProcessed(c);
 
   const handleProcessToProject = async (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     openProcessDialog(e, consignment);
@@ -662,7 +663,14 @@ const Reception = () => {
             </div>
             <div className="space-y-2">
               <p className="font-medium">Create a project per test type</p>
-              {pendingTypeCounts.length === 0 ? (
+              {pendingTypeCounts.length === 0 && selectedForProcess && !selectedForProcess.processedProjects?.length ? (
+                <div className="flex items-center justify-between gap-3 rounded border px-3 py-2">
+                  <span className="text-sm">No test codes on this reception</span>
+                  <Button size="sm" onClick={() => processTestType(getPrimaryTestTypeFromConsignment(selectedForProcess))} disabled={processing === selectedForProcess.rcNo}>
+                    {processing === selectedForProcess.rcNo ? "Processing..." : "Create placeholder project"}
+                  </Button>
+                </div>
+              ) : pendingTypeCounts.length === 0 ? (
                 <p className="text-xs text-muted-foreground">Every test on this reception is already processed.</p>
               ) : pendingTypeCounts.map(([type, count]) => (
                 <div key={type} className="flex items-center justify-between gap-3 rounded border px-3 py-2">

@@ -1292,7 +1292,29 @@ export const discardCoringPhoto = async (filePath: string): Promise<void> => {
   }
 };
 
+const receptionsInFlight = new Set<string>();
+
 export const processReceptionToProject = async (
+  input: ReceptionConsignmentInput,
+  overrideTestType?: string,
+  coringRecord?: Record<string, unknown>,
+  sampleTypeOverrides?: Record<string, string>,
+): Promise<{
+  projectId: number;
+  testResultIds: Record<string, Record<string, number>>;
+}> => {
+  if (!input) throw new Error("No consignment provided");
+  if (receptionsInFlight.has(input.rcNo)) throw new Error(`${input.rcNo} is already being processed`);
+  receptionsInFlight.add(input.rcNo);
+  try {
+    const latest = (await listReceptionConsignments()).find((c) => c.rcNo === input.rcNo);
+    return await createProjectFromReception(latest ?? input, overrideTestType, coringRecord, sampleTypeOverrides);
+  } finally {
+    receptionsInFlight.delete(input.rcNo);
+  }
+};
+
+const createProjectFromReception = async (
   consignment: ReceptionConsignmentInput,
   overrideTestType?: string,
   coringRecord?: Record<string, unknown>,
@@ -1301,15 +1323,18 @@ export const processReceptionToProject = async (
   projectId: number;
   testResultIds: Record<string, Record<string, number>>;
 }> => {
-  if (!consignment) throw new Error("No consignment provided");
   if (isReceptionFullyProcessed(consignment)) {
     throw new Error("This consignment has already been processed into a project");
   }
   const pending = pendingReceptionPairs(consignment, sampleTypeOverrides);
 
   const testType = overrideTestType || pending[0]?.testType || getPrimaryTestTypeFromConsignment(consignment);
-  const pairs = testType === "coring" ? pending : pending.filter((pair) => pair.testType === testType);
-  if (pairs.length === 0 && pending.length > 0) {
+  const existingProject = consignment.processedProjects?.find((p) => p.testType === testType);
+  if (existingProject) {
+    throw new Error(`A ${testType} project (#${existingProject.projectId}) already exists for ${consignment.rcNo}`);
+  }
+  const pairs = pending.filter((pair) => pair.testType === testType);
+  if (pairs.length === 0 && pending.length > 0 && !coringRecord) {
     throw new Error(`No samples on this consignment are mapped to ${testType}`);
   }
   const policy = await fetchStandardPolicy().catch(() => ({}));
@@ -1342,7 +1367,7 @@ export const processReceptionToProject = async (
     // in its payload, so multi-sample consignments auto-map into the new project.
     const testResultIds: Record<string, Record<string, number>> = {};
     const resultIds: Record<string, number> = {};
-    const recordPairs = pairs.length === 0 && consignment.samples?.[0]
+    const recordPairs = pending.length === 0 && consignment.samples?.[0]
       ? [{ key: receptionPairKey(consignment.samples[0].labId, "DEFAULT"), sample: consignment.samples[0], type: testType }]
       : pairs.map((pair) => ({ key: pair.key, sample: pair.sample, type: pair.testType }));
     let compressiveTestId: number | undefined;

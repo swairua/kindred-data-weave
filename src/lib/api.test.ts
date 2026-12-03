@@ -342,4 +342,72 @@ describe("processReceptionToProject", () => {
     expect(proctor.testResultIds["26-0420/02"].proctor).toBeGreaterThan(0);
     expect(proctor.testResultIds["26-0420/01"]).toBeUndefined();
   });
+
+  const mockProcessingApi = () => {
+    let nextId = 300;
+    fetchMock.mockImplementation(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      const action = url.searchParams.get("action");
+      if (action === "read") return response(200, { data: { id: 1, default_standard: null, active_standards: null } });
+      if (action === "list") return response(200, { data: [] });
+      if (action === "create") return response(200, { data: { id: nextId++ }, last_saved_at: "2026-11-27 10:00:00" });
+      return response(200, { data: {} });
+    });
+  };
+
+  const createdTestResults = () => fetchMock.mock.calls.filter((call) => {
+    const url = new URL(call[0]);
+    if (url.searchParams.get("action") !== "create") return false;
+    const body = call[1]?.body ? JSON.parse(call[1].body as string) as Record<string, unknown> : {};
+    return body.table === "test_results";
+  }).map((call) => {
+    const body = JSON.parse(call[1].body as string) as Record<string, unknown>;
+    return (body.data ?? body) as Record<string, unknown>;
+  });
+
+  it("coring wizard creates only its own coring record and leaves other test types pending", async () => {
+    mockProcessingApi();
+    const consignment = emptyReceptionConsignment("RC-CORING-1");
+    consignment.samples = [
+      { ...emptyReceptionSample("26-0421/01"), tests: ["ATT"] },
+      { ...emptyReceptionSample("26-0421/02"), tests: ["CMP"] },
+    ];
+
+    const result = await processReceptionToProject(consignment, "coring", { sample_label: "CORE-1", data_points: 1, payload_json: { test: { testKey: "coring", dataPoints: 1 }, rows: [{}] } });
+    expect(result.testResultIds["coring"].coring).toBeGreaterThan(0);
+    expect(result.testResultIds["26-0421/01"]).toBeUndefined();
+    expect(createdTestResults().map((r) => r.test_key)).toEqual(["coring"]);
+  });
+
+  it("refuses a second project for a test type the reception already has", async () => {
+    mockProcessingApi();
+    const consignment = emptyReceptionConsignment("RC-DUP-1");
+    consignment.samples = [
+      { ...emptyReceptionSample("26-0422/01"), tests: ["ATT"] },
+      { ...emptyReceptionSample("26-0422/02"), tests: ["ATT"] },
+    ];
+    const withProject = {
+      ...consignment,
+      processedProjects: [{
+        testType: "atterberg",
+        projectId: 55,
+        processedAt: "2026-11-27T10:00:00.000Z",
+        pairKeys: ["26-0422/01:ATT"],
+        resultIds: { "26-0422/01:ATT": 9 },
+      }],
+    };
+
+    await expect(processReceptionToProject(withProject, "atterberg")).rejects.toThrow("already exists for RC-DUP-1");
+    expect(createdTestResults()).toHaveLength(0);
+  });
+
+  it("processes a reception with no test codes into a placeholder project", async () => {
+    mockProcessingApi();
+    const consignment = emptyReceptionConsignment("RC-NOCODE-1");
+    consignment.samples = [{ ...emptyReceptionSample("26-0423/01"), tests: [] }];
+
+    const result = await processReceptionToProject(consignment, "atterberg");
+    expect(result.projectId).toBeGreaterThan(0);
+    expect(createdTestResults()).toHaveLength(1);
+  });
 });
