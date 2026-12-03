@@ -280,8 +280,8 @@ const Reception = () => {
           {[
             {
               label: "Total received",
-              value: consignments.reduce((n, c) => n + c.samples.length, 0),
-              hint: `Total of ${consignments.reduce((n, c) => n + c.samples.length, 0)} samples`,
+              value: consignments.length,
+              hint: `${consignments.length === 1 ? "1 consignment" : `${consignments.length} consignments`} · ${consignments.reduce((n, c) => n + c.samples.length, 0)} samples`,
             },
             {
               label: "Waiting to be logged",
