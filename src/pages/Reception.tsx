@@ -79,6 +79,7 @@ const Reception = () => {
     setSampleTypeOverrides(overrides);
     setSelectedForProcess(consignment);
     setSelectedTestType(recommended);
+    setProcessDialogOpen(true);
   };
 
   const confirmProcess = async () => {
