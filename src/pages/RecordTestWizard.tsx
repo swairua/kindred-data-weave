@@ -1612,6 +1612,7 @@ const RecordTestWizard = () => {
                 </div>
                 <FormCard>
                   <div className="space-y-4">
+                    {showReceptionGap(state.sampleId) && (
                     <div className="space-y-2">
                       <Label htmlFor="sample-id">Sample ID *</Label>
                       <Input
@@ -1622,7 +1623,10 @@ const RecordTestWizard = () => {
                       />
                       {sampleIdNotice}
                     </div>
+                    )}
+                    {(showReceptionGap(state.sampleDepthFrom) || showReceptionGap(state.sampleDepthTo)) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {showReceptionGap(state.sampleDepthFrom) && (
                       <div className="space-y-2">
                         <Label htmlFor="depth-from">Depth from *</Label>
                         <Input
@@ -1632,6 +1636,8 @@ const RecordTestWizard = () => {
                           placeholder="e.g. 1.5-2.0"
                         />
                       </div>
+                      )}
+                      {showReceptionGap(state.sampleDepthTo) && (
                       <div className="space-y-2">
                         <Label htmlFor="depth-to">Depth to *</Label>
                         <Input
@@ -1641,7 +1647,9 @@ const RecordTestWizard = () => {
                           placeholder="e.g. 2.0"
                         />
                       </div>
+                      )}
                     </div>
+                    )}
                     <div className="space-y-2">
                       <Label htmlFor="notes">Notes (optional)</Label>
                       <Textarea
