@@ -509,9 +509,27 @@ describe("Log consignment wizard", () => {
     expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("Received materials");
 
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    expect((screen.getByLabelText("Report No.") as HTMLInputElement).value).toMatch(/^RPT-RC-26-0418-/);
+    expect(screen.getByLabelText("Date Received")).toHaveValue("2026-10-19");
     expect(screen.getByLabelText("Client")).toHaveValue("Kenya Railways");
     fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
     expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("Which tests to be conducted");
+  });
+
+  it("fills missing generated job, reference, report, sample ID, and received date values", async () => {
+    receptionMocks.listReceptionConsignments.mockResolvedValue([
+      { ...mockConsignment(), jobNo: "", clientRef: "", receivedAt: "", samples: [{ ...mockConsignment().samples[0], labId: "" }] },
+    ]);
+    renderLogConsignment("/reception/RC-26-0418");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+
+    expect((screen.getByLabelText("Report No.") as HTMLInputElement).value).toMatch(/^RPT-RC-26-0418-/);
+    expect((screen.getByLabelText("Date Received") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(document.body).toHaveTextContent("Job 26-0418");
+    expect(document.body).toHaveTextContent("Client ref. CR-26-0418");
+    expect(document.body).toHaveTextContent("Lab IDs 26-0418/01");
   });
 
   it("reopens an existing consignment instead of starting a new one", async () => {
