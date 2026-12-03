@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import WizardStepper, { type WizardStep } from "@/components/WizardStepper";
 import FormCard from "@/components/wizard/FormCard";
-import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError } from "@/lib/api";
+import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError, listReceptionConsignments } from "@/lib/api";
+import type { ReceptionConsignmentInput, ReceptionSampleInput } from "@/lib/reception";
 import { type ApiCompressiveTestRow, type ApiProjectRow } from "@/types/api";
 import { getExpectedTestType, hasRequiredSoilSampleMetadata, isInitialTestValid, isTestAllowed, toRecordMetadata, type Material } from "@/lib/recordTestWizard";
 import { isTestEnabled } from "@/lib/testDefinitions";
@@ -150,6 +151,11 @@ const emptyState: WizardState = {
 };
 
 
+const parseDepthLabel = (label: string): { from: string; to: string } => {
+  const match = label.match(/^\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*$/);
+  return match ? { from: match[1], to: match[2] } : { from: "", to: "" };
+};
+
 const filterProjectsByTestType = (projects: ApiProjectRow[], testKey: string | null): ApiProjectRow[] => {
   if (!testKey) return projects;
   return projects.filter(p => p.test_type === testKey);
@@ -170,6 +176,7 @@ const RecordTestWizard = () => {
   // Reception handoff: /record?material=concrete&test=compressive&labId=26-0418/01
   // pre-fills the sample id so the test stays linked to the logged sample.
   const labIdFromParam = searchParams.get("labId") || searchParams.get("labRef");
+  const rcNoFromParam = searchParams.get("rcNo");
   const testData = useTestData();
   const { refreshTestDefinitions } = testData;
 
@@ -226,6 +233,32 @@ const RecordTestWizard = () => {
       return 0;
     }
   });
+  const [receptionHandoff, setReceptionHandoff] = useState<{ consignment: ReceptionConsignmentInput; sample: ReceptionSampleInput } | null>(null);
+  const fromReception = receptionHandoff !== null;
+  const showReceptionGap = (value: string) => !fromReception || value.trim() === "";
+  useEffect(() => {
+    if (!rcNoFromParam || !labIdFromParam) return;
+    let active = true;
+    listReceptionConsignments()
+      .then((rows) => {
+        if (!active) return;
+        const consignment = rows.find((row) => row.rcNo === rcNoFromParam);
+        const sample = consignment?.samples.find((row) => row.labId === labIdFromParam);
+        if (!consignment || !sample) return;
+        const depths = parseDepthLabel(sample.depthLabel);
+        setReceptionHandoff({ consignment, sample });
+        setState((prev) => ({
+          ...prev,
+          sampleDepthFrom: prev.sampleDepthFrom || depths.from,
+          sampleDepthTo: prev.sampleDepthTo || depths.to,
+          sampledSubmittedBy: consignment.deliveredBy || prev.sampledSubmittedBy,
+          sampleDateSubmitted: prev.sampleDateSubmitted || consignment.receivedAt.slice(0, 10),
+        }));
+      })
+      .catch((err) => console.error("[RecordTestWizard] Failed to load reception sample:", err));
+    return () => { active = false; };
+  }, [rcNoFromParam, labIdFromParam]);
+
   const [, setStandardPolicyLoaded] = useState(false);
   const [pendingBackwardStep, setPendingBackwardStep] = useState<number | null>(null);
   const [projects, setProjects] = useState<ApiProjectRow[]>([]);
@@ -1478,8 +1511,18 @@ const RecordTestWizard = () => {
                 <div className="text-center">
                   <h2 className="text-lg font-semibold tracking-tight">{isGradingTest ? "Particle size distribution" : "Proctor"} — sample details</h2>
                 </div>
+                {receptionHandoff && (
+                  <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+                    <span className="font-medium">{receptionHandoff.sample.labId}</span>
+                    <span className="text-muted-foreground">
+                      {` · ${[receptionHandoff.consignment.rcNo, receptionHandoff.consignment.client, receptionHandoff.sample.sampleType, receptionHandoff.sample.container].filter(Boolean).join(" · ")} · Received ${receptionHandoff.consignment.receivedAt.slice(0, 10)}`}
+                    </span>
+                  </p>
+                )}
+                {fromReception && sampleIdNotice}
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {showReceptionGap(state.sampleId) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-id`}>Sample ID *</Label>
                       <Input
@@ -1490,6 +1533,7 @@ const RecordTestWizard = () => {
                       />
                       {sampleIdNotice}
                     </div>
+                    )}
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-no`}>Sample No. *</Label>
                       <Input
@@ -1499,6 +1543,7 @@ const RecordTestWizard = () => {
                         placeholder="e.g. 1"
                       />
                     </div>
+                    {showReceptionGap(state.sampleDepthFrom) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-from`}>Sample Depth From (m) *</Label>
                       <Input
@@ -1508,6 +1553,8 @@ const RecordTestWizard = () => {
                         placeholder="e.g. 18.2"
                       />
                     </div>
+                    )}
+                    {showReceptionGap(state.sampleDepthTo) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-to`}>Sample Depth To (m) *</Label>
                       <Input
@@ -1517,6 +1564,8 @@ const RecordTestWizard = () => {
                         placeholder="e.g. 20.0"
                       />
                     </div>
+                    )}
+                    {showReceptionGap(state.sampledSubmittedBy) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sampled-submitted-by`}>Sampled &amp; Submitted by *</Label>
                       <Input
@@ -1525,6 +1574,8 @@ const RecordTestWizard = () => {
                         onChange={(e) => update("sampledSubmittedBy", e.target.value)}
                       />
                     </div>
+                    )}
+                    {showReceptionGap(state.sampleDateSubmitted) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-date-submitted`}>Date Submitted *</Label>
                       <Input
@@ -1534,6 +1585,7 @@ const RecordTestWizard = () => {
                         onChange={(e) => update("sampleDateSubmitted", e.target.value)}
                       />
                     </div>
+                    )}
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor={`${state.testKey}-date-tested`}>Date Tested *</Label>
                       <Input

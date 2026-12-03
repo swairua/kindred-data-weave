@@ -72,7 +72,7 @@ const ReceptionPage: React.FC = () => {
       toast.success(`${TEST_TYPE_LABELS[testType] || testType} processed successfully for ${consignment.rcNo}.`);
       const material = testType === "compressive" || testType === "coring" ? "concrete" : "soil";
       const labId = consignment.samples?.[0]?.labId;
-      const labParam = labId ? `&labId=${encodeURIComponent(labId)}` : "";
+      const labParam = labId ? `&labId=${encodeURIComponent(labId)}&rcNo=${encodeURIComponent(consignment.rcNo)}` : "";
       navigate(`/record?material=${material}&test=${encodeURIComponent(testType)}&projectId=${projectId}${labParam}`);
     } catch (error) {
       toast.error(`Failed to process ${TEST_TYPE_LABELS[testType] || testType}: ${error.message || "Unknown error"}`);
