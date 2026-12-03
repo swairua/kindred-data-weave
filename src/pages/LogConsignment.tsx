@@ -118,14 +118,6 @@ const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] 
   return [];
 };
 
-/** Existing consignments resume at the first step that still needs data. */
-const firstIncompleteStep = (draft: ReceptionConsignmentInput): number => {
-  for (const step of [1, 2, 3]) {
-    if (validateStep(step, draft).length > 0) return step;
-  }
-  return 4;
-};
-
 /**
  * Older saved consignments predate step 1, so their material chips are absent.
  * Infer them from sample types / requested tests rather than asking again; a
@@ -194,7 +186,7 @@ const LogConsignment = () => {
                   processedProjects: [],
                 });
                 setDraft(reopened);
-                setCurrentStep(firstIncompleteStep(reopened));
+                setCurrentStep(1);
               }
             } else {
               toast.info("This consignment has already been processed");
@@ -205,7 +197,7 @@ const LogConsignment = () => {
           if (match) {
             const prepared = prepareExistingConsignment(match);
             setDraft(prepared);
-            setCurrentStep(firstIncompleteStep(prepared));
+            setCurrentStep(1);
           }
         } else {
           const fresh = emptyReceptionConsignment(nextRcNo(rows.map((r) => r.rcNo)));

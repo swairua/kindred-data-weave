@@ -497,19 +497,21 @@ describe("Log consignment wizard", () => {
     receptionMocks.readRecord.mockRejectedValueOnce(new Error("Record not found"));
     renderLogConsignment("/reception/RC-26-0418");
 
-    await waitFor(() => expect(screen.getByLabelText("Client")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText("Client")).toHaveValue("Kenya Railways"));
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("Received materials");
     expect(screen.getByTestId("current-location")).toHaveTextContent("/reception/RC-26-0418");
   });
 
-  it("prefills materials and resumes at the first incomplete step for an older consignment", async () => {
+  it("opens an older complete consignment at stage one with its materials and details preserved", async () => {
     renderLogConsignment("/reception/RC-26-0418");
 
-    await waitFor(() =>
-      expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Which tests to be conducted"),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-pressed", "true"));
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("Received materials");
 
-    fireEvent.click(screen.getByRole("button", { name: "Received materials" }));
-    expect(screen.getByRole("button", { name: "Soil" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    expect(screen.getByLabelText("Client")).toHaveValue("Kenya Railways");
+    fireEvent.click(screen.getByRole("button", { name: /Which tests to be conducted/ }));
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("Which tests to be conducted");
   });
 
   it("reopens an existing consignment instead of starting a new one", async () => {
