@@ -16,9 +16,10 @@ import {
   RECEPTION_STATUS_LABELS,
   consignmentMaterial,
   cubeDueDates,
-  getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
+  isReceptionFullyProcessed,
   isSampleOnHold,
+  pendingReceptionPairs,
   receptionTestCodeToTestType,
   sampleTypeTag,
   type ReceptionConsignmentInput,
@@ -62,18 +63,16 @@ const Reception = () => {
   const [processing, setProcessing] = useState<string | null>(null);
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [selectedForProcess, setSelectedForProcess] = useState<ReceptionConsignmentInput & { project_id?: number | null } | null>(null);
-  const [selectedTestType, setSelectedTestType] = useState<string>("");
   const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
   const [projectsById, setProjectsById] = useState<Record<number, ApiProjectRow>>({});
   const [showProcessed, setShowProcessed] = useState(false);
 
   const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     e.stopPropagation();
-    if (consignment.projectId || consignment.project_id || consignment.processedAt) {
+    if (isReceptionFullyProcessed(consignment)) {
       toast.info("Already processed to project");
       return;
     }
-    const recommended = getPrimaryTestTypeFromConsignment(consignment);
     const overrides: Record<string, string> = {};
     for (const sample of consignment.samples || []) {
       for (const code of sample.tests || []) {
@@ -83,16 +82,15 @@ const Reception = () => {
     }
     setSampleTypeOverrides(overrides);
     setSelectedForProcess(consignment);
-    setSelectedTestType(recommended);
     setProcessDialogOpen(true);
   };
 
-  const confirmProcess = async () => {
+  const processTestType = async (testType: string) => {
     if (!selectedForProcess) return;
     setProcessing(selectedForProcess.rcNo);
     try {
-      const res = await processReceptionToProject(selectedForProcess, selectedTestType, undefined, sampleTypeOverrides);
-      toast.success(`Created project #${res.projectId} from ${selectedForProcess.rcNo}`);
+      const res = await processReceptionToProject(selectedForProcess, testType, undefined, sampleTypeOverrides);
+      toast.success(`Created ${testType} project #${res.projectId} from ${selectedForProcess.rcNo}`);
       try {
         const rows = await listReceptionConsignments();
         setConsignments(rows);
@@ -101,14 +99,23 @@ const Reception = () => {
         setLoadError(refreshError instanceof Error ? refreshError.message : 'Could not reload consignments');
       }
       setProcessDialogOpen(false);
-      const material = selectedTestType === "compressive" || selectedTestType === "coring" ? "concrete" : "soil";
-      navigate(`/record?${new URLSearchParams({ material, test: selectedTestType, projectId: String(res.projectId) }).toString()}`);
+      const material = testType === "compressive" || testType === "coring" ? "concrete" : "soil";
+      navigate(`/record?${new URLSearchParams({ material, test: testType, projectId: String(res.projectId) }).toString()}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to process reception");
     } finally {
       setProcessing(null);
     }
   };
+
+  const linkedProjectsOf = (c: ReceptionConsignmentInput & { project_id?: number | null }) => {
+    if (c.processedProjects?.length) return c.processedProjects.map((p) => ({ projectId: p.projectId, testType: p.testType }));
+    const legacyId = c.projectId ?? c.project_id;
+    return legacyId ? [{ projectId: legacyId, testType: "" }] : [];
+  };
+
+  const canProcess = (c: ReceptionConsignmentInput) =>
+    (c.status === "logged" || c.status === "on-hold" || c.status === "in-testing") && pendingReceptionPairs(c).length > 0;
 
   const handleProcessToProject = async (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     openProcessDialog(e, consignment);
@@ -259,15 +266,10 @@ const Reception = () => {
     navigate(`/record?${params.toString()}`);
   };
 
-  const mappedTestTypes = new Set(
-    (selectedForProcess?.samples || [])
-      .flatMap((sample) =>
-        (sample.tests || []).map(
-          (code) => sampleTypeOverrides[`${sample.labId}:${code}`] || receptionTestCodeToTestType(code),
-        ),
-      )
-      .filter((type): type is string => Boolean(type)),
-  );
+  const pendingPairs = selectedForProcess ? pendingReceptionPairs(selectedForProcess, sampleTypeOverrides) : [];
+  const pendingTypeCounts = [
+    ...pendingPairs.reduce((counts, pair) => counts.set(pair.testType, (counts.get(pair.testType) ?? 0) + 1), new Map<string, number>()),
+  ];
 
   return (
     <>
@@ -421,7 +423,7 @@ const Reception = () => {
                             key={consignment.rcNo}
                             className="cursor-pointer border-b transition-colors hover:bg-muted/40"
                             onClick={(e) => {
-                              if (!consignment.projectId && !consignment.project_id && (consignment.status === "logged" || consignment.status === "on-hold" || consignment.status === "in-testing")) {
+                              if (canProcess(consignment)) {
                                 handleProcessToProject(e, consignment);
                               } else {
                                 navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
@@ -439,12 +441,10 @@ const Reception = () => {
                             <td className="px-4 py-3">
                               <p className="font-medium">{consignment.client || "—"}</p>
                               <p className="text-xs text-muted-foreground">{consignment.project || "—"}</p>
-                              {(() => {
-                                const projectId = consignment.projectId ?? consignment.project_id;
-                                if (!projectId) return null;
+                              {linkedProjectsOf(consignment).map(({ projectId, testType }) => {
                                 const project = projectsById[projectId];
                                 return (
-                                  <div className="mt-1 text-xs">
+                                  <div key={projectId} className="mt-1 text-xs">
                                     <button
                                       type="button"
                                       className="font-medium text-[#0f6b5c] hover:underline"
@@ -455,14 +455,12 @@ const Reception = () => {
                                     >
                                       {project?.name || `Project #${projectId}`}
                                     </button>
-                                    {project && (
-                                      <p className="text-muted-foreground">
-                                        {[project.test_type, project.standard, project.client_name].filter(Boolean).join(" · ") || "—"}
-                                      </p>
-                                    )}
+                                    <p className="text-muted-foreground">
+                                      {[testType || project?.test_type, project?.standard, project?.client_name].filter(Boolean).join(" · ") || "—"}
+                                    </p>
                                   </div>
                                 );
-                              })()}
+                              })}
                             </td>
                             <td className="px-4 py-3 text-xs">{consignmentMaterial(consignment)}</td>
                             <td className="px-4 py-3 text-xs">
@@ -497,17 +495,12 @@ const Reception = () => {
                                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                                 {RECEPTION_STATUS_LABELS[consignment.status]}
                               </span>
-                              {(consignment.projectId || consignment.project_id) && (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  Project #{consignment.projectId || consignment.project_id}
-                                </p>
-                              )}
                               {held.length > 0 && (
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {held.length} sample{held.length === 1 ? "" : "s"} held (seal broken)
                                 </p>
                               )}
-                              {!consignment.projectId && !consignment.project_id && (consignment.status === "logged" || consignment.status === "on-hold" || consignment.status === "in-testing") && (
+                              {canProcess(consignment) && (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -616,7 +609,7 @@ const Reception = () => {
           <DialogHeader>
             <DialogTitle>Process reception to project</DialogTitle>
             <DialogDescription>
-              {selectedForProcess ? `Convert ${selectedForProcess.rcNo} (${selectedForProcess.client}) to a project.` : ""}
+              {selectedForProcess ? `Create one project per test type for ${selectedForProcess.rcNo} (${selectedForProcess.client}).` : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -631,23 +624,28 @@ const Reception = () => {
                     {(selectedForProcess?.samples || []).flatMap((sample) =>
                       (sample.tests || []).map((code) => {
                         const key = `${sample.labId}:${code}`;
+                        const doneBy = selectedForProcess?.processedProjects?.find((p) => p.pairKeys.includes(key));
                         return (
                           <tr key={key} className="border-t">
                             <td className="p-2 font-mono">{sample.labId}</td>
                             <td className="p-2">{sample.clientMark || "—"}</td>
                             <td className="p-2">{code}</td>
                             <td className="p-1">
-                              <Select
-                                value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
-                                onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
-                              >
-                                <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                  {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
-                                    <SelectItem key={type} value={type}>{type}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                              {doneBy ? (
+                                <span className="px-2 text-xs">{doneBy.testType} · Project #{doneBy.projectId}</span>
+                              ) : (
+                                <Select
+                                  value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
+                                  onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
+                                >
+                                  <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
+                                      <SelectItem key={type} value={type}>{type}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              )}
                             </td>
                           </tr >
                         )
@@ -660,36 +658,24 @@ const Reception = () => {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">Each mapped row becomes a sample record in the new project.</p>
-              {mappedTestTypes.size > 1 && (
-                <p role="alert" className="rounded border border-amber-300/60 bg-amber-50/70 px-2 py-1.5 text-xs text-amber-800">
-                  These rows use {mappedTestTypes.size} test types ({[...mappedTestTypes].join(", ")}). The project will have one project type, so check the selection below.
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">Rows marked with a project are already processed.</p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-type">Project type</Label>
-              <Select value={selectedTestType} onValueChange={setSelectedTestType}>
-                <SelectTrigger id="project-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="compressive">Compressive (Concrete)</SelectItem>
-                  <SelectItem value="coring">Coring (Concrete cores)</SelectItem>
-                  <SelectItem value="atterberg">Atterberg (Soil classification)</SelectItem>
-                  <SelectItem value="grading">Grading/Particle size</SelectItem>
-                  <SelectItem value="proctor">Proctor/Compaction</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Recommended based on test codes. You can change this if the classification is incorrect.
-              </p>
-            </div >
+              <p className="font-medium">Create a project per test type</p>
+              {pendingTypeCounts.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Every test on this reception is already processed.</p>
+              ) : pendingTypeCounts.map(([type, count]) => (
+                <div key={type} className="flex items-center justify-between gap-3 rounded border px-3 py-2">
+                  <span className="text-sm">{type} · {count} test{count === 1 ? "" : "s"}</span>
+                  <Button size="sm" onClick={() => processTestType(type)} disabled={processing === selectedForProcess?.rcNo}>
+                    {processing === selectedForProcess?.rcNo ? "Processing..." : `Create ${type} project`}
+                  </Button>
+                </div>
+              ))}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setProcessDialogOpen(false)}>Cancel</Button>
-            <Button onClick={confirmProcess} disabled={processing === selectedForProcess?.rcNo}>
-              {processing === selectedForProcess?.rcNo ? "Processing..." : "Create project"}
-            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

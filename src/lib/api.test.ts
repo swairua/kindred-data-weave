@@ -305,4 +305,41 @@ describe("processReceptionToProject", () => {
       expect(payload.project.records[0].sampleNumber).toBe(payload.project.records[0].id);
     }
   });
+
+  it("creates one project per test type with only that type's record IDs", async () => {
+    let nextId = 200;
+    fetchMock.mockImplementation(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      const action = url.searchParams.get("action");
+      if (action === "read") return response(200, { data: { id: 1, default_standard: null, active_standards: null } });
+      if (action === "list") return response(200, { data: [] });
+      if (action === "create") return response(200, { data: { id: nextId++ }, last_saved_at: "2026-11-27 10:00:00" });
+      return response(200, { data: {} });
+    });
+
+    const consignment = emptyReceptionConsignment("RC-TYPES-1");
+    consignment.samples = [
+      { ...emptyReceptionSample("26-0420/01"), tests: ["ATT"] },
+      { ...emptyReceptionSample("26-0420/02"), tests: ["MC"] },
+    ];
+
+    const atterberg = await processReceptionToProject(consignment, "atterberg");
+    expect(atterberg.testResultIds["26-0420/01"].atterberg).toBeGreaterThan(0);
+    expect(atterberg.testResultIds["26-0420/02"]).toBeUndefined();
+
+    const withFirst = {
+      ...consignment,
+      processedProjects: [{
+        testType: "atterberg",
+        projectId: atterberg.projectId,
+        processedAt: "2026-11-27T10:00:00.000Z",
+        pairKeys: ["26-0420/01:ATT"],
+        resultIds: { "26-0420/01:ATT": atterberg.testResultIds["26-0420/01"].atterberg },
+      }],
+    };
+    const proctor = await processReceptionToProject(withFirst, "proctor");
+    expect(proctor.projectId).not.toBe(atterberg.projectId);
+    expect(proctor.testResultIds["26-0420/02"].proctor).toBeGreaterThan(0);
+    expect(proctor.testResultIds["26-0420/01"]).toBeUndefined();
+  });
 });

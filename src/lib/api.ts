@@ -1,5 +1,5 @@
 import type { ReceptionConsignmentInput, ReceptionFieldArea, ReceptionFieldDefinition, ReceptionPhoto } from "@/lib/reception";
-import { cleanReceivedMaterials, consignmentIsOnHold, deriveReceivedMaterials, getPrimaryTestTypeFromConsignment, getTestTypesFromConsignment, receptionTestCodeToTestType, type ReceptionSampleInput } from "@/lib/reception";
+import { cleanReceivedMaterials, consignmentIsOnHold, deriveReceivedMaterials, getPrimaryTestTypeFromConsignment, getTestTypesFromConsignment, isReceptionFullyProcessed, pendingReceptionPairs, receptionPairKey, type ReceptionSampleInput } from "@/lib/reception";
 import { emitReceptionLoad } from "@/lib/receptionEvents";
 import { type ApiCompressiveTestRow, type ApiTestDefinitionRow } from "@/types/api";
 import { emitAuthLost } from "@/lib/authEvents";
@@ -731,7 +731,7 @@ export const listAllRecords = async <T>(
 /** Reception consignments persist server-side once the table ships, localStorage until then. */
 const RECEPTION_STORAGE_KEY = "cransfield_reception_consignments_v1";
 
-type ConsignmentLegacyFields = { project_id?: number | null; processed_at?: string | null; _compressiveTestId?: number };
+type ConsignmentLegacyFields = { project_id?: number | null; processed_at?: string | null };
 
 export const listReceptionConsignments = async (): Promise<ReceptionConsignmentInput[]> => {
   try {
@@ -1302,12 +1302,16 @@ export const processReceptionToProject = async (
   testResultIds: Record<string, Record<string, number>>;
 }> => {
   if (!consignment) throw new Error("No consignment provided");
-  const legacy = consignment as ReceptionConsignmentInput & ConsignmentLegacyFields;
-  if (consignment.projectId || legacy.project_id || consignment.processedAt || legacy.processed_at) {
+  if (isReceptionFullyProcessed(consignment)) {
     throw new Error("This consignment has already been processed into a project");
   }
+  const pending = pendingReceptionPairs(consignment, sampleTypeOverrides);
 
-  const testType = overrideTestType || getPrimaryTestTypeFromConsignment(consignment);
+  const testType = overrideTestType || pending[0]?.testType || getPrimaryTestTypeFromConsignment(consignment);
+  const pairs = testType === "coring" ? pending : pending.filter((pair) => pair.testType === testType);
+  if (pairs.length === 0 && pending.length > 0) {
+    throw new Error(`No samples on this consignment are mapped to ${testType}`);
+  }
   const policy = await fetchStandardPolicy().catch(() => ({}));
   const standard = resolveStandard(familyForTestKey(testType) ?? "atterberg", consignment.methodSet, policy.defaultStandard).label;
   const projectPayload: Record<string, unknown> = {
@@ -1337,17 +1341,11 @@ export const processReceptionToProject = async (
     // Every sample×test pair becomes a real test_results row carrying a sample record
     // in its payload, so multi-sample consignments auto-map into the new project.
     const testResultIds: Record<string, Record<string, number>> = {};
-    const pairs: Array<{ sample: ReceptionSampleInput; code: string; type: string }> = [];
-    for (const sample of consignment.samples || []) {
-      for (const code of sample.tests || []) {
-        const key = `${sample.labId}:${code}`;
-        const type = sampleTypeOverrides?.[key] || receptionTestCodeToTestType(code);
-        if (type) pairs.push({ sample, code, type });
-      }
-    }
-    if (pairs.length === 0 && testType && consignment.samples?.[0]) {
-      pairs.push({ sample: consignment.samples[0], code: "DEFAULT", type: testType });
-    }
+    const resultIds: Record<string, number> = {};
+    const recordPairs = pairs.length === 0 && consignment.samples?.[0]
+      ? [{ key: receptionPairKey(consignment.samples[0].labId, "DEFAULT"), sample: consignment.samples[0], type: testType }]
+      : pairs.map((pair) => ({ key: pair.key, sample: pair.sample, type: pair.testType }));
+    let compressiveTestId: number | undefined;
 
     const sampleRecord = (sample: ReceptionSampleInput) => ({
       id: sample.labId,
@@ -1367,7 +1365,7 @@ export const processReceptionToProject = async (
 
     const categoryOfType = (type: string): "concrete" | "soil" => (type === "compressive" ? "concrete" : "soil");
 
-    for (const { sample, type } of pairs) {
+    for (const { key, sample, type } of recordPairs) {
       const tr = await createRecord<{ id: number }>("test_results", {
         project_id: projectId,
         test_key: type,
@@ -1395,6 +1393,7 @@ export const processReceptionToProject = async (
       if (!id) throw new Error(`Failed to create ${type} result for sample ${sample.labId}`);
       createdResultIds.push(id);
       (testResultIds[sample.labId] ??= {})[type] = id;
+      resultIds[key] = id;
     }
 
     if (testType === "coring" && coringRecord) {
@@ -1411,9 +1410,10 @@ export const processReceptionToProject = async (
       if (!id) throw new Error("Failed to create coring result");
       createdResultIds.push(id);
       (testResultIds["coring"] ??= {})["coring"] = id;
+      resultIds["coring"] = id;
     }
 
-    if (pairs.some((pair) => pair.type === "compressive")) {
+    if (recordPairs.some((pair) => pair.type === "compressive")) {
       const locations = Array.from(new Set(
         (consignment.samples || []).map((sample) => sample.location?.trim()).filter((location): location is string => !!location),
       ));
@@ -1425,15 +1425,29 @@ export const processReceptionToProject = async (
         section: locations.length > 0 ? locations.join(", ") : consignment.project || "",
         status: "not-started",
       });
-      legacy._compressiveTestId = ct.data?.id;
+      compressiveTestId = ct.data?.id;
     }
 
+    const processedAt = new Date().toISOString();
+    const processedProjects = [
+      ...(consignment.processedProjects ?? []),
+      {
+        testType,
+        projectId,
+        processedAt,
+        pairKeys: recordPairs.map((pair) => pair.key),
+        resultIds,
+        compressiveTestId,
+      },
+    ];
+    const remaining = pendingReceptionPairs({ ...consignment, processedProjects }, sampleTypeOverrides).length;
     const processedConsignment: ReceptionConsignmentInput = {
       ...consignment,
       projectId,
-      projectIds: [projectId],
-      status: "processed",
-      processedAt: new Date().toISOString(),
+      projectIds: processedProjects.map((p) => p.projectId),
+      processedProjects,
+      status: remaining === 0 ? "processed" : consignment.status,
+      processedAt: remaining === 0 ? processedAt : null,
     };
     await saveReceptionConsignment(processedConsignment);
     return { projectId, testResultIds };
