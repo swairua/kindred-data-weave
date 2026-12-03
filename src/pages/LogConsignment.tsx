@@ -80,6 +80,7 @@ const validateConsignment = (draft: ReceptionConsignmentInput): string[] => {
   const errors: string[] = [];
   if (!cleanReceivedMaterials(draft.receivedMaterials).length) errors.push("Select at least one material received.");
   if (!draft.client.trim()) errors.push("Client is required.");
+  if (!draft.project.trim()) errors.push("Project is required.");
   if (!draft.jobNo.trim()) errors.push("Job / project is required.");
   if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
   if (!draft.receivedBy.trim()) errors.push("Received by is required.");
@@ -100,6 +101,7 @@ const validateStep = (step: number, draft: ReceptionConsignmentInput): string[] 
   if (step === 2) {
     const errors: string[] = [];
     if (!draft.client.trim()) errors.push("Client is required.");
+    if (!draft.project.trim()) errors.push("Project is required.");
     if (!draft.jobNo.trim()) errors.push("Job / project is required.");
     if (!draft.deliveredBy.trim()) errors.push("Delivered by is required.");
     return errors;
@@ -432,7 +434,7 @@ const LogConsignment = () => {
       const missingSample = prepared.samples.length === 0 || prepared.samples.some(
         (sample) => !sample.labId.trim() || !sample.clientMark.trim(),
       );
-      const missingConsignment = !prepared.client.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
+      const missingConsignment = !prepared.client.trim() || !prepared.project.trim() || !prepared.jobNo.trim() || !prepared.deliveredBy.trim();
       setCurrentStep(
         !cleanReceivedMaterials(prepared.receivedMaterials).length ? 1 : missingConsignment ? 2 : missingSample ? 3 : 4,
       );
@@ -604,6 +606,8 @@ const LogConsignment = () => {
                       value={draft.project}
                       onChange={(e) => patchDraft({ project: e.target.value })}
                       placeholder="KUMIP Line 1"
+                      aria-invalid={errors.length > 0 && !draft.project.trim()}
+                      className={errors.length > 0 && !draft.project.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
                     />
                   </div>
                   <div className="space-y-1.5 w-full lg:w-1/3">

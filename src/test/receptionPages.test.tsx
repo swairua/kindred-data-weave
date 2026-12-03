@@ -261,6 +261,20 @@ describe("Log consignment wizard", () => {
     await waitFor(() => expect(screen.getByLabelText("Client")).toHaveFocus());
   });
 
+  it("blocks step two when Project is cleared and focuses the missing field", async () => {
+    renderLogConsignment("/reception/RC-26-0418");
+
+    await findConsignmentHeader("RC-26-0418");
+    fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByLabelText("Project")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Project is required.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Project")).toHaveFocus());
+    expect(screen.getByRole("button", { name: /Client, project/ })).toHaveAttribute("aria-current", "step");
+  });
+
   it("blocks step three and highlights missing sample details", async () => {
     renderLogConsignment();
 
@@ -268,6 +282,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -305,6 +320,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     expect(screen.queryByText("Summary")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "3 · Sample details and due dates" })).not.toBeInTheDocument();
@@ -328,6 +344,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Concrete cubes" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.click(screen.getAllByRole("combobox")[0]);
@@ -361,6 +378,7 @@ describe("Log consignment wizard", () => {
     expect(screen.getByRole("button", { name: "Reinforcement bar" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.click(screen.getAllByRole("combobox")[0]);
@@ -391,6 +409,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
@@ -405,6 +424,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
@@ -437,6 +457,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
@@ -464,6 +485,7 @@ describe("Log consignment wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soil" }));
     fireEvent.click(screen.getByRole("button", { name: /Client, project/ }));
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
     fireEvent.click(screen.getByRole("button", { name: /Sample details & due dates/ }));
     fireEvent.change(screen.getByPlaceholderText("BH07-D1"), { target: { value: "BH07-D1" } });
@@ -489,6 +511,7 @@ describe("Log consignment wizard", () => {
     expect(screen.getByRole("button", { name: "Add consignment photos" })).toBeInTheDocument();
     // Step navigation is validation-gated; step 2 needs client + delivered by.
     fireEvent.change(screen.getByLabelText("Client"), { target: { value: "Kenya Railways" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "KUMIP Line 1" } });
     fireEvent.change(screen.getByLabelText("Delivered by"), { target: { value: "Joel Wairua" } });
 
     const addCustomInput = (area: string) => {
