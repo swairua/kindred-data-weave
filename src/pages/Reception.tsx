@@ -55,7 +55,7 @@ type ConsignmentFilter = "open" | "to-log" | "on-hold" | "processed" | "all";
 const Reception = () => {
   const navigate = useNavigate();
 
-  const [consignments, setConsignments] = useState<ReceptionConsignmentInput & { project_id?: number | null }[]>([]);
+  const [consignments, setConsignments] = useState<(ReceptionConsignmentInput & { project_id?: number | null })[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ConsignmentFilter>("open");
@@ -65,6 +65,7 @@ const Reception = () => {
   const [selectedTestType, setSelectedTestType] = useState<string>("");
   const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
   const [projectsById, setProjectsById] = useState<Record<number, ApiProjectRow>>({});
+  const [showProcessed, setShowProcessed] = useState(false);
 
   const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     e.stopPropagation();
@@ -187,6 +188,11 @@ const Reception = () => {
     if (filter === "processed") return searched.filter((c) => c.status === "processed");
     return searched.filter(isOpen);
   }, [searched, filter]);
+
+  const accordionRows = useMemo(
+    () => (filter === "open" ? searched.filter((c) => c.status === "processed") : []),
+    [searched, filter],
+  );
 
   /** Samples held across every consignment, for the "on hold" rail. */
   const heldSamples = useMemo(
