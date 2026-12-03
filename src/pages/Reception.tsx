@@ -183,7 +183,19 @@ const ReceptionPage: React.FC = () => {
           });
 
           return (
-            <Card key={consignment.rcNo} className="shadow-md">
+            <Card
+              key={consignment.rcNo}
+              className="shadow-md cursor-pointer transition-shadow hover:shadow-lg"
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
+                }
+              }}
+            >
               <CardHeader className="flex justify-between items-center">
                 <CardTitle className="text-xl">
                   {consignment.rcNo} - {consignmentMaterial(consignment)}
@@ -239,9 +251,12 @@ const ReceptionPage: React.FC = () => {
                           <div className="flex items-center justify-between mt-2">
                             <span className="text-xs text-gray-500">{tp.progress}% complete</span>
                             {!tp.processed && tp.pendingPairs.length > 0 && !tp.isProcessing && (
-                              <Button 
+                              <Button
                                 size="sm"
-                                onClick={() => handleProcessToProject(consignment, tp.testType)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleProcessToProject(consignment, tp.testType);
+                                }}
                                 disabled={tp.isProcessing}
                                 className="gap-1"
                               >
@@ -282,7 +297,10 @@ const ReceptionPage: React.FC = () => {
                 {testTypeProgress.length > 1 && !consignment.projectId && (
                   <Button 
                     variant="default"
-                    onClick={() => handleProcessAllTestTypes(consignment)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleProcessAllTestTypes(consignment);
+                    }}
                     disabled={testTypeProgress.some(tp => tp.isProcessing)}
                     className="w-full mt-3"
                   >
@@ -303,7 +321,10 @@ const ReceptionPage: React.FC = () => {
                 {/* Log Consignment Link */}
                 <Button 
                   variant="outline" 
-                  onClick={() => navigate(`/log-consignment/${consignment.rcNo}`)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
+                  }}
                   className="w-full mt-3"
                 >
                   View/Log Consignment
