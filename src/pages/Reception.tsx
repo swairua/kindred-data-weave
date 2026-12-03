@@ -144,7 +144,7 @@ const ReceptionPage: React.FC = () => {
     <div className="p-8">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-xl font-bold">Sample Reception Dashboard</h1>
-        <Button onClick={() => navigate("/reception/new")} className="gap-2">
+        <Button onClick={() => navigate("/reception/new")} className="ml-auto gap-2">
           <Plus className="h-4 w-4" />
           Log new consignment
         </Button>
@@ -196,6 +196,7 @@ const ReceptionPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            className="ml-auto"
             aria-pressed={showProcessed}
             onClick={() => {
               setShowProcessed((visible) => !visible);
