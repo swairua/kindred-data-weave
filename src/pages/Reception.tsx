@@ -194,6 +194,11 @@ const Reception = () => {
     [searched, filter],
   );
 
+  const rowsToRender = useMemo(
+    () => (showProcessed ? [...visible, ...accordionRows] : visible),
+    [visible, accordionRows, showProcessed],
+  );
+
   /** Samples held across every consignment, for the "on hold" rail. */
   const heldSamples = useMemo(
     () =>
@@ -369,7 +374,19 @@ const Reception = () => {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              {visible.length === 0 ? (
+              {accordionRows.length > 0 && (
+                <div className="border-b px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowProcessed((v) => !v)}
+                    className="text-xs font-medium text-[#0f6b5c] hover:underline"
+                    aria-expanded={showProcessed}
+                  >
+                    {showProcessed ? "Hide" : "Show"} processed receptions · {accordionRows.length}
+                  </button>
+                </div>
+              )}
+              {rowsToRender.length === 0 ? (
                 <p className="px-6 py-12 text-center text-sm text-muted-foreground">
                   No consignments yet — use “Log consignment” to receive the first one.
                 </p>
@@ -387,7 +404,7 @@ const Reception = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {visible.map((consignment) => {
+                      {rowsToRender.map((consignment) => {
                         const held = consignment.samples.filter((s) => isSampleOnHold(s.condition));
                         return (
                           <tr
