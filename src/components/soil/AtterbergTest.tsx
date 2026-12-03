@@ -825,6 +825,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   // Declared here rather than further down so the hydration effect below can read
   // ?resultId= without relying on declaration order inside a closure.
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (lastLoadedLookupRef.current === lookupCacheKey) return;
@@ -1344,6 +1345,24 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
     [updateTest],
   );
 
+  const buildExportPayload = useCallback((): AtterbergExportPayload => {
+    return {
+      exportDate: new Date().toISOString(),
+      version: "3.0",
+      project: {
+        title: project.projectName || "Atterberg Limits Testing",
+        projectName: project.projectName || projectState.projectName,
+        clientName: project.clientName || projectState.clientName,
+        standard: project.standard,
+        date: project.date,
+        labOrganization: projectState.labOrganization,
+        dateReported: projectState.dateReported,
+        checkedBy: projectState.checkedBy,
+        records: persistedState.records,
+      },
+    };
+  }, [persistedState.records, project.clientName, project.date, project.projectName, project.standard, projectState.clientName, projectState.projectName, projectState.labOrganization, projectState.dateReported, projectState.checkedBy]);
+
   const handleSave = useCallback(async () => {
     const duplicateSampleId = findDuplicateSampleIdInList(persistedState.records.map((record) => record.label));
     if (duplicateSampleId) {
@@ -1607,8 +1626,6 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
     }
   }, [handleSave, saveStatus]);
 
-  const navigate = useNavigate();
-
   const handleFinalSave = useCallback(async () => {
     // For final save, clear any pending debounced save and execute immediately
     if (saveDebounceTimeoutRef.current) {
@@ -1644,24 +1661,6 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   const handleStartRecording = useCallback(() => {
     navigate("/record?material=soil&test=atterberg");
   }, [navigate]);
-
-  const buildExportPayload = useCallback((): AtterbergExportPayload => {
-    return {
-      exportDate: new Date().toISOString(),
-      version: "3.0",
-      project: {
-        title: project.projectName || "Atterberg Limits Testing",
-        projectName: project.projectName || projectState.projectName,
-        clientName: project.clientName || projectState.clientName,
-        standard: project.standard,
-        date: project.date,
-        labOrganization: projectState.labOrganization,
-        dateReported: projectState.dateReported,
-        checkedBy: projectState.checkedBy,
-        records: persistedState.records,
-      },
-    };
-  }, [persistedState.records, project.clientName, project.date, project.projectName, project.standard, projectState.clientName, projectState.projectName, projectState.labOrganization, projectState.dateReported, projectState.checkedBy]);
 
   // Helper functions for chart capture and export (defined before usage)
 

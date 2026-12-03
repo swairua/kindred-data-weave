@@ -171,10 +171,11 @@ const RecordTestWizard = () => {
   // pre-fills the sample id so the test stays linked to the logged sample.
   const labIdFromParam = searchParams.get("labId") || searchParams.get("labRef");
   const testData = useTestData();
+  const { refreshTestDefinitions } = testData;
 
   useEffect(() => {
-    void testData.refreshTestDefinitions();
-  }, [testData]);
+    void refreshTestDefinitions();
+  }, [refreshTestDefinitions]);
 
   const [state, setState] = useState<WizardState>(() => {
     const defaults = {
@@ -1023,9 +1024,21 @@ const RecordTestWizard = () => {
                   </div>
                   <div className="space-y-2">
                     {testData.testDefinitionsLoading ? (
-                      <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">Loading test options…</div>
+                      <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground" role="status" aria-live="polite">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                        Loading test options…
+                      </div>
                     ) : testData.testDefinitionsError ? (
-                      <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-destructive">Could not load test options: {testData.testDefinitionsError}</div>
+                      <div className="space-y-3 rounded-lg border border-border bg-card px-4 py-6 text-center text-sm">
+                        <p className="text-destructive">Could not load test options: {testData.testDefinitionsError}</p>
+                        <button
+                          type="button"
+                          onClick={() => void testData.refreshTestDefinitions()}
+                          className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                        >
+                          Retry
+                        </button>
+                      </div>
                     ) : materialOptions.length === 0 ? (
                       <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">No enabled tests are currently available.</div>
                     ) : materialOptions.map((mat) => {

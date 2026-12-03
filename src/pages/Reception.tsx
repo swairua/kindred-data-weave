@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,13 +9,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import type { ApiProjectRow } from "@/types/api";
-import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, Loader2 } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
+  consignmentIsOnHold,
   consignmentMaterial,
   cubeDueDates,
+  type ReceptionConsignmentInput,
   getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
   isReceptionFullyProcessed,
@@ -39,13 +40,20 @@ const ReceptionPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedConsignmentId, setSelectedConsignmentId] = useState<string | null>(null);
   const [processingTestType, setProcessingTestType] = useState<string | null>(null);
+  const [expandedRcNos, setExpandedRcNos] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    const unsubscribe = subscribeReceptionLoad((data) => {
-      setConsignments(data.consignments || []);
-      setLoading(false);
-    });
-    return () => unsubscribe();
+    let cancelled = false;
+    listReceptionConsignments()
+      .then((data) => {
+        if (!cancelled) setConsignments(data);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleProcessToProject = async (consignment: ReceptionConsignmentInput, testType: string) => {
@@ -97,7 +105,13 @@ const ReceptionPage: React.FC = () => {
 
   return (
     <div className="p-8">
-      <h1 className="text-3xl font-bold mb-6">Sample Reception Dashboard</h1>
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold">Sample Reception Dashboard</h1>
+        <Button onClick={() => navigate("/reception/new")} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Log new consignment
+        </Button>
+      </div>
 
       <Card className="mb-8 shadow-lg border-l-4 border-blue-500">
         <CardHeader>
@@ -141,6 +155,7 @@ const ReceptionPage: React.FC = () => {
           const testTypes = getTestTypesFromConsignment(consignment);
           const processedProjects = consignment.processedProjects || [];
           const pending = pendingReceptionPairs(consignment);
+          const isExpanded = expandedRcNos.has(consignment.rcNo);
           
           // Group pending pairs by test type
           const pendingByType = new Map<string, typeof pending>();
@@ -170,19 +185,51 @@ const ReceptionPage: React.FC = () => {
           });
 
           return (
-            <Card key={consignment.rcNo} className="shadow-md">
-              <CardHeader className="flex justify-between items-center">
+            <Card
+              key={consignment.rcNo}
+              className="shadow-md cursor-pointer transition-shadow hover:shadow-lg"
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
+                }
+              }}
+            >
+              <CardHeader className="flex flex-row justify-between items-center space-y-0">
                 <CardTitle className="text-xl">
                   {consignment.rcNo} - {consignmentMaterial(consignment)}
                 </CardTitle>
-                <span className={`px-3 py-1 text-xs font-medium rounded-full ${
-                  consignment.status === 'processed' ? 'bg-green-100 text-green-800' :
-                  consignment.status === 'on-hold' ? 'bg-red-100 text-red-800' :
-                  'bg-blue-100 text-blue-800'
-                }`}>
-                  {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className={`px-3 py-1 text-xs font-medium rounded-full ${
+                    consignment.status === 'processed' ? 'bg-green-100 text-green-800' :
+                    consignment.status === 'on-hold' ? 'bg-red-100 text-red-800' :
+                    'bg-blue-100 text-blue-800'
+                  }`}>
+                    {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={isExpanded ? 'Collapse consignment' : 'Expand consignment'}
+                    aria-expanded={isExpanded}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedRcNos((current) => {
+                        const next = new Set(current);
+                        if (next.has(consignment.rcNo)) next.delete(consignment.rcNo);
+                        else next.add(consignment.rcNo);
+                        return next;
+                      });
+                    }}
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+                  >
+                    <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
               </CardHeader>
+              {isExpanded && (
               <CardContent className="space-y-4">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Samples:</span>
@@ -226,9 +273,12 @@ const ReceptionPage: React.FC = () => {
                           <div className="flex items-center justify-between mt-2">
                             <span className="text-xs text-gray-500">{tp.progress}% complete</span>
                             {!tp.processed && tp.pendingPairs.length > 0 && !tp.isProcessing && (
-                              <Button 
+                              <Button
                                 size="sm"
-                                onClick={() => handleProcessToProject(consignment, tp.testType)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleProcessToProject(consignment, tp.testType);
+                                }}
                                 disabled={tp.isProcessing}
                                 className="gap-1"
                               >
@@ -269,7 +319,10 @@ const ReceptionPage: React.FC = () => {
                 {testTypeProgress.length > 1 && !consignment.projectId && (
                   <Button 
                     variant="default"
-                    onClick={() => handleProcessAllTestTypes(consignment)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleProcessAllTestTypes(consignment);
+                    }}
                     disabled={testTypeProgress.some(tp => tp.isProcessing)}
                     className="w-full mt-3"
                   >
@@ -290,12 +343,16 @@ const ReceptionPage: React.FC = () => {
                 {/* Log Consignment Link */}
                 <Button 
                   variant="outline" 
-                  onClick={() => navigate(`/log-consignment/${consignment.rcNo}`)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
+                  }}
                   className="w-full mt-3"
                 >
                   View/Log Consignment
                 </Button>
               </CardContent>
+              )}
             </Card>
           );
         })}

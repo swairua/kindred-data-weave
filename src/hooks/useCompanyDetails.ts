@@ -21,7 +21,11 @@ const load = (force = false): Promise<CompanyDetails> => {
       cachedAt = Date.now();
       return value;
     })
-    .catch(() => cached ?? FALLBACK_COMPANY_DETAILS)
+    .catch(() => {
+      cached = cached ?? FALLBACK_COMPANY_DETAILS;
+      cachedAt = Date.now();
+      return cached;
+    })
     .finally(() => {
       inFlight = null;
     });
