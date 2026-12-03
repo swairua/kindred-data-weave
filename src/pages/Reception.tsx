@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { listReceptionConsignments, processReceptionToProject } from "@/lib/api";
+import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
+import type { ApiProjectRow } from "@/types/api";
 import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import { toast } from "sonner";
 import { AlertTriangle, CalendarClock, Plus, Search } from "lucide-react";
@@ -63,6 +64,7 @@ const Reception = () => {
   const [selectedForProcess, setSelectedForProcess] = useState<ReceptionConsignmentInput & { project_id?: number | null } | null>(null);
   const [selectedTestType, setSelectedTestType] = useState<string>("");
   const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
+  const [projectsById, setProjectsById] = useState<Record<number, ApiProjectRow>>({});
 
   const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     e.stopPropagation();
@@ -129,6 +131,13 @@ const Reception = () => {
       })
       .catch((error) => {
         setLoadError(error instanceof Error ? error.message : "Could not load consignments");
+      });
+    listRecords<ApiProjectRow>("projects", { limit: 500 })
+      .then((res) => {
+        setProjectsById(Object.fromEntries((res.data || []).map((project) => [project.id, project])));
+      })
+      .catch((error) => {
+        console.error("[Reception] could not load projects", error);
       });
   }, []);
 
@@ -397,6 +406,30 @@ const Reception = () => {
                             <td className="px-4 py-3">
                               <p className="font-medium">{consignment.client || "—"}</p>
                               <p className="text-xs text-muted-foreground">{consignment.project || "—"}</p>
+                              {(() => {
+                                const projectId = consignment.projectId ?? consignment.project_id;
+                                if (!projectId) return null;
+                                const project = projectsById[projectId];
+                                return (
+                                  <div className="mt-1 text-xs">
+                                    <button
+                                      type="button"
+                                      className="font-medium text-[#0f6b5c] hover:underline"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        navigate(`/projects/${projectId}`);
+                                      }}
+                                    >
+                                      {project?.name || `Project #${projectId}`}
+                                    </button>
+                                    {project && (
+                                      <p className="text-muted-foreground">
+                                        {[project.test_type, project.standard, project.client_name].filter(Boolean).join(" · ") || "—"}
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="px-4 py-3 text-xs">{consignmentMaterial(consignment)}</td>
                             <td className="px-4 py-3 text-xs">
