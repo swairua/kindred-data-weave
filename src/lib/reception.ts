@@ -98,6 +98,8 @@ export interface ReceptionConsignmentInput {
   processedProjects?: ReceptionProcessedProject[];
   /** When every sample×test was processed into project(s). */
   processedAt?: string | null;
+  /** Report number for the consignment. */
+  reportNo?: string;
 }
 
 export interface ReceptionProcessedProject {
@@ -239,6 +241,7 @@ export const emptyReceptionConsignment = (rcNo: string): ReceptionConsignmentInp
   customFields: [],
   transportCustomFields: [],
   photos: [],
+  reportNo: "",
 });
 
 /** Short description of a sample type, as shown under the type on the samples grid. */

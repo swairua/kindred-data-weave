@@ -442,6 +442,8 @@ const LogConsignment = () => {
             <span><span className="font-medium text-foreground">Consignment</span> {draft.rcNo}</span>
             <span><span className="font-medium text-foreground">Job</span> {draft.jobNo || "—"}</span>
             <span><span className="font-medium text-foreground">Client ref.</span> {draft.clientRef || "—"}</span>
+            <span><span className="font-medium text-foreground">Report No.</span> {draft.reportNo || "—"}</span>
+            <span><span className="font-medium text-foreground">Date Received</span> {draft.receivedAt ? draft.receivedAt.slice(0, 10).replace("T", " ") : "—"}</span>
             <span><span className="font-medium text-foreground">Received</span> {draft.receivedAt.replace("T", " ") || "—"}</span>
             <span><span className="font-medium text-foreground">Lab IDs</span> {draft.samples.map((sample) => sample.labId).filter(Boolean).join(", ") || "—"}</span>
             <span><span className="font-medium text-foreground">Tests</span> {summary.tests} selected</span>
@@ -532,6 +534,26 @@ const LogConsignment = () => {
                       placeholder="Joel Wairua (CMTC field team)"
                       aria-invalid={errors.length > 0 && !draft.deliveredBy.trim()}
                       className={errors.length > 0 && !draft.deliveredBy.trim() ? "border-destructive ring-1 ring-destructive" : undefined}
+                    />
+                  </div>
+                  <div className="space-y-1.5 w-full lg:w-1/3">
+                    <Label htmlFor="lc-report-no">Report No.</Label>
+                    <Input
+                      id="lc-report-no"
+                      value={draft.reportNo}
+                      onChange={(e) => patchDraft({ reportNo: e.target.value })}
+                      placeholder="Auto-generated on save"
+                      readOnly
+                      className="bg-muted"
+                    />
+                  </div>
+                  <div className="space-y-1.5 w-full lg:w-1/3">
+                    <Label htmlFor="lc-date-received">Date Received</Label>
+                    <Input
+                      id="lc-date-received"
+                      value={draft.receivedAt ? draft.receivedAt.slice(0, 10) : ""}
+                      readOnly
+                      className="bg-muted"
                     />
                   </div>
                   <div className="w-full space-y-1.5">

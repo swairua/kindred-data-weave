@@ -1455,6 +1455,8 @@ const createProjectFromReception = async (
         test_key: "compressive",
         date_received: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : null,
         lab_ref: consignment.rcNo,
+        client_ref: consignment.clientRef || "",
+        report_no: consignment.reportNo || consignment.rcNo || "",
         section: locations.length > 0 ? locations.join(", ") : consignment.project || "",
         status: "not-started",
       });
