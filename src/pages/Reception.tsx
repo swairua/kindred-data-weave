@@ -10,6 +10,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import { toast } from "sonner";
+import { AlertTriangle, CalendarClock, Plus, Search } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
   consignmentMaterial,
@@ -21,12 +22,6 @@ import {
   sampleTypeTag,
   type ReceptionConsignmentInput,
 } from "@/lib/reception";
-import { AlertTriangle, CalendarClock, Plus, Search } from "lucide-react";
-
-type ConsignmentFilter = "open" | "to-log" | "on-hold" | "all";
-
-/** Consignment as held in the page; the stored row may still carry the snake_case project link. */
-type ReceptionConsignmentRow = ReceptionConsignmentInput & { project_id?: number | null };
 
 /** Formats an ISO timestamp as "Today 09:58" / "Fri 16 Oct", like the dashboard. */
 const formatReceived = (value: string): string => {
@@ -57,17 +52,17 @@ const STATUS_STYLES: Record<ReceptionConsignmentInput["status"], string> = {
 const Reception = () => {
   const navigate = useNavigate();
 
-  const [consignments, setConsignments] = useState<ReceptionConsignmentRow[]>([]);
+  const [consignments, setConsignments] = useState<ReceptionConsignmentInput & { project_id?: number | null }[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ConsignmentFilter>("open");
   const [processing, setProcessing] = useState<string | null>(null);
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
-  const [selectedForProcess, setSelectedForProcess] = useState<ReceptionConsignmentRow | null>(null);
+  const [selectedForProcess, setSelectedForProcess] = useState<ReceptionConsignmentInput & { project_id?: number | null } | null>(null);
   const [selectedTestType, setSelectedTestType] = useState<string>("");
   const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
 
-  const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentRow) => {
+  const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     e.stopPropagation();
     if (consignment.projectId || consignment.project_id || consignment.processedAt) {
       toast.info("Already processed to project");
@@ -84,7 +79,6 @@ const Reception = () => {
     setSampleTypeOverrides(overrides);
     setSelectedForProcess(consignment);
     setSelectedTestType(recommended);
-    setProcessDialogOpen(true);
   };
 
   const confirmProcess = async () => {
@@ -111,7 +105,7 @@ const Reception = () => {
     }
   };
 
-  const handleProcessToProject = async (e: React.MouseEvent, consignment: ReceptionConsignmentRow) => {
+  const handleProcessToProject = async (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     openProcessDialog(e, consignment);
   };
 
@@ -127,17 +121,13 @@ const Reception = () => {
   };
 
   useEffect(() => {
-    let active = true;
     listReceptionConsignments()
       .then((rows) => {
-        if (active) setConsignments(rows);
+        setConsignments(rows);
       })
       .catch((error) => {
-        if (active) setLoadError(error instanceof Error ? error.message : "Could not load consignments");
+        setLoadError(error instanceof Error ? error.message : "Could not load consignments");
       });
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => subscribeReceptionLoad((event) => {
@@ -173,17 +163,6 @@ const Reception = () => {
       .reduce((n, c) => n + c.samples.length, 0);
     return { open: searched.length - toLog, toLog, onHold, waitingSamples };
   }, [searched]);
-
-  const receivedConsignments = useMemo(
-    () => consignments.filter((c) => c.status !== "draft"),
-    [consignments],
-  );
-  const oldestReceived = useMemo(() => {
-    if (receivedConsignments.length === 0) return null;
-    return receivedConsignments.reduce((oldest, current) =>
-      new Date(current.receivedAt).getTime() < new Date(oldest.receivedAt).getTime() ? current : oldest,
-    );
-  }, [receivedConsignments]);
 
   const visible = useMemo(() => {
     if (filter === "all") return searched;
@@ -252,384 +231,390 @@ const Reception = () => {
     navigate(`/record?${params.toString()}`);
   };
 
-  return (<>
-    {loadError && (
-      <div role="alert" className="mx-4 mt-2 flex items-start gap-3 rounded-md border border-amber-300/60 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 backdrop-blur">
-        <span className="mt-0.5" aria-hidden="true">⚠</span>
-        <div className="flex-1">
-          <span className="font-medium">Something went wrong.</span>
-          <span className="ml-1">{loadError}</span>
+  return (
+    <>
+      {loadError && (
+        <div role="alert" className="mx-4 mt-2 flex items-start gap-3 rounded-md border border-amber-300/60 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 backdrop-blur">
+          <span className="mt-0.5" aria-hidden="true">⚠</span>
+          <div className="flex-1">
+            <span className="font-medium">Something went wrong.</span>
+            <span className="ml-1">{loadError}</span>
+          </div>
+          <Button variant="outline" size="sm" className="h-6 text-[11px]" onClick={() => void reloadConsignments()}>Retry</Button>
         </div>
-        <Button variant="outline" size="sm" className="h-6 text-[11px]" onClick={() => void reloadConsignments()}>Retry</Button>
-      </div>
-    )}
-    <div className="min-h-screen bg-muted/30 pt-16">
-          <header className="flex flex-wrap items-center gap-3 px-6 pt-5">
-            <SidebarTrigger />
-            <div className="mr-auto">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                {new Date().toLocaleDateString(undefined, {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </p>
-              <h1 className="text-2xl font-semibold tracking-tight">Sample reception</h1>
-              <p className="text-xs text-muted-foreground">Ruiru lab</p>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Scan label or search Lab ID, client, BH…"
-                className="w-72 pl-8"
-              />
-            </div>
-            <Button
-              onClick={() => navigate("/reception/new")}
-              className="gap-1.5 bg-[#0f6b5c] text-white hover:bg-[#0b5449]"
-            >
-              <Plus className="h-4 w-4" /> Log consignment
-            </Button>
-          </header>
+      )}
+      <div className="min-h-screen bg-muted/30 pt-16">
+        <header className="flex flex-wrap items-center gap-3 px-6 pt-5">
+          <SidebarTrigger />
+          <div className="mr-auto">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              {new Date().toLocaleDateString(undefined, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight">Sample reception</h1>
+            <p className="text-xs text-muted-foreground">Ruiru lab</p>
+          </div>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Scan label or search Lab ID, client, BH…"
+              className="w-72 pl-8"
+            />
+          </div>
+          <Button
+            onClick={() => navigate("/reception/new")}
+            className="gap-1.5 bg-[#0f6b5c] text-white hover:bg-[#0b5449]"
+          >
+            <Plus className="h-4 w-4" /> Log consignment
+          </Button>
+        </header>
 
-          {/* Headline counters */}
-          <div className="grid gap-4 px-6 pt-5 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-               {
-                 label: "Received today",
-                 value: receivedConsignments.reduce((n, c) => n + c.samples.length, 0),
-                 hint: `samples in ${receivedConsignments.length} consignments${oldestReceived ? ` · oldest ${new Date(oldestReceived.receivedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : ""}`,
-               },
-               {
-                 label: "Waiting to be logged",
-                 value: counts.waitingSamples,
-                 hint: "arrived, not yet logged",
-              },
-              {
-                label: "On hold",
-                value: heldSamples.length,
-                hint: "nonconformance · client query",
-                accent: heldSamples.length > 0,
-              },
-              {
-                label: "Cubes due today",
-                value: cubesDueToday.length,
-                hint: `across ${new Set(cubesDueToday.map((c) => c.job)).size} jobs`,
-              },
-            ].map((stat) => (
-              <Card key={stat.label}>
-                <CardContent className="p-5">
-                  <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p
-                    className={`mt-1 text-3xl font-semibold ${
-                      stat.accent ? "text-amber-700" : "text-foreground"
+        {/* Headline counters */}
+        <div className="grid gap-4 px-6 pt-5 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            {
+              label: "Total received",
+              value: consignments.reduce((n, c) => n + c.samples.length, 0),
+              hint: `Total of ${consignments.reduce((n, c) => n + c.samples.length, 0)} samples`,
+            },
+            {
+              label: "Waiting to be logged",
+              value: counts.waitingSamples,
+              hint: "arrived, not yet logged",
+            },
+            {
+              label: "On hold",
+              value: heldSamples.length,
+              hint: "nonconformance · client query",
+              accent: heldSamples.length > 0,
+            },
+            {
+              label: "Cubes due today",
+              value: cubesDueToday.length,
+              hint: `across ${new Set(cubesDueToday.map((c) => c.job)).size} jobs`,
+            },
+          ].map((stat) => (
+            <Card key={stat.label}>
+              <CardContent className="p-5">
+                <p className="text-xs text-muted-foreground">{stat.label}</p>
+                <p
+                  className={`mt-1 text-3xl font-semibold ${
+                    stat.accent ? "text-amber-700" : "text-foreground"
+                  }`}
+                >
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{stat.hint}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div >
+        <div className="grid gap-5 px-6 py-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          {/* Consignments table */}
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-base">Consignments</CardTitle>
+              <div className="flex rounded-lg border p-0.5 text-xs">
+                {(
+                  [
+                    ["open", `Open · ${counts.open}`],
+                    ["to-log", `To log · ${counts.toLog}`],
+                    ["on-hold", `On hold · ${counts.onHold}`],
+                    ["all", "All"],
+                  ] as Array<[ConsignmentFilter, string]>
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilter(key)}
+                    className={`rounded-md px-3 py-1.5 transition-colors ${
+                      filter === key
+                        ? "bg-muted font-medium text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {stat.value}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{stat.hint}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          <div className="grid gap-5 px-6 py-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-            {/* Consignments table */}
-            <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-base">Consignments</CardTitle>
-                <div className="flex rounded-lg border p-0.5 text-xs">
-                  {(
-                    [
-                      ["open", `Open · ${counts.open}`],
-                      ["to-log", `To log · ${counts.toLog}`],
-                      ["on-hold", `On hold · ${counts.onHold}`],
-                      ["all", "All"],
-                    ] as Array<[ConsignmentFilter, string]>
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setFilter(key)}
-                      className={`rounded-md px-3 py-1.5 transition-colors ${
-                        filter === key
-                          ? "bg-muted font-medium text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {visible.length === 0 ? (
+                <p className="px-6 py-12 text-center text-sm text-muted-foreground">
+                  No consignments yet — use “Log consignment” to receive the first one.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] text-sm">
+                    <thead>
+                      <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <th className="px-4 py-2.5 font-medium">Consignment</th>
+                        <th className="px-4 py-2.5 font-medium">Client · project</th>
+                        <th className="px-4 py-2.5 font-medium">Material</th>
+                        <th className="px-4 py-2.5 font-medium">Samples</th>
+                        <th className="px-4 py-2.5 font-medium">Received</th>
+                        <th className="px-4 py-2.5 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible.map((consignment) => {
+                        const held = consignment.samples.filter((s) => isSampleOnHold(s.condition));
+                        return (
+                          <tr
+                            key={consignment.rcNo}
+                            className="cursor-pointer border-b transition-colors hover:bg-muted/40"
+                            onClick={(e) => {
+                              if (!consignment.projectId && !consignment.project_id && (consignment.status === "draft" || consignment.status === "on-hold" || consignment.status === "in-testing")) {
+                                handleProcessToProject(e, consignment);
+                              } else {
+                                navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
+                              }
+                            }}
+                          >
+                            <td className="px-4 py-3">
+                              <p className="font-mono text-xs font-semibold text-[#0f6b5c]">
+                                {consignment.rcNo}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                Job {consignment.jobNo || "—"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="font-medium">{consignment.client || "—"}</p>
+                              <p className="text-xs text-muted-foreground">{consignment.project || "—"}</p>
+                            </td>
+                            <td className="px-4 py-3 text-xs">{consignmentMaterial(consignment)}</td>
+                            <td className="px-4 py-3 text-xs">
+                              {consignment.samples.length}
+                              {consignment.samples.some((s) => sampleTypeTag(s.sampleType) === "Cube") && (
+                                <Button
+                                  variant="link"
+                                  size="sm"
+                                  className="ml-2 h-auto p-0 text-xs text-[#0f6b5c]"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    const cube = consignment.samples.find(
+                                      (s) => sampleTypeTag(s.sampleType) === "Cube",
+                                    );
+                                    if (cube) recordSample(cube.labId);
+                                  }}
+                                >
+                                  Record test
+                                </Button>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="text-xs">{formatReceived(consignment.receivedAt)}</p>
+                              <p className="text-xs text-muted-foreground">{consignment.receivedBy || "—"}</p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                                  STATUS_STYLES[consignment.status]
+                                }`}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                {RECEPTION_STATUS_LABELS[consignment.status]}
+                              </span>
+                              {(consignment.projectId || consignment.project_id) && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Project #{consignment.projectId || consignment.project_id}
+                                </p>
+                              )}
+                              {held.length > 0 && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {held.length} sample{held.length === 1 ? "" : "s"} held (seal broken)
+                                </p>
+                              )}
+                              {!consignment.projectId && !consignment.project_id && (consignment.status === "logged" || consignment.status === "on-hold" || consignment.status === "in-testing") && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="mt-2 h-7 text-xs"
+                                  disabled={processing === consignment.rcNo}
+                                  onClick={(e) => handleProcessToProject(e, consignment)}
+                                >
+                                  {processing === consignment.rcNo ? "Processing..." : "Process to project"}
+                                </Button>
+                              )}
+                            </td>
+                          </tr >
+                        );
+                      })}
+                    </tbody >
+                  </table >
                 </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* On hold rail */}
+          <aside className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" /> On hold — awaiting client
+                </CardTitle>
               </CardHeader>
-              <CardContent className="p-0">
-                {visible.length === 0 ? (
-                  <p className="px-6 py-12 text-center text-sm text-muted-foreground">
-                    No consignments yet — use “Log consignment” to receive the first one.
+              <CardContent className="space-y-3">
+                {heldSamples.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Nothing on hold — every received sample passed the intake condition.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[820px] text-sm">
-                      <thead>
-                        <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                          <th className="px-4 py-2.5 font-medium">Consignment</th>
-                          <th className="px-4 py-2.5 font-medium">Client · project</th>
-                          <th className="px-4 py-2.5 font-medium">Material</th>
-                          <th className="px-4 py-2.5 font-medium">Samples</th>
-                          <th className="px-4 py-2.5 font-medium">Received</th>
-                          <th className="px-4 py-2.5 font-medium">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visible.map((consignment) => {
-                          const held = consignment.samples.filter((s) => isSampleOnHold(s.condition));
-                          return (
-                            <tr
-                              key={consignment.rcNo}
-                              className="cursor-pointer border-b transition-colors hover:bg-muted/40"
-                              onClick={() =>
-                                navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)
-                              }
-                            >
-                              <td className="px-4 py-3">
-                                <p className="font-mono text-xs font-semibold text-[#0f6b5c]">
-                                  {consignment.rcNo}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  Job {consignment.jobNo || "—"}
-                                </p>
-                              </td>
-                              <td className="px-4 py-3">
-                                <p className="font-medium">{consignment.client || "—"}</p>
-                                <p className="text-xs text-muted-foreground">{consignment.project || "—"}</p>
-                              </td>
-                              <td className="px-4 py-3 text-xs">{consignmentMaterial(consignment)}</td>
-                              <td className="px-4 py-3 text-xs">
-                                {consignment.samples.length}
-                                {consignment.samples.some((s) => sampleTypeTag(s.sampleType) === "Cube") && (
-                                  <Button
-                                    variant="link"
-                                    size="sm"
-                                    className="ml-2 h-auto p-0 text-xs text-[#0f6b5c]"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      const cube = consignment.samples.find(
-                                        (s) => sampleTypeTag(s.sampleType) === "Cube",
-                                      );
-                                      if (cube) recordSample(cube.labId);
-                                    }}
-                                  >
-                                    Record test
-                                  </Button>
-                                )}
-                              </td>
-                              <td className="px-4 py-3">
-                                <p className="text-xs">{formatReceived(consignment.receivedAt)}</p>
-                                <p className="text-xs text-muted-foreground">{consignment.receivedBy || "—"}</p>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span
-                                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                                    STATUS_STYLES[consignment.status]
-                                  }`}
-                                >
-                                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                                  {RECEPTION_STATUS_LABELS[consignment.status]}
-                                </span>
-                                {(consignment.projectId || consignment.project_id) && (
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    Project #{consignment.projectId || consignment.project_id}
-                                  </p>
-                                )}
-                                {held.length > 0 && (
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    {held.length} sample{held.length === 1 ? "" : "s"} held (seal broken)
-                                  </p>
-                                )}
-                                {!consignment.projectId && !consignment.project_id && (consignment.status === "logged" || consignment.status === "on-hold" || consignment.status === "in-testing") && (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="mt-2 h-7 text-xs"
-                                    disabled={processing === consignment.rcNo}
-                                    onClick={(e) => handleProcessToProject(e, consignment)}
-                                  >
-                                    {processing === consignment.rcNo ? "Processing..." : "Process to project"}
-                                  </Button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  heldSamples.map(({ consignment, sample }) => (
+                    <div
+                      key={`${consignment.rcNo}-${sample.labId}`}
+                      className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs"
+                    >
+                      <p className="font-mono font-semibold text-amber-900">
+                        {sample.labId}
+                        <span className="ml-2 font-normal">
+                          · {sample.clientMark} {sample.sampleType}
+                        </span>
+                      </p>
+                      <p className="mt-1 text-amber-800">
+                        {sample.condition} on arrival. {sample.tests.join("/") || "No tests"} test is on hold until the
+                        client confirms or resamples.
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-1.5 font-medium text-amber-900 underline underline-offset-2"
+                        onClick={() =>
+                          navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)
+                        }
+                      >
+                        Open consignment
+                      </button>
+                    </div >
+                  ))
                 )}
               </CardContent>
             </Card>
 
-            {/* On hold rail */}
-            <aside className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <AlertTriangle className="h-4 w-4 text-amber-600" /> On hold — awaiting client
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {heldSamples.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      Nothing on hold — every received sample passed the intake condition.
-                    </p>
-                  ) : (
-                    heldSamples.map(({ consignment, sample }) => (
-                      <div
-                        key={`${consignment.rcNo}-${sample.labId}`}
-                        className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs"
-                      >
-                        <p className="font-mono font-semibold text-amber-900">
-                          {sample.labId}
-                          <span className="ml-2 font-normal">
-                            · {sample.clientMark} {sample.sampleType}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-amber-800">
-                          {sample.condition} on arrival. {sample.tests.join("/") || "No tests"} test is on hold until the
-                          client confirms or resamples.
-                        </p>
-                        <button
-                          type="button"
-                          className="mt-1.5 font-medium text-amber-900 underline underline-offset-2"
-                          onClick={() =>
-                            navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`)
-                          }
-                        >
-                          Open consignment
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Cubes due for crushing */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <CalendarClock className="h-4 w-4 text-[#0f6b5c]" /> Cubes due for crushing
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
+            {/* Cubes due for crushing */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <CalendarClock className="h-4 w-4 text-[#0f6b5c]" /> Cubes due for crushing
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Test dates computed from the cast date at logging.
+                </p>
+                {cubesDue.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Test dates computed from the cast date at logging.
+                    No cubes scheduled yet — set a cast date when logging the consignment.
                   </p>
-                  {cubesDue.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      No cubes scheduled yet — set a cast date when logging the consignment.
-                    </p>
-                  ) : (
-                    cubesDue.map((entry) => (
-                      <div key={`${entry.job}-${entry.date.toISOString()}`} className="flex gap-3 border-b pb-2 last:border-0">
-                        <div className="w-10 shrink-0">
-                          <p className="text-[10px] text-muted-foreground">{weekdayLabel(entry.date)}</p>
-                          <p className="text-xl font-semibold leading-tight">{entry.date.getDate()}</p>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium">
-                            {entry.label} · {entry.job}
-                          </p>
-                        </div>
-                        <span className="h-5 shrink-0 rounded bg-blue-50 px-2 text-[11px] leading-5 text-blue-700">
-                          {entry.days} d
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
-            </aside>
-          </div>
-    </div>
-    <Dialog open={processDialogOpen} onOpenChange={setProcessDialogOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Process reception to project</DialogTitle>
-          <DialogDescription>
-            {selectedForProcess ? `Convert ${selectedForProcess.rcNo} (${selectedForProcess.client}) to a project.` : ""}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-2">
-            <p className="font-medium mb-1">Sample → test mapping</p>
-            <div className="max-h-64 overflow-y-auto rounded border">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/50">
-                  <tr><th className="p-2 text-left">Lab ID</th><th className="p-2 text-left">Client mark</th><th className="p-2 text-left">Code</th><th className="p-2 text-left">Target test</th></tr>
-                </thead>
-                <tbody>
-                  {(selectedForProcess?.samples || []).flatMap((sample) =>
-                    (sample.tests || []).map((code) => {
-                      const key = `${sample.labId}:${code}`;
-                      return (
-                        <tr key={key} className="border-t">
-                          <td className="p-2 font-mono">{sample.labId}</td>
-                          <td className="p-2">{sample.clientMark || "—"}</td>
-                          <td className="p-2">{code}</td>
-                          <td className="p-1">
-                            <Select
-                              value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
-                              onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
-                            >
-                              <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
-                                  <SelectItem key={type} value={type}>{type}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </td>
-                        </tr>
-                      );
-                    }),
-                  )}
-                </tbody>
-              </table>
-              {(selectedForProcess?.samples || []).length === 0 && (
-                <p className="p-3 text-muted-foreground">No samples on this consignment.</p>
-              )}
+                ) : (
+                  cubesDue.map((entry) => (
+                    <div key={`${entry.job}-${entry.date.toISOString()}`} className="flex gap-3 border-b pb-2 last:border-0">
+                      <div className="w-10 shrink-0">
+                        <p className="text-[10px] text-muted-foreground">{weekdayLabel(entry.date)}</p>
+                        <p className="text-xl font-semibold leading-tight">{entry.date.getDate()}</p>
+                      </div >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium">
+                          {entry.label} · {entry.job}
+                        </p>
+                      </div >
+                      <span className="h-5 shrink-0 rounded bg-blue-50 px-2 text-[11px] leading-5 text-blue-700">
+                        {entry.days} d
+                      </span>
+                    </div >
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </aside>
+        </div >
+      </div >
+      <Dialog open={processDialogOpen} onOpenChange={setProcessDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Process reception to project</DialogTitle>
+            <DialogDescription>
+              {selectedForProcess ? `Convert ${selectedForProcess.rcNo} (${selectedForProcess.client}) to a project.` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <p className="font-medium mb-1">Sample → test mapping</p>
+              <div className="max-h-64 overflow-y-auto rounded border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/50">
+                    <tr><th className="p-2 text-left">Lab ID</th><th className="p-2 text-left">Client mark</th><th className="p-2 text-left">Code</th><th className="p-2 text-left">Target test</th></tr >
+                  </thead>
+                  <tbody>
+                    {(selectedForProcess?.samples || []).flatMap((sample) =>
+                      (sample.tests || []).map((code) => {
+                        const key = `${sample.labId}:${code}`;
+                        return (
+                          <tr key={key} className="border-t">
+                            <td className="p-2 font-mono">{sample.labId}</td>
+                            <td className="p-2">{sample.clientMark || "—"}</td>
+                            <td className="p-2">{code}</td>
+                            <td className="p-1">
+                              <Select
+                                value={sampleTypeOverrides[key] || receptionTestCodeToTestType(code) || ""}
+                                onValueChange={(value) => setSampleTypeOverrides((prev) => ({ ...prev, [key]: value }))}
+                              >
+                                <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
+                                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </td>
+                          </tr >
+                        )
+                      }),
+                    )}
+                  </tbody>
+                </table>
+                {(selectedForProcess?.samples || []).length === 0 && (
+                  <p className="p-3 text-muted-foreground">No samples on this consignment.</p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Each mapped row becomes a sample record in the new project.</p>
             </div>
-            <p className="text-xs text-muted-foreground">Each mapped row becomes a sample record in the new project.</p>
+            <div className="space-y-2">
+              <Label htmlFor="project-type">Project type</Label>
+              <Select value={selectedTestType} onValueChange={setSelectedTestType}>
+                <SelectTrigger id="project-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="compressive">Compressive (Concrete)</SelectItem>
+                  <SelectItem value="coring">Coring (Concrete cores)</SelectItem>
+                  <SelectItem value="atterberg">Atterberg (Soil classification)</SelectItem>
+                  <SelectItem value="grading">Grading/Particle size</SelectItem>
+                  <SelectItem value="proctor">Proctor/Compaction</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Recommended based on test codes. You can change this if the classification is incorrect.
+              </p>
+            </div >
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="project-type">Project type</Label>
-            <Select value={selectedTestType} onValueChange={setSelectedTestType}>
-              <SelectTrigger id="project-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="compressive">Compressive (Concrete)</SelectItem>
-                <SelectItem value="coring">Coring (Concrete cores)</SelectItem>
-                <SelectItem value="atterberg">Atterberg (Soil classification)</SelectItem>
-                <SelectItem value="grading">Grading/Particle size</SelectItem>
-                <SelectItem value="proctor">Proctor/Compaction</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              Recommended based on test codes. You can change this if the classification is incorrect.
-            </p>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setProcessDialogOpen(false)}>Cancel</Button>
-          <Button onClick={confirmProcess} disabled={processing === selectedForProcess?.rcNo}>
-            {processing === selectedForProcess?.rcNo ? "Processing..." : "Create project"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  </>);
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setProcessDialogOpen(false)}>Cancel</Button>
+            <Button onClick={confirmProcess} disabled={processing === selectedForProcess?.rcNo}>
+              {processing === selectedForProcess?.rcNo ? "Processing..." : "Create project"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 };
 
 export default Reception;
