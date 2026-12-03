@@ -255,7 +255,14 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
       const fallback = testData.projectMetadata.county || "";
       setTestDetails(prev => (prev.county ? prev : { ...prev, county: fallback }));
     }
-  }, [testData.projectMetadata?.contractor, testData.projectMetadata?.county]);
+    // Also auto-fill reportNo and dateReceived if they exist in project metadata but not in test details
+    if (testData.projectMetadata?.reportNo) {
+      setTestDetails(prev => (prev.reportNo ? prev : { ...prev, reportNo: testData.projectMetadata.reportNo }));
+    }
+    if (testData.projectMetadata?.dateReceived) {
+      setTestDetails(prev => (prev.dateReceived ? prev : { ...prev, dateReceived: testData.projectMetadata.dateReceived }));
+    }
+  }, [testData.projectMetadata?.contractor, testData.projectMetadata?.county, testData.projectMetadata?.reportNo, testData.projectMetadata?.dateReceived, testData]);
 
   // Load the cubes and the test details of the test being edited. This is what
   // makes an existing test editable: previously the grid always rendered one
@@ -325,7 +332,10 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
         if (!active) return;
         const row = (response as { data?: unknown }).data;
         if (row && typeof row === "object") {
-          setTestDetails(detailsFromApi(row as Record<string, unknown>));
+          const loadedDetails = detailsFromApi(row as Record<string, unknown>);
+          setTestDetails(loadedDetails);
+          // Also update context so other components can access these fields
+          testData.updateConcreteTestMetadata(loadedDetails);
         }
       })
       .catch((error) => {

@@ -39,6 +39,10 @@ export interface ProjectMetadata {
   submittedBy?: string;
   dateSubmitted?: string;
   customFields?: Array<{ name: string; value: string }>;
+  /** Report number for the project. */
+  reportNo?: string;
+  /** Date the samples were received. */
+  dateReceived?: string;
 }
 
 // Generic record-level metadata (used across test types)
@@ -75,6 +79,10 @@ export interface ConcreteTestMetadata {
   labRef?: string;
   dateTested?: string;
   sampleId?: string;
+  /** Report number for the test. */
+  reportNo?: string;
+  /** Date the samples were received. */
+  dateReceived?: string;
 }
 
 export type AtterbergTestType = "liquidLimit" | "plasticLimit" | "shrinkageLimit";
