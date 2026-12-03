@@ -423,6 +423,21 @@ export const pendingReceptionPairs = (
   return pending;
 };
 
+/** Describes samples whose test codes cannot become project records; null when every code maps. */
+export const intakeTestWarning = (consignment: ReceptionConsignmentInput): string | null => {
+  const untested = (consignment.samples || []).filter((s) => (s.tests || []).length === 0).length;
+  const unmapped = new Set<string>();
+  for (const sample of consignment.samples || []) {
+    for (const code of sample.tests || []) {
+      if (!receptionTestCodeToTestType(code)) unmapped.add(code);
+    }
+  }
+  const parts: string[] = [];
+  if (untested > 0) parts.push(`${untested} sample${untested === 1 ? " has" : "s have"} no test selected`);
+  if (unmapped.size > 0) parts.push(`${[...unmapped].join(", ")} ${unmapped.size === 1 ? "has" : "have"} no project test type`);
+  return parts.length > 0 ? `${parts.join("; ")}. These will not be created as project records.` : null;
+};
+
 export const isReceptionFullyProcessed = (consignment: ReceptionConsignmentInput): boolean =>
   hasLegacyProjectLink(consignment) || (!!consignment.processedProjects?.length && pendingReceptionPairs(consignment).length === 0);
 

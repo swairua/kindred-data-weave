@@ -67,6 +67,7 @@ const Reception = () => {
   const [sampleTypeOverrides, setSampleTypeOverrides] = useState<Record<string, string>>({});
   const [projectsById, setProjectsById] = useState<Record<number, ApiProjectRow>>({});
   const [showProcessed, setShowProcessed] = useState(false);
+  const [placeholderType, setPlaceholderType] = useState("atterberg");
 
   const openProcessDialog = (e: React.MouseEvent, consignment: ReceptionConsignmentInput & { project_id?: number | null }) => {
     e.stopPropagation();
@@ -82,6 +83,7 @@ const Reception = () => {
       }
     }
     setSampleTypeOverrides(overrides);
+    setPlaceholderType(getPrimaryTestTypeFromConsignment(consignment));
     setSelectedForProcess(consignment);
     setProcessDialogOpen(true);
   };
@@ -113,6 +115,18 @@ const Reception = () => {
     if (c.processedProjects?.length) return c.processedProjects.map((p) => ({ projectId: p.projectId, testType: p.testType }));
     const legacyId = c.projectId ?? c.project_id;
     return legacyId ? [{ projectId: legacyId, testType: "" }] : [];
+  };
+
+  const progressLabel = (c: ReceptionConsignmentInput): string | null => {
+    const done = c.processedProjects ?? [];
+    if (done.length === 0) return null;
+    const pendingCounts = new Map<string, number>();
+    for (const pair of pendingReceptionPairs(c)) {
+      pendingCounts.set(pair.testType, (pendingCounts.get(pair.testType) ?? 0) + 1);
+    }
+    const doneText = `Done: ${done.map((p) => p.testType).join(", ")}`;
+    const pendingText = [...pendingCounts].map(([type, count]) => `${type} (${count})`).join(", ");
+    return pendingText ? `${doneText} · Pending: ${pendingText}` : doneText;
   };
 
   const canProcess = (c: ReceptionConsignmentInput) =>
@@ -268,6 +282,7 @@ const Reception = () => {
   };
 
   const pendingPairs = selectedForProcess ? pendingReceptionPairs(selectedForProcess, sampleTypeOverrides) : [];
+  const existingByType = new Map((selectedForProcess?.processedProjects ?? []).map((p) => [p.testType, p] as const));
   const pendingTypeCounts = [
     ...pendingPairs.reduce((counts, pair) => counts.set(pair.testType, (counts.get(pair.testType) ?? 0) + 1), new Map<string, number>()),
   ];
@@ -501,6 +516,9 @@ const Reception = () => {
                                   {held.length} sample{held.length === 1 ? "" : "s"} held (seal broken)
                                 </p>
                               )}
+                              {progressLabel(consignment) && (
+                                <p className="mt-1 text-xs text-muted-foreground">{progressLabel(consignment)}</p>
+                              )}
                               {canProcess(consignment) && (
                                 <Button
                                   variant="outline"
@@ -666,18 +684,32 @@ const Reception = () => {
               {pendingTypeCounts.length === 0 && selectedForProcess && !selectedForProcess.processedProjects?.length ? (
                 <div className="flex items-center justify-between gap-3 rounded border px-3 py-2">
                   <span className="text-sm">No test codes on this reception</span>
-                  <Button size="sm" onClick={() => processTestType(getPrimaryTestTypeFromConsignment(selectedForProcess))} disabled={processing === selectedForProcess.rcNo}>
-                    {processing === selectedForProcess.rcNo ? "Processing..." : "Create placeholder project"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Select value={placeholderType} onValueChange={setPlaceholderType}>
+                      <SelectTrigger className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {["atterberg", "grading", "proctor", "compressive", "coring"].map((type) => (
+                          <SelectItem key={type} value={type}>{type}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button size="sm" onClick={() => processTestType(placeholderType)} disabled={processing === selectedForProcess.rcNo}>
+                      {processing === selectedForProcess.rcNo ? "Processing..." : "Create placeholder project"}
+                    </Button>
+                  </div>
                 </div>
               ) : pendingTypeCounts.length === 0 ? (
                 <p className="text-xs text-muted-foreground">Every test on this reception is already processed.</p>
               ) : pendingTypeCounts.map(([type, count]) => (
                 <div key={type} className="flex items-center justify-between gap-3 rounded border px-3 py-2">
                   <span className="text-sm">{type} · {count} test{count === 1 ? "" : "s"}</span>
-                  <Button size="sm" onClick={() => processTestType(type)} disabled={processing === selectedForProcess?.rcNo}>
-                    {processing === selectedForProcess?.rcNo ? "Processing..." : `Create ${type} project`}
-                  </Button>
+                  {existingByType.get(type) ? (
+                    <span className="text-xs text-muted-foreground">{type} already created · Project #{existingByType.get(type)?.projectId}</span>
+                  ) : (
+                    <Button size="sm" onClick={() => processTestType(type)} disabled={processing === selectedForProcess?.rcNo}>
+                      {processing === selectedForProcess?.rcNo ? "Processing..." : `Create ${type} project`}
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>

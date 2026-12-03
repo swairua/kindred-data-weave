@@ -17,6 +17,7 @@ import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import {
   RECEPTION_TEST_CODES,
   SAMPLE_TYPE_CONTAINERS,
+  intakeTestWarning,
   cleanReceivedMaterials,
   consignmentIsOnHold,
   cubeDueDates,
@@ -379,6 +380,8 @@ const LogConsignment = () => {
       });
       return;
     }
+    const testWarning = intakeTestWarning(prepared);
+    if (testWarning) toast.warning(testWarning);
     setIsSaving(true);
     try {
       setDraft(prepared);
