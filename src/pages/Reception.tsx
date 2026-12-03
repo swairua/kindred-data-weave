@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,13 +9,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import type { ApiProjectRow } from "@/types/api";
-import { subscribeReceptionLoad } from "@/lib/receptionEvents";
 import { toast } from "sonner";
 import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, Loader2 } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
+  consignmentIsOnHold,
   consignmentMaterial,
   cubeDueDates,
+  type ReceptionConsignmentInput,
   getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
   isReceptionFullyProcessed,
@@ -41,11 +42,17 @@ const ReceptionPage: React.FC = () => {
   const [processingTestType, setProcessingTestType] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = subscribeReceptionLoad((data) => {
-      setConsignments(data.consignments || []);
-      setLoading(false);
-    });
-    return () => unsubscribe();
+    let cancelled = false;
+    listReceptionConsignments()
+      .then((data) => {
+        if (!cancelled) setConsignments(data);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleProcessToProject = async (consignment: ReceptionConsignmentInput, testType: string) => {
