@@ -171,10 +171,11 @@ const RecordTestWizard = () => {
   // pre-fills the sample id so the test stays linked to the logged sample.
   const labIdFromParam = searchParams.get("labId") || searchParams.get("labRef");
   const testData = useTestData();
+  const { refreshTestDefinitions } = testData;
 
   useEffect(() => {
-    void testData.refreshTestDefinitions();
-  }, [testData]);
+    void refreshTestDefinitions();
+  }, [refreshTestDefinitions]);
 
   const [state, setState] = useState<WizardState>(() => {
     const defaults = {
