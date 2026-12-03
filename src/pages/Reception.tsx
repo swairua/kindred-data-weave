@@ -104,7 +104,13 @@ const ReceptionPage: React.FC = () => {
 
   return (
     <div className="p-8">
-      <h1 className="text-3xl font-bold mb-6">Sample Reception Dashboard</h1>
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold">Sample Reception Dashboard</h1>
+        <Button onClick={() => navigate("/reception/new")} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Log new consignment
+        </Button>
+      </div>
 
       <Card className="mb-8 shadow-lg border-l-4 border-blue-500">
         <CardHeader>
