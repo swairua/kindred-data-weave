@@ -100,6 +100,15 @@ const ReceptionPage: React.FC = () => {
     const allSamples = consignments.flatMap((c) => c.samples || []);
     return receptionSummary(allSamples);
   }, [consignments]);
+  const dueTodayJobs = useMemo(() => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return consignments.filter((consignment) => {
+      if (!consignment.cubeCastDate) return false;
+      const dueDates = cubeDueDates(consignment.cubeCastDate);
+      return dueDates.sevenDay === today || dueDates.twentyEightDay === today;
+    }).length;
+  }, [consignments]);
   const sortedConsignments = useMemo(() => [...consignments].sort((a, b) => {
     const aReceived = Date.parse(a.receivedAt || "");
     const bReceived = Date.parse(b.receivedAt || "");
@@ -139,22 +148,27 @@ const ReceptionPage: React.FC = () => {
           <CardTitle className="text-lg">Reception Summary</CardTitle>
           <CardDescription>Total samples received across all consignments.</CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-4 gap-4 text-center">
-          <div className="p-2 bg-gray-50 rounded-md">
+        <CardContent className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
             <p className="text-xl font-semibold text-blue-700">{totalSummary.samples}</p>
             <p className="text-sm text-gray-500">Total Samples</p>
           </div>
-          <div className="p-2 bg-gray-50 rounded-md">
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
             <p className="text-xl font-semibold text-blue-700">{totalSummary.tests}</p>
             <p className="text-sm text-gray-500">Total Tests</p>
           </div>
-          <div className="p-2 bg-gray-50 rounded-md">
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
             <p className="text-xl font-semibold text-red-700">{totalSummary.onHold}</p>
             <p className="text-sm text-gray-500">On Hold Samples</p>
           </div>
-          <div className="p-2 bg-gray-50 rounded-md">
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
             <p className="text-xl font-semibold text-orange-700">{totalSummary.heldTests}</p>
             <p className="text-sm text-gray-500">Tests on Hold</p>
+          </div>
+          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
+            <p className="text-xl font-semibold text-amber-700">{dueTodayJobs}</p>
+            <p className="text-sm text-gray-500">Cubes due today</p>
+            <p className="text-xs text-gray-500">across {dueTodayJobs} jobs</p>
           </div>
         </CardContent>
       </Card>
