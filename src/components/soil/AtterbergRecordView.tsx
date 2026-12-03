@@ -57,7 +57,6 @@ interface AtterbergRecordViewProps {
   onUpdateSampleNumber: (value: string) => void;
   onUpdateDateSubmitted: (value: string) => void;
   onUpdateDateTested: (value: string) => void;
-  onUpdateTestedBy: (value: string) => void;
   onAddTest: (type: AtterbergTestType) => void;
   onUpdateLiquidLimitTrials: (testId: string, trials: LiquidLimitTrial[]) => void;
   onUpdatePlasticLimitTrials: (testId: string, trials: PlasticLimitTrial[]) => void;
@@ -127,7 +126,6 @@ const AtterbergRecordView = ({
   onUpdateSampleNumber,
   onUpdateDateSubmitted,
   onUpdateDateTested,
-  onUpdateTestedBy,
   onAddTest,
   onUpdateLiquidLimitTrials,
   onUpdatePlasticLimitTrials,
@@ -144,7 +142,7 @@ const AtterbergRecordView = ({
     ? `${sampleMetadata.sampleDepthFrom || "—"} to ${sampleMetadata.sampleDepthTo || "—"}`
     : "";
   // Arrow keys cover the whole report form: across the A–G trial grid, then
-  // on to Linear Shrinkage, Passing 425 µm and Tested by.
+  // on to Linear Shrinkage and Passing 425 µm.
   const formNav = useGridArrowNavigation<HTMLDivElement>();
 
   // Locate primary tests
@@ -621,15 +619,6 @@ const AtterbergRecordView = ({
           </div>
         </section>
 
-        <div className="flex items-center gap-3 px-1 pt-2 lg:w-2/5">
-          <span className="text-xs text-muted-foreground">Tested by</span>
-          <Input
-            value={record.testedBy || ""}
-            onChange={(e) => onUpdateTestedBy(e.target.value)}
-            className="h-8 text-sm font-medium border-0 border-b rounded-none focus-visible:ring-0 focus-visible:border-primary px-0"
-            placeholder="Enter name"
-          />
-        </div>
       </div>
 
       {/* ===== Sticky action bar ===== */}
