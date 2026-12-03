@@ -258,7 +258,7 @@ export const TestDataProvider = ({ children }: { children: ReactNode }) => {
     try {
       console.log("[TestData] Starting to load test definitions");
       const timeoutPromise = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error("API request took too long")), 8000);
+        setTimeout(() => reject(new Error("API request took too long")), 30000);
       });
       const response = await Promise.race([
         listRecords<TestDefinition>("test_definitions", { limit: 1000 }),
