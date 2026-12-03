@@ -1025,7 +1025,16 @@ const RecordTestWizard = () => {
                     {testData.testDefinitionsLoading ? (
                       <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">Loading test options…</div>
                     ) : testData.testDefinitionsError ? (
-                      <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-destructive">Could not load test options: {testData.testDefinitionsError}</div>
+                      <div className="space-y-3 rounded-lg border border-border bg-card px-4 py-6 text-center text-sm">
+                        <p className="text-destructive">Could not load test options: {testData.testDefinitionsError}</p>
+                        <button
+                          type="button"
+                          onClick={() => void testData.refreshTestDefinitions()}
+                          className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                        >
+                          Retry
+                        </button>
+                      </div>
                     ) : materialOptions.length === 0 ? (
                       <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">No enabled tests are currently available.</div>
                     ) : materialOptions.map((mat) => {
