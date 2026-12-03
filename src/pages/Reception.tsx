@@ -337,7 +337,7 @@ const ReceptionPage: React.FC = () => {
                                   handleProcessToProject(consignment, tp.testType);
                                 }}
                                 disabled={tp.isProcessing}
-                                className="gap-1 h-10 px-4"
+                                className="gap-1 h-10 w-36"
                               >
                                 {tp.isProcessing ? (
                                   <>
@@ -381,7 +381,7 @@ const ReceptionPage: React.FC = () => {
                       handleProcessAllTestTypes(consignment);
                     }}
                     disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                    className="w-full mt-3"
+                    className="w-full mt-3 h-10"
                   >
                     {testTypeProgress.some(tp => tp.isProcessing) ? (
                       <>
@@ -399,11 +399,12 @@ const ReceptionPage: React.FC = () => {
 
                 {/* Log Consignment Link */}
                 <Button
+                  variant="warning"
                   onClick={(e) => {
                     e.stopPropagation();
                     navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
                   }}
-                  className="w-full mt-3 h-10 px-4"
+                  className="w-full mt-3 h-10"
                 >
                   View/Log Consignment
                 </Button>
