@@ -1026,11 +1026,11 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
       onClear={() => setRows([emptyCubeRow()])}
     >
       <>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 w-full xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="space-y-5 min-w-0">
-            {renderTable()}
-          </div>
-          <aside className="space-y-4 min-w-0">
+        <div className="space-y-5">
+          {renderTable()}
+          
+          {/* Summary & Analytics - moved below form for full-width input area */}
+          <div className="space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">Summary</CardTitle>
@@ -1064,7 +1064,7 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
               </Card>
             )}
             {renderAnalytics()}
-          </aside>
+          </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3 print:hidden">
           <Button
