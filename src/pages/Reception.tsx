@@ -106,7 +106,7 @@ const ReceptionPage: React.FC = () => {
   return (
     <div className="p-8">
       <div className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Sample Reception Dashboard</h1>
+        <h1 className="text-2xl font-bold">Sample Reception Dashboard</h1>
         <Button onClick={() => navigate("/reception/new")} className="gap-2">
           <Plus className="h-4 w-4" />
           Log new consignment
@@ -115,24 +115,24 @@ const ReceptionPage: React.FC = () => {
 
       <Card className="mb-8 shadow-lg border-l-4 border-blue-500">
         <CardHeader>
-          <CardTitle>Reception Summary</CardTitle>
+          <CardTitle className="text-xl">Reception Summary</CardTitle>
           <CardDescription>Total samples received across all consignments.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-4 gap-4 text-center">
           <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-blue-700">{totalSummary.samples}</p>
+            <p className="text-2xl font-semibold text-blue-700">{totalSummary.samples}</p>
             <p className="text-sm text-gray-500">Total Samples</p>
           </div>
           <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-blue-700">{totalSummary.tests}</p>
+            <p className="text-2xl font-semibold text-blue-700">{totalSummary.tests}</p>
             <p className="text-sm text-gray-500">Total Tests</p>
           </div>
           <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-red-700">{totalSummary.onHold}</p>
+            <p className="text-2xl font-semibold text-red-700">{totalSummary.onHold}</p>
             <p className="text-sm text-gray-500">On Hold Samples</p>
           </div>
           <div className="p-2 bg-gray-50 rounded-md">
-            <p className="text-3xl font-semibold text-orange-700">{totalSummary.heldTests}</p>
+            <p className="text-2xl font-semibold text-orange-700">{totalSummary.heldTests}</p>
             <p className="text-sm text-gray-500">Tests on Hold</p>
           </div>
         </CardContent>
@@ -148,7 +148,7 @@ const ReceptionPage: React.FC = () => {
         </div>
       </div>
 
-      <h2 className="text-2xl font-semibold mb-4">Consignments ({consignments.length})</h2>
+      <h2 className="text-xl font-semibold mb-4">Consignments ({consignments.length})</h2>
 
       <div className="space-y-6">
         {consignments.map((consignment) => {
@@ -199,7 +199,7 @@ const ReceptionPage: React.FC = () => {
               }}
             >
               <CardHeader className="flex flex-row justify-between items-center space-y-0">
-                <CardTitle className="text-xl">
+                <CardTitle className="text-lg">
                   {consignment.rcNo} - {consignmentMaterial(consignment)}
                 </CardTitle>
                 <div className="flex items-center gap-3">
