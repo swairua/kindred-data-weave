@@ -590,9 +590,6 @@ const AtterbergRecordView = ({
                     <ResultValue value={plasticityIndex} suffix="%" />
                   </span>
                 </KvRow>
-                <KvRow label="Classification">
-                  <span className="text-sm font-semibold" data-testid="atterberg-classification-preview">{bs}</span>
-                </KvRow>
                 <KvRow label="Passing 425 µm (%)">
                   <Input
                     inputMode="decimal"
@@ -607,6 +604,17 @@ const AtterbergRecordView = ({
                 </KvRow>
                 <KvRow label="Linear Shrinkage (%)">
                   <ResultValue value={linearShrinkage} suffix="%" />
+                </KvRow>
+              </div>
+            </div>
+
+            <div className="card overflow-hidden">
+              <div className="card-header border-b-0 rounded-b-none">
+                <div className="card-header-title">Classification</div>
+              </div>
+              <div className="divide-y">
+                <KvRow label="BS 1377">
+                  <span className="text-sm font-semibold" data-testid="atterberg-classification-preview">{bs}</span>
                 </KvRow>
               </div>
             </div>
