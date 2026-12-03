@@ -1023,7 +1023,10 @@ const RecordTestWizard = () => {
                   </div>
                   <div className="space-y-2">
                     {testData.testDefinitionsLoading ? (
-                      <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">Loading test options…</div>
+                      <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground" role="status" aria-live="polite">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                        Loading test options…
+                      </div>
                     ) : testData.testDefinitionsError ? (
                       <div className="space-y-3 rounded-lg border border-border bg-card px-4 py-6 text-center text-sm">
                         <p className="text-destructive">Could not load test options: {testData.testDefinitionsError}</p>
