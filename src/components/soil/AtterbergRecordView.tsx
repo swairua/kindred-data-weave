@@ -143,17 +143,6 @@ const AtterbergRecordView = ({
   const wizardDepth = sampleMetadata?.sampleDepthFrom || sampleMetadata?.sampleDepthTo
     ? `${sampleMetadata.sampleDepthFrom || "—"} to ${sampleMetadata.sampleDepthTo || "—"}`
     : "";
-  const summaryItems = [
-    { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
-    { label: "Sample #", value: record.sampleNumber || "" },
-    { label: "Depth", value: record.sampleNumber || wizardDepth },
-    { label: "Laboratory", value: project.labOrganization || "" },
-    { label: "Date reported", value: project.dateReported || "" },
-    { label: "Date tested", value: record.dateTested || "" },
-    { label: "Date submitted", value: record.dateSubmitted || "" },
-    { label: "Tested by", value: record.testedBy || "" },
-    { label: "Record", value: `Record ${recordIndex + 1}` },
-  ].filter((item) => item.value);
   // Arrow keys cover the whole report form: across the A–G trial grid, then
   // on to Linear Shrinkage, Passing 425 µm and Tested by.
   const formNav = useGridArrowNavigation<HTMLDivElement>();
@@ -221,6 +210,18 @@ const AtterbergRecordView = ({
       ? "—"
       : `${b.BS_classification ?? "—"}${b.plasticity_description ? ` — ${b.plasticity_description}` : ""}`;
   }, [liquidLimit, plasticLimit, plasticityIndex, record.nonPlastic]);
+  const summaryItems = [
+    { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
+    { label: "Sample #", value: record.sampleNumber || "" },
+    { label: "Depth", value: record.sampleNumber || wizardDepth },
+    { label: "Classification", value: bs },
+    { label: "Laboratory", value: project.labOrganization || "" },
+    { label: "Date reported", value: project.dateReported || "" },
+    { label: "Date tested", value: record.dateTested || "" },
+    { label: "Date submitted", value: record.dateSubmitted || "" },
+    { label: "Tested by", value: record.testedBy || "" },
+    { label: "Record", value: `Record ${recordIndex + 1}` },
+  ].filter((item) => item.value);
 
   // Mutators (pad arrays so user can type into any column without first creating it)
   const updateLLAt = (index: number, field: keyof LiquidLimitTrial, value: string) => {
