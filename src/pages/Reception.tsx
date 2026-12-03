@@ -370,7 +370,7 @@ const Reception = () => {
                             key={consignment.rcNo}
                             className="cursor-pointer border-b transition-colors hover:bg-muted/40"
                             onClick={(e) => {
-                              if (!consignment.projectId && !consignment.project_id && (consignment.status === "draft" || consignment.status === "on-hold" || consignment.status === "in-testing")) {
+                              if (!consignment.projectId && !consignment.project_id && (consignment.status === "logged" || consignment.status === "on-hold" || consignment.status === "in-testing")) {
                                 handleProcessToProject(e, consignment);
                               } else {
                                 navigate(`/reception/${encodeURIComponent(consignment.rcNo)}`);
