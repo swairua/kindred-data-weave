@@ -1429,6 +1429,10 @@ const RecordTestWizard = () => {
                           <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
                           <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
                         </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Contractor</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1498,18 +1502,22 @@ const RecordTestWizard = () => {
                   {(isReceptionHandoff || ((isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
                     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                       <p className="text-sm font-medium">New project details</p>
-                      <div className="space-y-2">
-                        <Label htmlFor="template-project-name">Project name *</Label>
-                        <Input id="template-project-name" value={state.projectName} onChange={(e) => update("projectName", e.target.value)} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="template-project-client">Client name *</Label>
-                        <Input id="template-project-client" value={state.clientName} onChange={(e) => update("clientName", e.target.value)} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="template-project-date">Project date</Label>
-                        <Input id="template-project-date" type="date" value={state.projectDate} onChange={(e) => update("projectDate", e.target.value)} />
-                      </div>
+                      {!isReceptionHandoff && (
+                        <>
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-name">Project name *</Label>
+                            <Input id="template-project-name" value={state.projectName} onChange={(e) => update("projectName", e.target.value)} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-client">Client name *</Label>
+                            <Input id="template-project-client" value={state.clientName} onChange={(e) => update("clientName", e.target.value)} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-date">Project date</Label>
+                            <Input id="template-project-date" type="date" value={state.projectDate} onChange={(e) => update("projectDate", e.target.value)} />
+                          </div>
+                        </>
+                      )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-2">
                           <Label htmlFor="template-project-contractor">Contractor *</Label>
@@ -1523,7 +1531,7 @@ const RecordTestWizard = () => {
                     </div>
                   )}
 
-                  {(projectStandardFamily === "compressive" || projectStandardFamily === "atterberg" || projectStandardFamily === "proctor" || projectStandardFamily === "grading") && (
+                  {!isReceptionHandoff && (projectStandardFamily === "compressive" || projectStandardFamily === "atterberg" || projectStandardFamily === "proctor" || projectStandardFamily === "grading") && (
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-muted-foreground">Standard</span>
                       <div className="w-56">
