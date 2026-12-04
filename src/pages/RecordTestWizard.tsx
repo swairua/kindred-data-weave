@@ -704,10 +704,10 @@ const RecordTestWizard = () => {
         projectPayload.county = state.county.trim();
         projectPayload.submitted_by = state.submittedBy.trim();
         projectPayload.date_submitted = state.dateSubmitted || null;
-        projectPayload.custom_fields = state.customFields
-          .filter((field) => field.name.trim() || field.value.trim())
-          .map((field) => ({ name: field.name.trim(), value: field.value.trim() }));
       }
+      projectPayload.custom_fields = state.customFields
+        .filter((field) => field.name.trim() || field.value.trim())
+        .map((field) => ({ name: field.name.trim(), value: field.value.trim() }));
 
       const response = await createRecord<{ id: number }>("projects", projectPayload);
       const projectId = response.data?.id;
@@ -739,7 +739,7 @@ const RecordTestWizard = () => {
         customFields: state.customFields,
       });
       setNewProjectOpen(false);
-      if (isCompressiveStrengthTest || isGradingTest || isProctorTest) {
+      if (isReceptionHandoff || isCompressiveStrengthTest || isGradingTest || isProctorTest) {
         const sampleStepIndex = steps.findIndex((wizardStep) => wizardStep.id === "sample");
         setStep(sampleStepIndex);
       }
@@ -1600,9 +1600,15 @@ const RecordTestWizard = () => {
                         <Plus className="h-4 w-4" /> New project
                       </Button>
                     )}
-                    <Button type="button" onClick={handleNext} disabled={!canAdvance} className="gap-2">
-                      Continue <ArrowRight className="h-4 w-4" />
-                    </Button>
+                    {isReceptionHandoff && state.projectId === null ? (
+                      <Button type="button" onClick={handleCreateProject} disabled={!canCreateProject || isCreatingProject} className="gap-2">
+                        Continue <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button type="button" onClick={handleNext} disabled={!canAdvance} className="gap-2">
+                        Continue <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </section>
               )}
