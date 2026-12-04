@@ -1425,6 +1425,10 @@ const RecordTestWizard = () => {
                           <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Standard</dt>
                           <dd className="truncate text-xs font-medium text-foreground">{state.standard}</dd>
                         </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
+                        </div>
                       </div>
                     </div>
                   )}
