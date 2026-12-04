@@ -1740,7 +1740,7 @@ const RecordTestWizard = () => {
                       {sampleIdNotice}
                     </div>
                     )}
-                    {showReceptionGap(state.sampleNo) && (
+                    {!fromReception && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-no`}>Sample No. *</Label>
                       <Input
@@ -1898,7 +1898,7 @@ const RecordTestWizard = () => {
           </section>
               )}
 
-              {step > 1 && steps[step]?.id !== "project" && steps[step]?.id !== "existing" && (
+              {!["material", "test", "project", "existing"].includes(steps[step]?.id ?? "") && (
                 <div className={cn("mt-6 mx-auto flex w-full items-center gap-3", isCompressiveStrengthTest ? "max-w-2xl" : "max-w-md justify-between")}>
                   {!isCompressiveStrengthTest && (
                     <Button type="button" variant="outline" onClick={handleBack} className="gap-1.5">
