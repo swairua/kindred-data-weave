@@ -145,6 +145,9 @@ describe("editing a saved compressive test", () => {
     expect(screen.getByDisplayValue("Nakuru")).toBeInTheDocument();
     expect(screen.getByDisplayValue("C25/30")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2026-02-01")).toHaveAttribute("type", "date");
+    const testDetailsCard = screen.getByText("Test Details").parentElement;
+    expect(within(testDetailsCard!).getByDisplayValue("CEM I 42.5R")).toBeInTheDocument();
+    expect(within(testDetailsCard!).getByDisplayValue("75")).toBeInTheDocument();
     expect(compressiveMocks.getCompressiveTest).toHaveBeenCalledWith(7);
   });
   it("saves against the same test and updates the cube in place", async () => {

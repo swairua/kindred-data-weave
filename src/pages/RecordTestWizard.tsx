@@ -546,6 +546,7 @@ const RecordTestWizard = () => {
             && state.fineAggregate.trim().length > 0
             && state.coarseAggregate.trim().length > 0
             && state.concreteClass.trim().length > 0
+            && state.county.trim().length > 0
             && state.dateTested.trim().length > 0
             && state.madeBy.trim().length > 0
             && state.section.trim().length > 0
@@ -1652,6 +1653,10 @@ const RecordTestWizard = () => {
                     <div className="space-y-1.5">
                       <Label htmlFor="concrete-class">Concrete class *</Label>
                       <Input id="concrete-class" required value={state.concreteClass} onChange={(e) => update("concreteClass", e.target.value)} placeholder="e.g. 30" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="concrete-county">County *</Label>
+                      <Input id="concrete-county" required value={state.county} onChange={(e) => update("county", e.target.value)} placeholder="e.g. Nairobi" />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="concrete-date-casted">Date casted *</Label>

@@ -502,11 +502,12 @@ describe("RecordTestWizard selection flow", () => {
 
     expect(await screen.findByText("Step 4 of 5")).toBeInTheDocument();
     const labels = Array.from(document.querySelectorAll("label")).map((label) => label.textContent);
-    expect(labels.slice(-8)).toEqual([
+    expect(labels.slice(-9)).toEqual([
       "Cement *",
       "Fine Aggregate *",
       "Coarse Aggregate *",
       "Concrete class *",
+      "County *",
       "Date casted *",
       "Made by *",
       "Section *",
@@ -523,6 +524,8 @@ describe("RecordTestWizard selection flow", () => {
     fireEvent.change(screen.getByLabelText("Made by *"), { target: { value: "Contractor" } });
     fireEvent.change(screen.getByLabelText("Section *"), { target: { value: "Tank slab" } });
     fireEvent.change(screen.getByLabelText("Slump *"), { target: { value: "N/A" } });
+    fireEvent.change(screen.getByLabelText("County *"), { target: { value: "Nakuru" } });
+    expect(screen.getByDisplayValue("Nakuru")).toBeInTheDocument();
     expect(continueButton).toBeEnabled();
 
     fireEvent.click(continueButton);

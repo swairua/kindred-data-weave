@@ -710,7 +710,11 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
           {testDetails.reportNo && <span>Report No.: {testDetails.reportNo}</span>}
           {testDetails.dateReceived && <span>Date Received: {testDetails.dateReceived}</span>}
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-muted/30 p-3 md:grid-cols-4">
+      </div>
+      {/* Test Details Section */}
+      <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-amber-100 rounded-lg border border-amber-200">
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">Test Details</h3>
+        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
           {summaryDetailFields.map((item) => (
             <label key={item.field} className="flex min-w-0 flex-col gap-0.5">
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{item.label}</span>
@@ -723,10 +727,6 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
             </label>
           ))}
         </div>
-      </div>
-      {/* Test Details Section */}
-      <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-amber-100 rounded-lg border border-amber-200">
-        <h3 className="text-sm font-semibold text-gray-800 mb-3">Test Details</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {([
             { label: "Slump (mm)", field: "slump", inputType: "number", placeholder: "e.g. 75" },
