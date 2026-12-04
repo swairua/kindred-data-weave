@@ -57,6 +57,7 @@ const TEST_CODE_LABELS: Record<string, string> = {
   UU: "UU triaxial",
   CON: "Oedometer consolidation",
   CHEM: "Sulfate, chloride, pH",
+  CCS: "Concrete Cube Compressive Strength",
 };
 
 const STORAGE_OPTIONS = [
