@@ -76,8 +76,32 @@ describe("Record test page layout", () => {
     renderIndex("/tests?projectId=59&resultId=418#coring&reload=1794402157314");
 
     expect(await screen.findByText("Concrete Core Testing (BS EN 12504-1:2009)")).toBeInTheDocument();
+    expect(screen.getByTitle("Click to collapse")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Soil Tests" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Result 418 was not found for this project/)).not.toBeInTheDocument();
+  });
+
+  it("keeps reception-origin test sections collapsed by default", async () => {
+    indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
+    indexMocks.listRecords.mockResolvedValue({ data: [] });
+    indexMocks.fetchFullProject.mockResolvedValue({});
+
+    renderIndex("/tests?projectId=59&fromReception=1#coring");
+
+    expect(await screen.findByText("Concrete Core Testing (BS EN 12504-1:2009)")).toBeInTheDocument();
+    expect(screen.getByTitle("Click to expand")).toBeInTheDocument();
+    expect(screen.queryByTitle("Click to collapse")).not.toBeInTheDocument();
+  });
+
+  it("collapses the reception-origin density/moisture section", async () => {
+    indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
+    indexMocks.listRecords.mockResolvedValue({ data: [] });
+    indexMocks.fetchFullProject.mockResolvedValue({ id: 59, name: "Test Project" });
+
+    renderIndex("/tests?projectId=59&fromReception=1#proctor");
+
+    expect(await screen.findByText("Density/Moisture Content Relationship")).toBeInTheDocument();
+    expect(screen.getByTitle("Click to expand")).toBeInTheDocument();
   });
 
   it("restores the exact CPT result from query metadata when the hash is missing or stale", async () => {

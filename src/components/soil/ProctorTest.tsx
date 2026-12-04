@@ -40,6 +40,7 @@ import { toast } from "sonner";
 import { useTestReport } from "@/hooks/useTestReport";
 import { generateMoistureDensityPDF } from "@/lib/mcPdfGenerator";
 import { captureChartAsBase64 } from "@/lib/chartCapture";
+import TestSection from "@/components/TestSection";
 
 interface ProctorTestProps {
   testKey?: string;
@@ -493,6 +494,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
   }
 
   return (
+    <TestSection title="Density/Moisture Content Relationship" testKey={testKey || "proctor"}>
     <div className="proctor-record space-y-3 pb-20" data-test-key={testKey || "proctor"}>
       {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
 
@@ -765,6 +767,7 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
         </div>
       </div>
     </div>
+    </TestSection>
   );
 };
 

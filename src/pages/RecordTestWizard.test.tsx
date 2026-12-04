@@ -102,12 +102,19 @@ describe("RecordTestWizard selection flow", () => {
 
     renderWizard("/record?material=concrete&test=coring&rcNo=RC-26-0434&from=reception");
 
-    expect(await screen.findByText("Reception details")).toBeInTheDocument();
+    const receptionSummary = await screen.findByRole("button", { name: "Reception details" });
+    expect(receptionSummary).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("RC No")).not.toBeInTheDocument();
+    fireEvent.click(receptionSummary);
+    expect(receptionSummary).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByText("Depth from (m)")).not.toBeInTheDocument();
     expect(screen.queryByText("Depth to (m)")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(await screen.findByRole("heading", { name: "Coring — sample details" })).toBeInTheDocument();
+    const sampleReceptionSummary = screen.getByRole("button", { name: "Reception details" });
+    expect(sampleReceptionSummary).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(sampleReceptionSummary);
     expect(screen.getByText("Sample No.")).toBeInTheDocument();
     expect(screen.getByText("26-0434/01")).toBeInTheDocument();
     expect(screen.getByText("Date reported")).toBeInTheDocument();
@@ -126,7 +133,9 @@ describe("RecordTestWizard selection flow", () => {
 
     renderWizard("/record?material=soil&test=grading&rcNo=RC-26-0434&from=reception");
 
-    expect(await screen.findByText("Reception details")).toBeInTheDocument();
+    const receptionSummary = await screen.findByRole("button", { name: "Reception details" });
+    expect(receptionSummary).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(receptionSummary);
     expect(screen.getByText("Depth from (m)")).toBeInTheDocument();
     expect(screen.getByText("Depth to (m)")).toBeInTheDocument();
   });

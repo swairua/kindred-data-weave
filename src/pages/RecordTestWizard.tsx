@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, FlaskConical, FolderOpen, Layers, Loader2, Mountain, Plus, Square, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, ChevronDown, ChevronRight, FlaskConical, FolderOpen, Layers, Loader2, Mountain, Plus, Square, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -255,9 +255,14 @@ const RecordTestWizard = () => {
 
   const [step, setStep] = useState(0);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
+  const [isReceptionSummaryOpen, setIsReceptionSummaryOpen] = useState(false);
   const [revealedReceptionFields, setRevealedReceptionFields] = useState<Partial<Record<keyof WizardState, boolean>>>({});
   const fromReception = isReceptionHandoff || receptionHandoff !== null;
   const showReceptionGap = (field: keyof WizardState) => !fromReception || String(state[field]).trim() === "" || revealedReceptionFields[field] === true;
+
+  useEffect(() => {
+    setIsReceptionSummaryOpen(false);
+  }, [step]);
 
   // When opened from reception via rcNo+labId, load the reception sample to pre-fill sample fields.
   useEffect(() => {
@@ -938,9 +943,10 @@ const RecordTestWizard = () => {
       ? `&testId=${selectedExistingTestId}`
       : "";
     const coringResultParam = isCoringTest && resultIdParam ? `&resultId=${resultIdParam}` : "";
+    const receptionSourceParam = isReceptionHandoff ? "&fromReception=1" : "";
     const suffix = coringResultParam
-      ? `?projectId=${finalProjectId}${coringResultParam}`
-      : fromExisting ? `?newRecord=1&fromProject=${finalProjectId}${sourceParam}${testParam}` : "";
+      ? `?projectId=${finalProjectId}${coringResultParam}${receptionSourceParam}`
+      : fromExisting ? `?newRecord=1&fromProject=${finalProjectId}${sourceParam}${testParam}${receptionSourceParam}` : "";
     
     // Mark reception as processed only after the project/test record is created (step 5 save).
     if (isReceptionHandoff) {
@@ -1124,11 +1130,17 @@ const RecordTestWizard = () => {
   };
 
     const receptionSummaryCard = isReceptionHandoff && receptionHandoff && (
-      <div className="rounded-md border bg-muted/30 p-3">
-        <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <span>Reception details</span>
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+      <div className="rounded-md border bg-muted/30">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 p-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          aria-expanded={isReceptionSummaryOpen}
+          onClick={() => setIsReceptionSummaryOpen((open) => !open)}
+        >
+          {isReceptionSummaryOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          Reception details
+        </button>
+        {isReceptionSummaryOpen && <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-3 pb-3 sm:grid-cols-3">
           {[
             ["RC No", receptionHandoff.rcNo],
             ["Test type", receptionHandoff.testType],
@@ -1160,7 +1172,7 @@ const RecordTestWizard = () => {
               <dd className="truncate text-xs font-medium text-foreground">{value}</dd>
             </div>
           ))}
-        </div>
+        </div>}
       </div>
     );
 
