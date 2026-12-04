@@ -1713,11 +1713,8 @@ const RecordTestWizard = () => {
                   <h2 className="text-lg font-semibold tracking-tight">{isGradingTest ? "Particle size distribution" : "Proctor"} — sample details</h2>
                 </div>
                 {receptionHandoff && (
-                  <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-                    <span className="font-medium">{receptionHandoff.sample.labId}</span>
-                    <span className="text-muted-foreground">
-                      {` · ${[receptionHandoff.consignment.rcNo, receptionHandoff.consignment.client, receptionHandoff.sample.sampleType, receptionHandoff.sample.container].filter(Boolean).join(" · ")} · Received ${receptionHandoff.consignment.receivedAt.slice(0, 10)}`}
-                    </span>
+                  <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+                    {[receptionHandoff.rcNo, receptionHandoff.client, receptionHandoff.receivedAt?.slice(0, 10) && `Received ${receptionHandoff.receivedAt.slice(0, 10)}`].filter(Boolean).join(" · ")}
                   </p>
                 )}
                 {fromReception && sampleIdNotice}
