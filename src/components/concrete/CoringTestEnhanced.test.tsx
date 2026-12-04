@@ -60,21 +60,20 @@ beforeEach(() => {
 });
 
 describe("Coring new records", () => {
-  it("starts empty and only adds a blank row when Add Core is selected", async () => {
+  it("starts with one blank core and adds another only when selected", async () => {
     renderCoring("/tests?newRecord=1&fromProject=141#coring");
 
-    expect(screen.getByText("No cores added yet. Select Add Core to enter test measurements.")).toBeInTheDocument();
-    expect(screen.getByText("No cores")).toBeInTheDocument();
+    expect(screen.getByText("Core 1 of 1")).toBeInTheDocument();
+    expect(screen.getByTestId("coring-core-1")).toBeInTheDocument();
     expect(screen.queryByText("Reception & Project Creation")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("coring-core-1")).not.toBeInTheDocument();
     expect(coringMocks.loadTestResult).not.toHaveBeenCalled();
+    screen.getAllByPlaceholderText("82").forEach((input) => expect(input).toHaveValue(null));
+    expect(screen.getByPlaceholderText("150")).toHaveValue(null);
 
     fireEvent.click(screen.getByTestId("coring-add-core"));
 
-    expect(await screen.findByTestId("coring-core-1")).toBeInTheDocument();
-    screen.getAllByPlaceholderText("82").forEach((input) => expect(input).toHaveValue(null));
-    expect(screen.getByPlaceholderText("150")).toHaveValue(null);
-    expect(screen.queryByText("No cores added yet. Select Add Core to enter test measurements.")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("coring-core-2")).toBeInTheDocument();
+    expect(screen.getByText("Core 2 of 2")).toBeInTheDocument();
   });
 
   it("keeps reception actions available in the standalone Coring flow", () => {

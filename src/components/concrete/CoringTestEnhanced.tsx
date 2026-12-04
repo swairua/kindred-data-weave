@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CalculatedInput from "@/components/CalculatedInput";
-import { Plus, X, Upload, Trash2, ArrowLeft, FilePlus, Loader2, AlertCircle, CheckCircle, Save, Printer, ChevronDown } from "lucide-react";
+import { Plus, X, Upload, Trash2, ArrowLeft, FilePlus, Loader2, AlertCircle, CheckCircle, Save, Printer } from "lucide-react";
 import { AnimatedDots } from "@/components/ProcessingDots";
 import { useProject } from "@/context/ProjectContext";
 import { useTestData } from "@/context/TestDataContext";
@@ -184,7 +184,7 @@ export const CoringTest = ({ testKey }: CoringTestProps) => {
   const isNewRecord = locationParams.get("newRecord") === "1";
   const hideReceptionProjectActions = isNewRecord && locationParams.has("fromProject");
   const user = useContext(SessionContext)?.user;
-  const [rows, setRows] = useState<CoringRow[]>([]);
+  const [rows, setRows] = useState<CoringRow[]>([{ ...CORING_ROW_DEFAULTS, coreId: "CR1" }]);
   const [activeCoreIndex, setActiveCoreIndex] = useState(0);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportAction, setReportAction] = useState<"pdf" | "print" | null>(null);
@@ -1023,29 +1023,6 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
         {projectDetails.dateReported && <span>Reported: {projectDetails.dateReported}</span>}
       </div>
 
-      <div className="record-card mb-4 flex items-center justify-between gap-3 p-3">
-        <div className="min-w-0">
-          <h1 className="text-sm font-semibold">{projectDetails.projectName || "Record test"}</h1>
-          <p className="text-[11px] text-muted-foreground">
-            {projectDetails.tower || projectDetails.sampleNo || projectDetails.dateOfTest
-              ? `${[projectDetails.tower, projectDetails.sampleNo && `Sample ${projectDetails.sampleNo}`, projectDetails.dateOfTest].filter(Boolean).join(" · ")}`
-              : "No sample details yet"}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 shrink-0 text-[11px]"
-          onClick={() => {
-            const resultId = new URLSearchParams(window.location.search).get("resultId");
-            const resultParam = resultId ? `&resultId=${resultId}` : "";
-            navigate(`/record?material=concrete&test=coring&projectId=${projectId}${resultParam}`);
-          }}
-        >
-          Change <ChevronDown className="ml-1 h-3 w-3" />
-        </Button>
-      </div>
-
       <div className="mb-4 flex items-center gap-2 print:hidden" data-testid="coring-core-strip">
         <span className="shrink-0 text-xs text-muted-foreground">
           {rows.length ? `Core ${selectedCoreIndex + 1} of ${rows.length}` : "No cores"}
@@ -1087,12 +1064,6 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
           </Button>
         </div>
       </div>
-
-      {rows.length === 0 && (
-        <div className="mb-4 rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
-          No cores added yet. Select Add Core to enter test measurements.
-        </div>
-      )}
 
       {/* Core Data Entry */}
       {rows.length > 0 && <div className="overflow-x-auto mb-4">
