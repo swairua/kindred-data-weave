@@ -773,6 +773,8 @@ const RecordTestWizard = () => {
           clientRef: prev.clientRef || handoff.clientRef || "",
           sampleId: prev.sampleId || handoff.rcNo || "",
           sampleNo: prev.sampleNo || handoff.sampleLabId || "",
+          sampleDepthFrom: prev.sampleDepthFrom || parseDepthLabel(handoff.sampleDepthLabel || "").from,
+          sampleDepthTo: prev.sampleDepthTo || parseDepthLabel(handoff.sampleDepthLabel || "").to,
           sampleDateSubmitted: prev.sampleDateSubmitted || (handoff.receivedAt ? String(handoff.receivedAt).slice(0, 10) : ""),
         }));
       }
@@ -1835,6 +1837,7 @@ const RecordTestWizard = () => {
                   <h2 className="text-lg font-semibold tracking-tight">Sample setup</h2>
                   <p className="mt-1 text-xs text-muted-foreground">Identify the sample you're testing.</p>
                 </div>
+                {receptionSummaryCard}
                 <FormCard>
                   <div className="space-y-4">
                     {showReceptionGap("sampleId") && (
