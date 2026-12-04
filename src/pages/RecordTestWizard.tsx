@@ -1757,7 +1757,7 @@ const RecordTestWizard = () => {
                       {sampleIdNotice}
                     </div>
                     )}
-                    {!fromReception && (
+                    {showReceptionGap("sampleNo") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-no`}>Sample No. *</Label>
                       <Input
