@@ -771,6 +771,7 @@ const RecordTestWizard = () => {
           ...prev,
           projectName: prev.projectName || handoff.project || "",
           clientName: prev.clientName || handoff.client || "",
+        contractor: prev.contractor || handoff.deliveredBy || "",
           clientRef: prev.clientRef || handoff.clientRef || "",
           sampleId: prev.sampleId || handoff.rcNo || "",
           sampleNo: prev.sampleNo || handoff.sampleLabId || "",
@@ -781,8 +782,25 @@ const RecordTestWizard = () => {
       }
     } catch (e) {
       console.warn('[RecordTestWizard] Failed to parse reception handoff data:', e);
-    }
-  }, []);
+  }
+}, []);
+
+  useEffect(() => {
+    if (state.testKey !== "compressive") return;
+    testData.updateConcreteTestMetadata({
+      cement: state.cement,
+      fineAggregate: state.fineAggregate,
+      coarseAggregate: state.coarseAggregate,
+      contractor: state.contractor,
+      county: state.county,
+      concreteClass: state.concreteClass,
+      section: state.section,
+      madeBy: state.madeBy,
+      slump: state.slump,
+      clientRef: state.clientRef,
+      dateTested: state.dateTested,
+    });
+  }, [state.testKey, state.cement, state.fineAggregate, state.coarseAggregate, state.contractor, state.county, state.concreteClass, state.section, state.madeBy, state.slump, state.clientRef, state.dateTested]);
 
     const handleFinish = async () => {
     if (state.templateProjectId !== null && !standardIsActive(projectStandardFamily, state.standard)) {
