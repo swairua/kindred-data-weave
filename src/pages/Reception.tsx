@@ -85,6 +85,7 @@ const ReceptionPage: React.FC = () => {
           deliveredBy: consignment.deliveredBy || '',
           receivedBy: consignment.receivedBy || '',
           sampleCount: consignment.samples ? consignment.samples.length : 0,
+          sampleLabId: consignment.samples?.[0]?.labId || '',
         }));
       } catch (e) {
         console.error('Failed to store reception data:', e);

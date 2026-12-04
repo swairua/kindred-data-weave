@@ -771,6 +771,8 @@ const RecordTestWizard = () => {
           clientName: prev.clientName || handoff.client || "",
           clientRef: prev.clientRef || handoff.clientRef || "",
           sampleId: prev.sampleId || handoff.rcNo || "",
+          sampleNo: prev.sampleNo || handoff.sampleLabId || "",
+          sampleDateSubmitted: prev.sampleDateSubmitted || (handoff.receivedAt ? String(handoff.receivedAt).slice(0, 10) : ""),
         }));
       }
     } catch (e) {
@@ -1098,6 +1100,76 @@ const RecordTestWizard = () => {
     })();
   };
 
+    const receptionSummaryCard = isReceptionHandoff && receptionHandoff && (
+      <div className="rounded-md border bg-muted/30 p-3">
+        <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <span>Reception details</span>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project date</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.projectDate}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Standard</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.standard}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Contractor</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleNo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Date Submitted</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDateSubmitted}</dd>
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="flex flex-col min-h-svh">
         {/* Header */}
@@ -1376,67 +1448,7 @@ const RecordTestWizard = () => {
 
               {steps[step]?.id === "project" && (
                 <section className="mx-auto w-full max-w-lg space-y-5 animate-fade-in">
-                  {isReceptionHandoff && receptionHandoff && (
-                    <div className="rounded-md border bg-muted/30 p-3">
-                      <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <span>Reception details</span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project date</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{state.projectDate}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Standard</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{state.standard}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Contractor</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {receptionSummaryCard}
 
                   <Button type="button" variant="ghost" onClick={handleBack} className="-ml-2 h-auto gap-2 px-2 py-1 text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" /> Back
@@ -1712,11 +1724,7 @@ const RecordTestWizard = () => {
                 <div className="text-center">
                   <h2 className="text-lg font-semibold tracking-tight">{isGradingTest ? "Particle size distribution" : "Proctor"} — sample details</h2>
                 </div>
-                {receptionHandoff && (
-                  <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-                    {[receptionHandoff.rcNo, receptionHandoff.client, receptionHandoff.receivedAt?.slice(0, 10) && `Received ${receptionHandoff.receivedAt.slice(0, 10)}`].filter(Boolean).join(" · ")}
-                  </p>
-                )}
+                {receptionSummaryCard}
                 {fromReception && sampleIdNotice}
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1732,6 +1740,7 @@ const RecordTestWizard = () => {
                       {sampleIdNotice}
                     </div>
                     )}
+                    {showReceptionGap(state.sampleNo) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-no`}>Sample No. *</Label>
                       <Input
@@ -1741,6 +1750,7 @@ const RecordTestWizard = () => {
                         placeholder="e.g. 1"
                       />
                     </div>
+                    )}
                     {showReceptionGap(state.sampleDepthFrom) && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-from`}>Sample Depth From (m) *</Label>
