@@ -254,6 +254,7 @@ const RecordTestWizard = () => {
 
   const [step, setStep] = useState(0);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
+  const [revealedReceptionFields, setRevealedReceptionFields] = useState({ contractor: false, county: false });
   const fromReception = isReceptionHandoff || receptionHandoff !== null;
   const showReceptionGap = (value: string) => !fromReception || value.trim() === "";
 
@@ -1519,16 +1520,16 @@ const RecordTestWizard = () => {
                         </>
                       )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {(!isReceptionHandoff || !state.contractor.trim()) && (
+                        {(!isReceptionHandoff || !state.contractor.trim() || revealedReceptionFields.contractor) && (
                           <div className="space-y-2">
                             <Label htmlFor="template-project-contractor">Contractor *</Label>
-                            <Input id="template-project-contractor" value={state.contractor} onChange={(e) => update("contractor", e.target.value)} />
+                            <Input id="template-project-contractor" value={state.contractor} onChange={(e) => { update("contractor", e.target.value); setRevealedReceptionFields((prev) => ({ ...prev, contractor: true })); }} />
                           </div>
                         )}
-                        {(!isReceptionHandoff || !state.county.trim()) && (
+                        {(!isReceptionHandoff || !state.county.trim() || revealedReceptionFields.county) && (
                           <div className="space-y-2">
                             <Label htmlFor="template-project-county">County *</Label>
-                            <Input id="template-project-county" value={state.county} onChange={(e) => update("county", e.target.value)} />
+                            <Input id="template-project-county" value={state.county} onChange={(e) => { update("county", e.target.value); setRevealedReceptionFields((prev) => ({ ...prev, county: true })); }} />
                           </div>
                         )}
                       </div>
