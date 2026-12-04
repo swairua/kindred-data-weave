@@ -1722,16 +1722,24 @@ const RecordTestWizard = () => {
                 <div className="text-center">
                   <h2 className="text-lg font-semibold tracking-tight">Coring — sample details</h2>
                 </div>
+                <FormCard title="Sample summary" className="p-4 sm:p-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="coring-sample-no">Sample No. *</Label>
+                      <Input id="coring-sample-no" value={state.sampleNo} onChange={(e) => update("sampleNo", e.target.value)} placeholder="e.g. 1" />
+                      {sampleIdNotice}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="coring-date-reported">Date reported</Label>
+                      <Input id="coring-date-reported" type="date" value={state.dateReported} onChange={(e) => update("dateReported", e.target.value)} />
+                    </div>
+                  </div>
+                </FormCard>
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="coring-tower">Tower / Location *</Label>
                       <Input id="coring-tower" value={state.towerLocation} onChange={(e) => update("towerLocation", e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="coring-sample-no">Sample No. *</Label>
-                      <Input id="coring-sample-no" value={state.sampleNo} onChange={(e) => update("sampleNo", e.target.value)} placeholder="e.g. 1" />
-                      {sampleIdNotice}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="coring-concrete-class">Concrete class</Label>
@@ -1744,10 +1752,6 @@ const RecordTestWizard = () => {
                     <div className="space-y-2">
                       <Label htmlFor="coring-date-tested">Date of test *</Label>
                       <Input id="coring-date-tested" type="date" value={state.sampleDateTested} onChange={(e) => update("sampleDateTested", e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="coring-date-reported">Date reported</Label>
-                      <Input id="coring-date-reported" type="date" value={state.dateReported} onChange={(e) => update("dateReported", e.target.value)} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="coring-tested-by">Tested by</Label>
