@@ -54,7 +54,7 @@ const getSteps = (testKey: string | null, isReceptionHandoff: boolean = false): 
     { id: "test", label: "Test type" },
   ];
 
-  if (isCompressiveStrengthTest) {
+  if (isCompressiveStrengthTest && !isReceptionHandoff) {
     steps.push({ id: "existing", label: "Select test" });
   }
 
@@ -189,8 +189,9 @@ const RecordTestWizard = () => {
   // Calculate the initial step based on isReceptionHandoff
   const initialStep = useMemo(() => {
     if (isReceptionHandoff) {
-      const projectStepIndex = memoizedGetSteps.findIndex(s => s.id === "project");
-      return projectStepIndex >= 0 ? projectStepIndex : 0;
+      const startStepId = initialTest === "compressive" ? "sample" : "project";
+      const startStepIndex = memoizedGetSteps.findIndex(s => s.id === startStepId);
+      return startStepIndex >= 0 ? startStepIndex : 0;
     }
     if (initialMaterial !== null || initialTest !== null || projectIdFromParam !== null) return 0;
     try {
@@ -446,9 +447,9 @@ const RecordTestWizard = () => {
       return;
     }
     if (!testData.testDefinitionsError && isInitialTestValid(initialMaterial, initialTest, selectedDefinitionEnabled, initialTest ? registry.hasTest(initialTest) : false)) {
-      const targetStepId = initialTest === "compressive"
-        ? "existing"
-        : (isReceptionHandoff ? "project" : (projectIdFromParam !== null ? "sample" : "project"));
+      const targetStepId = isReceptionHandoff
+        ? (initialTest === "compressive" ? "sample" : "project")
+        : (initialTest === "compressive" ? "existing" : (projectIdFromParam !== null ? "sample" : "project"));
       const targetStep = getSteps(initialTest, isReceptionHandoff)
         .findIndex((wizardStep) => wizardStep.id === targetStepId);
       if (targetStep !== -1) setStep(targetStep);
@@ -1654,10 +1655,13 @@ const RecordTestWizard = () => {
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Step {step + 1} of {steps.length}</p>
                   <h2 className="text-2xl font-semibold tracking-tight">Concrete cube details</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Tip: open this step from Reception with <span className="font-mono">/record?material=concrete&amp;test=compressive&amp;labId=26-0418/01</span> to pre-fill the Lab ID below.
-                  </p>
+                  {!isReceptionHandoff && (
+                    <p className="text-xs text-muted-foreground">
+                      Tip: open this step from Reception with <span className="font-mono">/record?material=concrete&amp;test=compressive&amp;labId=26-0418/01</span> to pre-fill the Lab ID below.
+                    </p>
+                  )}
                 </div>
+                {receptionSummaryCard}
                 <FormCard className="p-4 sm:p-4">
                   <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
