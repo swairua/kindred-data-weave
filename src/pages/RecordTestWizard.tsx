@@ -1417,6 +1417,10 @@ const RecordTestWizard = () => {
                           <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
                           <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
                         </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project date</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{state.projectDate}</dd>
+                        </div>
                       </div>
                     </div>
                   )}
