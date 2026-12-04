@@ -296,38 +296,21 @@ const ReceptionPage: React.FC = () => {
                   <span className="font-medium text-red-600">{consignmentIsOnHold(consignment) ? 'Yes' : 'No'}</span>
                 </div>
 
-                {testTypeProgress.some(tp => !tp.processed && tp.pendingPairs.length > 0) && (
+                {testTypeProgress.filter(tp => !tp.processed && tp.pendingPairs.length > 0).length > 1 && (
                   <div className="flex justify-end">
-                    {testTypeProgress.filter(tp => !tp.processed && tp.pendingPairs.length > 0).length === 1 ? (
-                      <Button
-                        size="sm"
-                        variant="default"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const tp = testTypeProgress.find(t => !t.processed && t.pendingPairs.length > 0);
-                          if (tp) handleProcessToProject(consignment, tp.testType);
-                        }}
-                        disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                        className="gap-1"
-                      >
-                        <ArrowRight className="h-3 w-3" />
-                        Process
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="default"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleProcessAllTestTypes(consignment);
-                        }}
-                        disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                        className="gap-1"
-                      >
-                        <ArrowRight className="h-3 w-3" />
-                        Process All
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      variant="default"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleProcessAllTestTypes(consignment);
+                      }}
+                      disabled={testTypeProgress.some(tp => tp.isProcessing)}
+                      className="gap-1"
+                    >
+                      <ArrowRight className="h-3 w-3" />
+                      Process All
+                    </Button>
                   </div>
                 )}
 
