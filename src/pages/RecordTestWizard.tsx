@@ -1499,7 +1499,7 @@ const RecordTestWizard = () => {
                   </div>
                   )}
 
-                  {((isReceptionHandoff && (!state.contractor.trim() || !state.county.trim())) || (!isReceptionHandoff && (isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
+                  {(isReceptionHandoff || ((isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
                     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                       <p className="text-sm font-medium">New project details</p>
                       {!isReceptionHandoff && (
@@ -1532,6 +1532,50 @@ const RecordTestWizard = () => {
                           </div>
                         )}
                       </div>
+                      {isReceptionHandoff && (
+                        <div className="space-y-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-fit gap-2"
+                            onClick={() => setState((prev) => ({ ...prev, customFields: [...prev.customFields, { name: "", value: "" }] }))}
+                          >
+                            <Plus className="h-3 w-3" /> Add custom field
+                          </Button>
+                          {state.customFields.map((field, index) => (
+                            <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                              <Input
+                                aria-label={`Custom field ${index + 1} name`}
+                                placeholder="Field name"
+                                value={field.name}
+                                onChange={(e) => setState((prev) => ({
+                                  ...prev,
+                                  customFields: prev.customFields.map((item, itemIndex) => itemIndex === index ? { ...item, name: e.target.value } : item),
+                                }))}
+                              />
+                              <Input
+                                aria-label={`Custom field ${index + 1} value`}
+                                placeholder="Field value"
+                                value={field.value}
+                                onChange={(e) => setState((prev) => ({
+                                  ...prev,
+                                  customFields: prev.customFields.map((item, itemIndex) => itemIndex === index ? { ...item, value: e.target.value } : item),
+                                }))}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Remove custom field ${index + 1}`}
+                                onClick={() => setState((prev) => ({ ...prev, customFields: prev.customFields.filter((_, itemIndex) => itemIndex !== index) }))}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1549,10 +1593,12 @@ const RecordTestWizard = () => {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-3">
-                    <Button type="button" variant="outline" className="gap-2" onClick={openNewProjectDialog}>
-                      <Plus className="h-4 w-4" /> New project
-                    </Button>
+                  <div className={cn("flex items-center gap-3", isReceptionHandoff ? "justify-end" : "justify-between")}>
+                    {!isReceptionHandoff && (
+                      <Button type="button" variant="outline" className="gap-2" onClick={openNewProjectDialog}>
+                        <Plus className="h-4 w-4" /> New project
+                      </Button>
+                    )}
                     <Button type="button" onClick={handleNext} disabled={!canAdvance} className="gap-2">
                       Continue <ArrowRight className="h-4 w-4" />
                     </Button>
