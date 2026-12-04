@@ -58,7 +58,7 @@ const Navigation = ({
   const { hasPermission, isLoading: permissionsLoading } = useUserPermissions(user);
   const company = useCompanyDetails();
   const demoMode = useDemoMode();
-  const [operationsOpen, setOperationsOpen] = useState(true);
+  const [operationsOpen, setOperationsOpen] = useState(false);
 
   // Map navigation items to their required table permissions
   const getTableForView = (view: NavigationView): string => {
