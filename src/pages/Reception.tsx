@@ -99,6 +99,12 @@ const ReceptionPage: React.FC = () => {
     }
   };
 
+  const handleProcessAllTestTypes = (consignment: ReceptionConsignmentInput) => {
+    const processedTypes = new Set((consignment.processedProjects || []).map((p) => p.testType));
+    const next = pendingReceptionPairs(consignment).find((pair) => !processedTypes.has(pair.testType));
+    if (next) handleProcessToProject(consignment, next.testType);
+  };
+
   const totalSummary = useMemo(() => {
     if (consignments.length === 0) return { samples: 0, tests: 0, onHold: 0, heldTests: 0 };
     const allSamples = consignments.flatMap((c) => c.samples || []);
@@ -271,52 +277,7 @@ const ReceptionPage: React.FC = () => {
                   }`}>
                     {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
                   </span>
-                  {testTypeProgress.length > 0 && testTypeProgress.some(tp => !tp.processed && tp.pendingPairs.length > 0) && (
-                    <div className="flex items-center gap-2">
-                      {testTypeProgress.filter(tp => !tp.processed && tp.pendingPairs.length > 0).length === 1 ? (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const tp = testTypeProgress.find(t => !t.processed && t.pendingPairs.length > 0);
-                            if (tp) handleProcessToProject(consignment, tp.testType);
-                          }}
-                          disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                          className="gap-1"
-                        >
-                          <ArrowRight className="h-3 w-3" />
-                          Process
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleProcessAllTestTypes(consignment);
-                          }}
-                          disabled={testTypeProgress.some(tp => tp.isProcessing)}
-                          className="gap-1"
-                        >
-                          <ArrowRight className="h-3 w-3" />
-                          Process All
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={isExpanded ? 'Collapse consignment' : 'Expand consignment'}
-                    aria-expanded={isExpanded}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleExpanded(consignment.rcNo);
-                    }}
-                    className="rounded-md p-1 text-muted-foreground hover:bg-muted"
-                  >
-                    <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                  </button>
+                  <ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                 </div>
               </CardHeader>
               {isExpanded && (
@@ -333,6 +294,41 @@ const ReceptionPage: React.FC = () => {
                   <span>On Hold:</span>
                   <span className="font-medium text-red-600">{consignmentIsOnHold(consignment) ? 'Yes' : 'No'}</span>
                 </div>
+
+                {testTypeProgress.some(tp => !tp.processed && tp.pendingPairs.length > 0) && (
+                  <div className="flex justify-end">
+                    {testTypeProgress.filter(tp => !tp.processed && tp.pendingPairs.length > 0).length === 1 ? (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const tp = testTypeProgress.find(t => !t.processed && t.pendingPairs.length > 0);
+                          if (tp) handleProcessToProject(consignment, tp.testType);
+                        }}
+                        disabled={testTypeProgress.some(tp => tp.isProcessing)}
+                        className="gap-1"
+                      >
+                        <ArrowRight className="h-3 w-3" />
+                        Process
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleProcessAllTestTypes(consignment);
+                        }}
+                        disabled={testTypeProgress.some(tp => tp.isProcessing)}
+                        className="gap-1"
+                      >
+                        <ArrowRight className="h-3 w-3" />
+                        Process All
+                      </Button>
+                    )}
+                  </div>
+                )}
 
                 {/* Test Type Progress Section */}
                 {testTypeProgress.length > 0 && (
