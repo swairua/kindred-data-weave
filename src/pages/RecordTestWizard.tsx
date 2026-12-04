@@ -1898,6 +1898,7 @@ const RecordTestWizard = () => {
               <h2 className="text-lg font-semibold tracking-tight">Ready to record</h2>
               <p className="mt-1 text-xs text-muted-foreground">Review and start data entry.</p>
             </div>
+            {receptionSummaryCard}
             <div className="summary-above-form space-y-1 text-sm font-medium text-foreground">
               {state.clientName && <span>Client: {state.clientName}</span>}
               {state.sampleId && <span>Lab ID: {state.sampleId}</span>}
