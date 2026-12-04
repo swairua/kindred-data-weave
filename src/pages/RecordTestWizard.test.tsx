@@ -83,12 +83,21 @@ beforeEach(() => {
 });
 
 describe("RecordTestWizard selection flow", () => {
-  it("omits depth fields from concrete reception summaries", async () => {
+  it("shows read-only Coring values and omits depth fields from concrete reception summaries", async () => {
     sessionStorage.setItem("reception_handoff_data", JSON.stringify({
       rcNo: "RC-26-0434",
       testType: "COR",
       material: "concrete",
+      project: "Coring project",
+      client: "Client",
       sampleDepthLabel: "1-2",
+      sampleLabId: "26-0434/01",
+    }));
+    sessionStorage.setItem("cransfield_record_wizard", JSON.stringify({
+      material: "concrete",
+      testKey: "coring",
+      sampleNo: "26-0434/01",
+      dateReported: "2026-12-04",
     }));
 
     renderWizard("/record?material=concrete&test=coring&rcNo=RC-26-0434&from=reception");
@@ -96,6 +105,15 @@ describe("RecordTestWizard selection flow", () => {
     expect(await screen.findByText("Reception details")).toBeInTheDocument();
     expect(screen.queryByText("Depth from (m)")).not.toBeInTheDocument();
     expect(screen.queryByText("Depth to (m)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("heading", { name: "Coring — sample details" })).toBeInTheDocument();
+    expect(screen.getByText("Sample No.")).toBeInTheDocument();
+    expect(screen.getByText("26-0434/01")).toBeInTheDocument();
+    expect(screen.getByText("Date reported")).toBeInTheDocument();
+    expect(screen.getAllByText("2026-12-04").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Sample No. *")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Date reported")).not.toBeInTheDocument();
   });
 
   it("keeps depth fields in soil reception summaries", async () => {

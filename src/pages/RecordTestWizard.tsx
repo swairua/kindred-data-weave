@@ -1147,6 +1147,7 @@ const RecordTestWizard = () => {
             ["Depth to (m)", state.sampleDepthTo],
             ["Sampled & Submitted by", state.sampledSubmittedBy],
             ["Sample No.", state.sampleNo],
+            ["Date reported", state.dateReported],
             ["Date Submitted", state.sampleDateSubmitted],
           ].filter(([label, value]) => {
             const isDepthField = label === "Depth from (m)" || label === "Depth to (m)";
@@ -1676,19 +1677,8 @@ const RecordTestWizard = () => {
                 <div className="text-center">
                   <h2 className="text-lg font-semibold tracking-tight">Coring — sample details</h2>
                 </div>
-                <FormCard title="Sample summary" className="p-4 sm:p-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="coring-sample-no">Sample No. *</Label>
-                      <Input id="coring-sample-no" value={state.sampleNo} onChange={(e) => update("sampleNo", e.target.value)} placeholder="e.g. 1" />
-                      {sampleIdNotice}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="coring-date-reported">Date reported</Label>
-                      <Input id="coring-date-reported" type="date" value={state.dateReported} onChange={(e) => update("dateReported", e.target.value)} />
-                    </div>
-                  </div>
-                </FormCard>
+                {receptionSummaryCard}
+                {sampleIdNotice}
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
