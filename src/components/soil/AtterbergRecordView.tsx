@@ -209,14 +209,10 @@ const AtterbergRecordView = ({
       : `${b.BS_classification ?? "—"}${b.plasticity_description ? ` — ${b.plasticity_description}` : ""}`;
   }, [liquidLimit, plasticLimit, plasticityIndex, record.nonPlastic]);
   const summaryItems = [
-    { label: "Sample ID", value: record.label || sampleMetadata?.sampleId || "" },
-    { label: "Sample #", value: record.sampleNumber || "" },
     { label: "Depth", value: record.sampleNumber || wizardDepth },
     { label: "Classification", value: bs },
     { label: "Laboratory", value: project.labOrganization || "" },
     { label: "Date reported", value: project.dateReported || "" },
-    { label: "Date tested", value: record.dateTested || "" },
-    { label: "Date submitted", value: record.dateSubmitted || "" },
     { label: "Tested by", value: record.testedBy || "" },
     { label: "Record", value: `Record ${recordIndex + 1}` },
   ].filter((item) => item.value);
@@ -268,7 +264,11 @@ const AtterbergRecordView = ({
   return (
     <Card className="border shadow-sm overflow-hidden atterberg-record" data-atterberg-record-id={record.id}>
       <div className="atterberg-edit-surface" ref={formNav.ref} onKeyDown={formNav.onKeyDown}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b bg-muted/30 px-5 py-2.5 text-xs" data-testid="atterberg-record-summary">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2 border-b bg-muted/30 px-5 py-2.5 text-xs" data-testid="atterberg-record-summary">
+        <ContextEditableField label="Sample ID" value={record.label || sampleMetadata?.sampleId || ""} onChange={onUpdateLabel} placeholder="e.g. BH1" />
+        <ContextEditableField label="Sample #" value={record.sampleNumber || ""} onChange={onUpdateSampleNumber} placeholder="e.g. 1" />
+        <ContextEditableField label="Date tested" value={record.dateTested || ""} onChange={onUpdateDateTested} placeholder="YYYY-MM-DD" />
+        <ContextEditableField label="Date submitted" value={record.dateSubmitted || ""} onChange={onUpdateDateSubmitted} placeholder="YYYY-MM-DD" />
         {summaryItems.map((item) => (
           <span key={item.label}>
             <span className="text-muted-foreground">{item.label}: </span>
@@ -292,25 +292,6 @@ const AtterbergRecordView = ({
         <div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4 border-t pt-4">
           <ContextField label="Material" value="Soil" />
           <ContextField label="Test type" value="Atterberg Limits" />
-          <ContextEditableField label="Sample ID" value={record.label} onChange={onUpdateLabel} placeholder="e.g. BH1" />
-          <ContextEditableField
-            label="Sample #"
-            value={record.sampleNumber || ""}
-            onChange={onUpdateSampleNumber}
-            placeholder="e.g. 1"
-          />
-          <ContextEditableField
-            label="Date tested"
-            value={record.dateTested || ""}
-            onChange={onUpdateDateTested}
-            placeholder="YYYY-MM-DD"
-          />
-          <ContextEditableField
-            label="Date submitted"
-            value={record.dateSubmitted || ""}
-            onChange={onUpdateDateSubmitted}
-            placeholder="YYYY-MM-DD"
-          />
         </div>
       </div>
 

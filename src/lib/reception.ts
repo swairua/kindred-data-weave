@@ -138,6 +138,7 @@ export const RECEPTION_TEST_CODES = [
   "UU",
   "CON",
   "CHEM",
+  "CCS",
   "CORE",
 ] as const;
 
@@ -402,6 +403,8 @@ export const receptionTestCodeToTestType = (code: string): "compressive" | "atte
     case "CBR":
     case "CHEM":
       return "grading";
+    case "CCS":
+      return "compressive";
     case "CORE":
       return "coring";
     default:

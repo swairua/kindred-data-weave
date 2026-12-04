@@ -14,6 +14,7 @@ const RECEIPT_TEST_LABELS: Record<string, string> = {
   UU: "UU triaxial",
   CON: "Consolidation",
   CHEM: "Sulfate, chloride, pH",
+  CCS: "Concrete Cube Compressive Strength",
 };
 
 const receiptSampleType = (sample: { sampleType: string; container: string }): string => {

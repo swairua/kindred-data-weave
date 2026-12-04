@@ -862,15 +862,22 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
       {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
 
       {/* Summary line - key sample identity fields */}
-      <div className="summary-above-form mb-3 text-sm font-medium text-foreground flex flex-wrap gap-4">
-        {record.sampleNumber && <span>Sample No.: {record.sampleNumber}</span>}
-        {record.label && <span>Sample ID: {record.label}</span>}
-        {record.sampleDepthFrom && <span>Depth From: {record.sampleDepthFrom} m</span>}
-        {record.sampleDepthTo && <span>Depth To: {record.sampleDepthTo} m</span>}
-        {record.sampledSubmittedBy && <span>Submitted By: {record.sampledSubmittedBy}</span>}
-        {record.testedBy && <span>Tested By: {record.testedBy}</span>}
-        {record.dateTested && <span>Date Tested: {record.dateTested}</span>}
-      </div>
+      <dl className="summary-above-form grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border bg-card p-4 shadow-sm sm:grid-cols-4">
+        {[
+          ["Sample No.", record.sampleNumber],
+          ["Sample ID", record.label],
+          ["Depth From", record.sampleDepthFrom && `${record.sampleDepthFrom} m`],
+          ["Depth To", record.sampleDepthTo && `${record.sampleDepthTo} m`],
+          ["Submitted By", record.sampledSubmittedBy],
+          ["Tested By", record.testedBy],
+          ["Date Tested", record.dateTested],
+        ].filter(([, value]) => value).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+            <dd className="truncate text-sm font-medium text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
       <section className="record-card record-identity">
         <div className="flex items-start justify-between gap-3 border-b px-4 py-3">

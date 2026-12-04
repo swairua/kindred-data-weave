@@ -54,7 +54,7 @@ const getSteps = (testKey: string | null, isReceptionHandoff: boolean = false): 
     { id: "test", label: "Test type" },
   ];
 
-  if (isCompressiveStrengthTest) {
+  if (isCompressiveStrengthTest && !isReceptionHandoff) {
     steps.push({ id: "existing", label: "Select test" });
   }
 
@@ -183,16 +183,15 @@ const RecordTestWizard = () => {
   const projectIdFromParam = parsedProjectId !== null && Number.isInteger(parsedProjectId) && parsedProjectId > 0
     ? parsedProjectId
     : null;
-  const [receptionHandoff, setReceptionHandoff] = useState<Record<string, string> | null>(null);
-
   // Create a memoized version of getSteps that depends on isReceptionHandoff
   const memoizedGetSteps = useMemo(() => getSteps(initialTest, isReceptionHandoff), [initialTest, isReceptionHandoff]);
 
   // Calculate the initial step based on isReceptionHandoff
   const initialStep = useMemo(() => {
     if (isReceptionHandoff) {
-      const projectStepIndex = memoizedGetSteps.findIndex(s => s.id === "project");
-      return projectStepIndex >= 0 ? projectStepIndex : 0;
+      const startStepId = initialTest === "compressive" ? "sample" : "project";
+      const startStepIndex = memoizedGetSteps.findIndex(s => s.id === startStepId);
+      return startStepIndex >= 0 ? startStepIndex : 0;
     }
     if (initialMaterial !== null || initialTest !== null || projectIdFromParam !== null) return 0;
     try {
@@ -256,8 +255,9 @@ const RecordTestWizard = () => {
 
   const [step, setStep] = useState(0);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
+  const [revealedReceptionFields, setRevealedReceptionFields] = useState<Partial<Record<keyof WizardState, boolean>>>({});
   const fromReception = isReceptionHandoff || receptionHandoff !== null;
-  const showReceptionGap = (value: string) => !fromReception || value.trim() === "";
+  const showReceptionGap = (field: keyof WizardState) => !fromReception || String(state[field]).trim() === "" || revealedReceptionFields[field] === true;
 
   // When opened from reception via rcNo+labId, load the reception sample to pre-fill sample fields.
   useEffect(() => {
@@ -415,6 +415,7 @@ const RecordTestWizard = () => {
 
   const update = <K extends keyof WizardState>(key: K, value: WizardState[K]) => {
     setState((prev) => ({ ...prev, [key]: value }));
+    setRevealedReceptionFields((prev) => ({ ...prev, [key]: true }));
   };
 
   const materialOptions = useMemo(() => {
@@ -446,9 +447,9 @@ const RecordTestWizard = () => {
       return;
     }
     if (!testData.testDefinitionsError && isInitialTestValid(initialMaterial, initialTest, selectedDefinitionEnabled, initialTest ? registry.hasTest(initialTest) : false)) {
-      const targetStepId = initialTest === "compressive"
-        ? "existing"
-        : (isReceptionHandoff ? "project" : (projectIdFromParam !== null ? "sample" : "project"));
+      const targetStepId = isReceptionHandoff
+        ? (initialTest === "compressive" ? "sample" : "project")
+        : (initialTest === "compressive" ? "existing" : (projectIdFromParam !== null ? "sample" : "project"));
       const targetStep = getSteps(initialTest, isReceptionHandoff)
         .findIndex((wizardStep) => wizardStep.id === targetStepId);
       if (targetStep !== -1) setStep(targetStep);
@@ -705,10 +706,10 @@ const RecordTestWizard = () => {
         projectPayload.county = state.county.trim();
         projectPayload.submitted_by = state.submittedBy.trim();
         projectPayload.date_submitted = state.dateSubmitted || null;
-        projectPayload.custom_fields = state.customFields
-          .filter((field) => field.name.trim() || field.value.trim())
-          .map((field) => ({ name: field.name.trim(), value: field.value.trim() }));
       }
+      projectPayload.custom_fields = state.customFields
+        .filter((field) => field.name.trim() || field.value.trim())
+        .map((field) => ({ name: field.name.trim(), value: field.value.trim() }));
 
       const response = await createRecord<{ id: number }>("projects", projectPayload);
       const projectId = response.data?.id;
@@ -740,7 +741,7 @@ const RecordTestWizard = () => {
         customFields: state.customFields,
       });
       setNewProjectOpen(false);
-      if (isCompressiveStrengthTest || isGradingTest || isProctorTest) {
+      if (isReceptionHandoff || isCompressiveStrengthTest || isGradingTest || isProctorTest) {
         const sampleStepIndex = steps.findIndex((wizardStep) => wizardStep.id === "sample");
         setStep(sampleStepIndex);
       }
@@ -770,14 +771,36 @@ const RecordTestWizard = () => {
           ...prev,
           projectName: prev.projectName || handoff.project || "",
           clientName: prev.clientName || handoff.client || "",
+        contractor: prev.contractor || handoff.deliveredBy || "",
           clientRef: prev.clientRef || handoff.clientRef || "",
           sampleId: prev.sampleId || handoff.rcNo || "",
+          sampleNo: prev.sampleNo || handoff.sampleLabId || "",
+          sampleDepthFrom: prev.sampleDepthFrom || parseDepthLabel(handoff.sampleDepthLabel || "").from,
+          sampleDepthTo: prev.sampleDepthTo || parseDepthLabel(handoff.sampleDepthLabel || "").to,
+          sampleDateSubmitted: prev.sampleDateSubmitted || (handoff.receivedAt ? String(handoff.receivedAt).slice(0, 10) : ""),
         }));
       }
     } catch (e) {
       console.warn('[RecordTestWizard] Failed to parse reception handoff data:', e);
-    }
-  }, []);
+  }
+}, []);
+
+  useEffect(() => {
+    if (state.testKey !== "compressive") return;
+    testData.updateConcreteTestMetadata({
+      cement: state.cement,
+      fineAggregate: state.fineAggregate,
+      coarseAggregate: state.coarseAggregate,
+      contractor: state.contractor,
+      county: state.county,
+      concreteClass: state.concreteClass,
+      section: state.section,
+      madeBy: state.madeBy,
+      slump: state.slump,
+      clientRef: state.clientRef,
+      dateTested: state.dateTested,
+    });
+  }, [state.testKey, state.cement, state.fineAggregate, state.coarseAggregate, state.contractor, state.county, state.concreteClass, state.section, state.madeBy, state.slump, state.clientRef, state.dateTested]);
 
     const handleFinish = async () => {
     if (state.templateProjectId !== null && !standardIsActive(projectStandardFamily, state.standard)) {
@@ -1099,6 +1122,92 @@ const RecordTestWizard = () => {
     })();
   };
 
+    const receptionSummaryCard = isReceptionHandoff && receptionHandoff && (
+      <div className="rounded-md border bg-muted/30 p-3">
+        <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <span>Reception details</span>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project date</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.projectDate}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Standard</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.standard}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Contractor</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample ID</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleId}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth from (m)</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthFrom}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth to (m)</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthTo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sampled &amp; Submitted by</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampledSubmittedBy}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleNo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Date Submitted</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDateSubmitted}</dd>
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="flex flex-col min-h-svh">
         {/* Header */}
@@ -1377,51 +1486,7 @@ const RecordTestWizard = () => {
 
               {steps[step]?.id === "project" && (
                 <section className="mx-auto w-full max-w-lg space-y-5 animate-fade-in">
-                  {isReceptionHandoff && receptionHandoff && (
-                    <div className="rounded-md border bg-muted/30 p-3">
-                      <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <span>Reception details</span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
-                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {receptionSummaryCard}
 
                   <Button type="button" variant="ghost" onClick={handleBack} className="-ml-2 h-auto gap-2 px-2 py-1 text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" /> Back
@@ -1488,32 +1553,84 @@ const RecordTestWizard = () => {
                   {(isReceptionHandoff || ((isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
                     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                       <p className="text-sm font-medium">New project details</p>
-                      <div className="space-y-2">
-                        <Label htmlFor="template-project-name">Project name *</Label>
-                        <Input id="template-project-name" value={state.projectName} onChange={(e) => update("projectName", e.target.value)} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="template-project-client">Client name *</Label>
-                        <Input id="template-project-client" value={state.clientName} onChange={(e) => update("clientName", e.target.value)} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="template-project-date">Project date</Label>
-                        <Input id="template-project-date" type="date" value={state.projectDate} onChange={(e) => update("projectDate", e.target.value)} />
-                      </div>
+                      {!isReceptionHandoff && (
+                        <>
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-name">Project name *</Label>
+                            <Input id="template-project-name" value={state.projectName} onChange={(e) => update("projectName", e.target.value)} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-client">Client name *</Label>
+                            <Input id="template-project-client" value={state.clientName} onChange={(e) => update("clientName", e.target.value)} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-date">Project date</Label>
+                            <Input id="template-project-date" type="date" value={state.projectDate} onChange={(e) => update("projectDate", e.target.value)} />
+                          </div>
+                        </>
+                      )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="template-project-contractor">Contractor *</Label>
-                          <Input id="template-project-contractor" value={state.contractor} onChange={(e) => update("contractor", e.target.value)} />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="template-project-county">County *</Label>
-                          <Input id="template-project-county" value={state.county} onChange={(e) => update("county", e.target.value)} />
-                        </div>
+                        {(!isReceptionHandoff || !state.contractor.trim() || revealedReceptionFields.contractor) && (
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-contractor">Contractor *</Label>
+                            <Input id="template-project-contractor" value={state.contractor} onChange={(e) => { update("contractor", e.target.value); setRevealedReceptionFields((prev) => ({ ...prev, contractor: true })); }} />
+                          </div>
+                        )}
+                        {(!isReceptionHandoff || !state.county.trim() || revealedReceptionFields.county) && (
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-county">County *</Label>
+                            <Input id="template-project-county" value={state.county} onChange={(e) => { update("county", e.target.value); setRevealedReceptionFields((prev) => ({ ...prev, county: true })); }} />
+                          </div>
+                        )}
                       </div>
+                      {isReceptionHandoff && (
+                        <div className="space-y-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-fit gap-2"
+                            onClick={() => setState((prev) => ({ ...prev, customFields: [...prev.customFields, { name: "", value: "" }] }))}
+                          >
+                            <Plus className="h-3 w-3" /> Add custom field
+                          </Button>
+                          {state.customFields.map((field, index) => (
+                            <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                              <Input
+                                aria-label={`Custom field ${index + 1} name`}
+                                placeholder="Field name"
+                                value={field.name}
+                                onChange={(e) => setState((prev) => ({
+                                  ...prev,
+                                  customFields: prev.customFields.map((item, itemIndex) => itemIndex === index ? { ...item, name: e.target.value } : item),
+                                }))}
+                              />
+                              <Input
+                                aria-label={`Custom field ${index + 1} value`}
+                                placeholder="Field value"
+                                value={field.value}
+                                onChange={(e) => setState((prev) => ({
+                                  ...prev,
+                                  customFields: prev.customFields.map((item, itemIndex) => itemIndex === index ? { ...item, value: e.target.value } : item),
+                                }))}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Remove custom field ${index + 1}`}
+                                onClick={() => setState((prev) => ({ ...prev, customFields: prev.customFields.filter((_, itemIndex) => itemIndex !== index) }))}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  {(projectStandardFamily === "compressive" || projectStandardFamily === "atterberg" || projectStandardFamily === "proctor" || projectStandardFamily === "grading") && (
+                  {!isReceptionHandoff && (projectStandardFamily === "compressive" || projectStandardFamily === "atterberg" || projectStandardFamily === "proctor" || projectStandardFamily === "grading") && (
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-muted-foreground">Standard</span>
                       <div className="w-56">
@@ -1527,13 +1644,21 @@ const RecordTestWizard = () => {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-3">
-                    <Button type="button" variant="outline" className="gap-2" onClick={openNewProjectDialog}>
-                      <Plus className="h-4 w-4" /> New project
-                    </Button>
-                    <Button type="button" onClick={handleNext} disabled={!canAdvance} className="gap-2">
-                      Continue <ArrowRight className="h-4 w-4" />
-                    </Button>
+                  <div className={cn("flex items-center gap-3", isReceptionHandoff ? "justify-end" : "justify-between")}>
+                    {!isReceptionHandoff && (
+                      <Button type="button" variant="outline" className="gap-2" onClick={openNewProjectDialog}>
+                        <Plus className="h-4 w-4" /> New project
+                      </Button>
+                    )}
+                    {isReceptionHandoff && state.projectId === null ? (
+                      <Button type="button" onClick={handleCreateProject} disabled={!canCreateProject || isCreatingProject} className="gap-2">
+                        Continue <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button type="button" onClick={handleNext} disabled={!canAdvance} className="gap-2">
+                        Continue <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </section>
               )}
@@ -1548,10 +1673,13 @@ const RecordTestWizard = () => {
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Step {step + 1} of {steps.length}</p>
                   <h2 className="text-2xl font-semibold tracking-tight">Concrete cube details</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Tip: open this step from Reception with <span className="font-mono">/record?material=concrete&amp;test=compressive&amp;labId=26-0418/01</span> to pre-fill the Lab ID below.
-                  </p>
+                  {!isReceptionHandoff && (
+                    <p className="text-xs text-muted-foreground">
+                      Tip: open this step from Reception with <span className="font-mono">/record?material=concrete&amp;test=compressive&amp;labId=26-0418/01</span> to pre-fill the Lab ID below.
+                    </p>
+                  )}
                 </div>
+                {receptionSummaryCard}
                 <FormCard className="p-4 sm:p-4">
                   <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
@@ -1637,18 +1765,11 @@ const RecordTestWizard = () => {
                 <div className="text-center">
                   <h2 className="text-lg font-semibold tracking-tight">{isGradingTest ? "Particle size distribution" : "Proctor"} — sample details</h2>
                 </div>
-                {receptionHandoff && (
-                  <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-                    <span className="font-medium">{receptionHandoff.sample.labId}</span>
-                    <span className="text-muted-foreground">
-                      {` · ${[receptionHandoff.consignment.rcNo, receptionHandoff.consignment.client, receptionHandoff.sample.sampleType, receptionHandoff.sample.container].filter(Boolean).join(" · ")} · Received ${receptionHandoff.consignment.receivedAt.slice(0, 10)}`}
-                    </span>
-                  </p>
-                )}
+                {receptionSummaryCard}
                 {fromReception && sampleIdNotice}
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {showReceptionGap(state.sampleId) && (
+                    {showReceptionGap("sampleId") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-id`}>Sample ID *</Label>
                       <Input
@@ -1660,6 +1781,7 @@ const RecordTestWizard = () => {
                       {sampleIdNotice}
                     </div>
                     )}
+                    {!fromReception && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-no`}>Sample No. *</Label>
                       <Input
@@ -1669,7 +1791,8 @@ const RecordTestWizard = () => {
                         placeholder="e.g. 1"
                       />
                     </div>
-                    {showReceptionGap(state.sampleDepthFrom) && (
+                    )}
+                    {showReceptionGap("sampleDepthFrom") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-from`}>Sample Depth From (m) *</Label>
                       <Input
@@ -1680,7 +1803,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampleDepthTo) && (
+                    {showReceptionGap("sampleDepthTo") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-to`}>Sample Depth To (m) *</Label>
                       <Input
@@ -1691,7 +1814,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampledSubmittedBy) && (
+                    {showReceptionGap("sampledSubmittedBy") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sampled-submitted-by`}>Sampled &amp; Submitted by *</Label>
                       <Input
@@ -1701,7 +1824,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampleDateSubmitted) && (
+                    {showReceptionGap("sampleDateSubmitted") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-date-submitted`}>Date Submitted *</Label>
                       <Input
@@ -1736,9 +1859,10 @@ const RecordTestWizard = () => {
                   <h2 className="text-lg font-semibold tracking-tight">Sample setup</h2>
                   <p className="mt-1 text-xs text-muted-foreground">Identify the sample you're testing.</p>
                 </div>
+                {receptionSummaryCard}
                 <FormCard>
                   <div className="space-y-4">
-                    {showReceptionGap(state.sampleId) && (
+                    {showReceptionGap("sampleId") && (
                     <div className="space-y-2">
                       <Label htmlFor="sample-id">Sample ID *</Label>
                       <Input
@@ -1750,9 +1874,9 @@ const RecordTestWizard = () => {
                       {sampleIdNotice}
                     </div>
                     )}
-                    {(showReceptionGap(state.sampleDepthFrom) || showReceptionGap(state.sampleDepthTo)) && (
+                    {(showReceptionGap("sampleDepthFrom") || showReceptionGap("sampleDepthTo")) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {showReceptionGap(state.sampleDepthFrom) && (
+                      {showReceptionGap("sampleDepthFrom") && (
                       <div className="space-y-2">
                         <Label htmlFor="depth-from">Depth from *</Label>
                         <Input
@@ -1763,7 +1887,7 @@ const RecordTestWizard = () => {
                         />
                       </div>
                       )}
-                      {showReceptionGap(state.sampleDepthTo) && (
+                      {showReceptionGap("sampleDepthTo") && (
                       <div className="space-y-2">
                         <Label htmlFor="depth-to">Depth to *</Label>
                         <Input
@@ -1799,6 +1923,7 @@ const RecordTestWizard = () => {
               <h2 className="text-lg font-semibold tracking-tight">Ready to record</h2>
               <p className="mt-1 text-xs text-muted-foreground">Review and start data entry.</p>
             </div>
+            {receptionSummaryCard}
             <div className="summary-above-form space-y-1 text-sm font-medium text-foreground">
               {state.clientName && <span>Client: {state.clientName}</span>}
               {state.sampleId && <span>Lab ID: {state.sampleId}</span>}
@@ -1816,7 +1941,7 @@ const RecordTestWizard = () => {
           </section>
               )}
 
-              {step > 1 && steps[step]?.id !== "project" && steps[step]?.id !== "existing" && (
+              {!["material", "test", "project", "existing"].includes(steps[step]?.id ?? "") && (
                 <div className={cn("mt-6 mx-auto flex w-full items-center gap-3", isCompressiveStrengthTest ? "max-w-2xl" : "max-w-md justify-between")}>
                   {!isCompressiveStrengthTest && (
                     <Button type="button" variant="outline" onClick={handleBack} className="gap-1.5">
