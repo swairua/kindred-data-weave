@@ -1160,6 +1160,22 @@ const RecordTestWizard = () => {
             <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
           </div>
           <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample ID</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleId}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth from (m)</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthFrom}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth to (m)</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthTo}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sampled &amp; Submitted by</dt>
+            <dd className="truncate text-xs font-medium text-foreground">{state.sampledSubmittedBy}</dd>
+          </div>
+          <div className="min-w-0">
             <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
             <dd className="truncate text-xs font-medium text-foreground">{state.sampleNo}</dd>
           </div>
