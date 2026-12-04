@@ -254,9 +254,9 @@ const RecordTestWizard = () => {
 
   const [step, setStep] = useState(0);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
-  const [revealedReceptionFields, setRevealedReceptionFields] = useState({ contractor: false, county: false });
+  const [revealedReceptionFields, setRevealedReceptionFields] = useState<Partial<Record<keyof WizardState, boolean>>>({});
   const fromReception = isReceptionHandoff || receptionHandoff !== null;
-  const showReceptionGap = (value: string) => !fromReception || value.trim() === "";
+  const showReceptionGap = (field: keyof WizardState) => !fromReception || String(state[field]).trim() === "" || revealedReceptionFields[field] === true;
 
   // When opened from reception via rcNo+labId, load the reception sample to pre-fill sample fields.
   useEffect(() => {
@@ -414,6 +414,7 @@ const RecordTestWizard = () => {
 
   const update = <K extends keyof WizardState>(key: K, value: WizardState[K]) => {
     setState((prev) => ({ ...prev, [key]: value }));
+    setRevealedReceptionFields((prev) => ({ ...prev, [key]: true }));
   };
 
   const materialOptions = useMemo(() => {
@@ -1728,7 +1729,7 @@ const RecordTestWizard = () => {
                 {fromReception && sampleIdNotice}
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {showReceptionGap(state.sampleId) && (
+                    {showReceptionGap("sampleId") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sample-id`}>Sample ID *</Label>
                       <Input
@@ -1751,7 +1752,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampleDepthFrom) && (
+                    {showReceptionGap("sampleDepthFrom") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-from`}>Sample Depth From (m) *</Label>
                       <Input
@@ -1762,7 +1763,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampleDepthTo) && (
+                    {showReceptionGap("sampleDepthTo") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-depth-to`}>Sample Depth To (m) *</Label>
                       <Input
@@ -1773,7 +1774,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampledSubmittedBy) && (
+                    {showReceptionGap("sampledSubmittedBy") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-sampled-submitted-by`}>Sampled &amp; Submitted by *</Label>
                       <Input
@@ -1783,7 +1784,7 @@ const RecordTestWizard = () => {
                       />
                     </div>
                     )}
-                    {showReceptionGap(state.sampleDateSubmitted) && (
+                    {showReceptionGap("sampleDateSubmitted") && (
                     <div className="space-y-2">
                       <Label htmlFor={`${state.testKey}-date-submitted`}>Date Submitted *</Label>
                       <Input
@@ -1820,7 +1821,7 @@ const RecordTestWizard = () => {
                 </div>
                 <FormCard>
                   <div className="space-y-4">
-                    {showReceptionGap(state.sampleId) && (
+                    {showReceptionGap("sampleId") && (
                     <div className="space-y-2">
                       <Label htmlFor="sample-id">Sample ID *</Label>
                       <Input
@@ -1832,9 +1833,9 @@ const RecordTestWizard = () => {
                       {sampleIdNotice}
                     </div>
                     )}
-                    {(showReceptionGap(state.sampleDepthFrom) || showReceptionGap(state.sampleDepthTo)) && (
+                    {(showReceptionGap("sampleDepthFrom") || showReceptionGap("sampleDepthTo")) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {showReceptionGap(state.sampleDepthFrom) && (
+                      {showReceptionGap("sampleDepthFrom") && (
                       <div className="space-y-2">
                         <Label htmlFor="depth-from">Depth from *</Label>
                         <Input
@@ -1845,7 +1846,7 @@ const RecordTestWizard = () => {
                         />
                       </div>
                       )}
-                      {showReceptionGap(state.sampleDepthTo) && (
+                      {showReceptionGap("sampleDepthTo") && (
                       <div className="space-y-2">
                         <Label htmlFor="depth-to">Depth to *</Label>
                         <Input
