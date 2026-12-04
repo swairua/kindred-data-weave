@@ -19,7 +19,7 @@ import { buildCoringReportPDF, type CoringCoreReport } from "@/lib/coringReportP
 import { pdfFileName, printPDFDocument } from "@/lib/pdfGenerator";
 import { formatReportDate } from "@/lib/compressivePdfGenerator";
 import { useTestReport } from "@/hooks/useTestReport";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE_URL, buildApiUrl, getSessionToken, saveReceptionConsignment, listRecords, readRecord, uploadCoringPhoto, discardCoringPhoto } from "@/lib/api";
 import { emptyReceptionConsignment, nextRcNo, emptyReceptionSample, type ReceptionConsignmentInput, type ReceptionSampleInput } from "@/lib/reception";
 import { SessionContext } from "@/context/SessionContext";
@@ -79,13 +79,13 @@ const CORING_TEST_NAME = "Concrete Coring: Core Compressive Strength";
 
 const CORING_ROW_DEFAULTS: CoringRow = {
   coreId: "CR1",
-  diameter: "82",
-  lengthBefore: "150",
-  lengthAfter: "82",
-  weightInAir: "1200",
-  load: "300",
-  depth: "0.0-2.0",
-  failureMode: "Sparsely distributed aggregates with maximum size approximately 20mm",
+  diameter: "",
+  lengthBefore: "",
+  lengthAfter: "",
+  weightInAir: "",
+  load: "",
+  depth: "",
+  failureMode: "",
   comments: "",
   pileBeforeImage: "",
   pileAfterImage: "",
@@ -179,12 +179,10 @@ export const CoringTest = ({ testKey }: CoringTestProps) => {
   const coringMetadata = testData.recordMetadata.coring ?? {};
   const projectId = project.currentProjectId ?? null;
   const navigate = useNavigate();
+  const location = useLocation();
+  const isNewRecord = new URLSearchParams(location.search).get("newRecord") === "1";
   const user = useContext(SessionContext)?.user;
-  const [rows, setRows] = useState<CoringRow[]>([
-    { ...CORING_ROW_DEFAULTS, coreId: "CR1" },
-    { ...CORING_ROW_DEFAULTS, coreId: "CR2" },
-    { ...CORING_ROW_DEFAULTS, coreId: "CR3" },
-  ]);
+  const [rows, setRows] = useState<CoringRow[]>([]);
   const [activeCoreIndex, setActiveCoreIndex] = useState(0);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportAction, setReportAction] = useState<"pdf" | "print" | null>(null);
@@ -309,7 +307,7 @@ const [recordId, setRecordId] = useState<number | null>(null);
   }, []);
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || isNewRecord) return;
     let active = true;
     loadTestResult(projectId, "coring")
       .then((result) => {
@@ -354,7 +352,7 @@ const [recordId, setRecordId] = useState<number | null>(null);
       })
       .catch((error) => console.error("Failed to load coring result", error));
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, isNewRecord]);
     const getLDRatio = useCallback((row: CoringRow) => {
     const d = parseFloat(row.diameter);
     const l = parseFloat(row.lengthAfter);
@@ -516,7 +514,9 @@ const update = useCallback((i: number, field: keyof CoringRow, val: string) => {
       seenIds.add(row.coreId.trim());
       allErrors.push(...validateRow(row, i));
     });
-    if (rows.length < 3) {
+    if (rows.length === 0) {
+      allErrors.push({ rowIndex: -1, field: "rows", message: "Add at least one core before saving" });
+    } else if (rows.length < 3) {
       allErrors.push({ rowIndex: -1, field: "rows", message: "At least 3 cores are required to report a mean strength" });
     }
     return allErrors;
@@ -980,7 +980,7 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
       title="Concrete Core Testing (BS EN 12504-1:2009)" 
       testKey={testKey} 
       onSave={handleSave} 
-      onClear={() => { markUserTouched(); setRows([{ ...CORING_ROW_DEFAULTS, coreId: "CR1" }, { ...CORING_ROW_DEFAULTS, coreId: "CR2" }, { ...CORING_ROW_DEFAULTS, coreId: "CR3" }]); setActiveCoreIndex(0); }}
+      onClear={() => { markUserTouched(); setRows([]); setActiveCoreIndex(0); setValidationErrors([]); }}
       onExportPDF={exportPDF}
       onPrint={handlePrint}
       canExport={canExport}
@@ -1086,6 +1086,12 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
         </div>
       </div>
 
+      {rows.length === 0 && (
+        <div className="mb-4 rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
+          No cores added yet. Select Add Core to enter test measurements.
+        </div>
+      )}
+
       {/* Core Data Entry */}
       {rows.length > 0 && <div className="overflow-x-auto mb-4">
         <table className="w-full text-xs border-collapse">
@@ -1126,7 +1132,7 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
                   <td className="py-1 px-1.5"><Input value={row.coreId} onChange={(e) => update(i, "coreId", e.target.value)} className={`h-7 w-16 text-xs ${validationErrors.some(e => e.rowIndex === i && e.field === "coreId") ? "border-destructive" : ""}`} /></td>
                   <td className="py-1 px-1.5">
                     <Select value={row.depth} onValueChange={(v) => update(i, "depth", v)}>
-                      <SelectTrigger className={`h-7 w-24 text-xs ${validationErrors.some(e => e.rowIndex === i && e.field === "depth") ? "border-destructive" : ""}`}><SelectValue /></SelectTrigger>
+                      <SelectTrigger className={`h-7 w-24 text-xs ${validationErrors.some(e => e.rowIndex === i && e.field === "depth") ? "border-destructive" : ""}`}><SelectValue placeholder="Depth" /></SelectTrigger>
                       <SelectContent>
                         {DEPTH_OPTIONS.map(d => <SelectItem key={d} value={d} className="text-xs">{d}</SelectItem>)}
                       </SelectContent>
@@ -1152,7 +1158,7 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
                   <td className="py-1 px-1.5"><Input type="number" value={row.excessVoidage} onChange={(e) => update(i, "excessVoidage", e.target.value)} className="h-7 w-20 text-xs" placeholder="1.00" step="0.01" /></td>
                   <td className="py-1 px-1.5">
                     <Select value={row.failureMode} onValueChange={(v) => update(i, "failureMode", v)}>
-                      <SelectTrigger className="h-7 w-full text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-7 w-full text-xs"><SelectValue placeholder="Select failure mode" /></SelectTrigger>
                       <SelectContent>
                         {FAILURE_MODES.map(f => <SelectItem key={f} value={f} className="text-xs">{f}</SelectItem>)}
                       </SelectContent>
