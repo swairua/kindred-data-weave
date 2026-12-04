@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import WizardStepper, { type WizardStep } from "@/components/WizardStepper";
 import FormCard from "@/components/wizard/FormCard";
-import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError, listReceptionConsignments } from "@/lib/api";
+import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError, listReceptionConsignments, updateRecord } from "@/lib/api";
 import type { ReceptionConsignmentInput, ReceptionSampleInput } from "@/lib/reception";
 import { type ApiCompressiveTestRow, type ApiProjectRow } from "@/types/api";
 import { getExpectedTestType, hasRequiredSoilSampleMetadata, isInitialTestValid, isTestAllowed, toRecordMetadata, type Material } from "@/lib/recordTestWizard";
@@ -46,7 +46,7 @@ const MATERIAL_PRESENTATION: Record<Material, { label: string; Icon: LucideIcon 
 const isTemplateCloneTestKey = (testKey: string | null): boolean =>
   testKey === "grading" || testKey === "proctor" || testKey === "atterberg";
 
-const getSteps = (testKey: string | null): WizardStep[] => {
+const getSteps = (testKey: string | null, isReceptionHandoff: boolean = false): WizardStep[] => {
   const isCompressiveStrengthTest = testKey === "compressive";
 
   const steps: WizardStep[] = [
@@ -66,6 +66,12 @@ const getSteps = (testKey: string | null): WizardStep[] => {
     { id: "sample", label: isCompressiveStrengthTest ? "Concrete cube details" : "Sample" },
     { id: "entry", label: "Record" },
   );
+
+  // Coming from a reception handoff: material and test type are already known,
+  // so the wizard starts at the "project" or "existing" step directly.
+  if (isReceptionHandoff) {
+    return steps.filter((s) => s.id !== "material" && s.id !== "test");
+  }
 
   return steps;
 };
@@ -165,14 +171,38 @@ const RecordTestWizard = () => {
   const company = useCompanyDetails();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialMaterial = searchParams.get("material") as Material | null;
-  const initialTest = searchParams.get("test") as string | null;
-  const projectIdParam = searchParams.get("projectId");
-  const resultIdParam = searchParams.get("resultId");
+  
+  // Read parameters from hash URL for HashRouter
+  const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '');
+  const initialMaterial = (searchParams.get("material") || hashParams.get("material")) as Material | null;
+  const initialTest = (searchParams.get("test") || hashParams.get("test")) as string | null;
+  const isReceptionHandoff = (searchParams.get("from") === "reception" || hashParams.get("from") === "reception") && initialMaterial !== null && initialTest !== null;
+  const projectIdParam = searchParams.get("projectId") || hashParams.get("projectId");
+  const resultIdParam = searchParams.get("resultId") || hashParams.get("resultId");
   const parsedProjectId = projectIdParam ? parseInt(projectIdParam, 10) : null;
   const projectIdFromParam = parsedProjectId !== null && Number.isInteger(parsedProjectId) && parsedProjectId > 0
     ? parsedProjectId
     : null;
+  const [receptionHandoff, setReceptionHandoff] = useState<Record<string, string> | null>(null);
+
+  // Create a memoized version of getSteps that depends on isReceptionHandoff
+  const memoizedGetSteps = useMemo(() => getSteps(initialTest, isReceptionHandoff), [initialTest, isReceptionHandoff]);
+
+  // Calculate the initial step based on isReceptionHandoff
+  const initialStep = useMemo(() => {
+    if (isReceptionHandoff) {
+      const projectStepIndex = memoizedGetSteps.findIndex(s => s.id === "project");
+      return projectStepIndex >= 0 ? projectStepIndex : 0;
+    }
+    if (initialMaterial !== null || initialTest !== null || projectIdFromParam !== null) return 0;
+    try {
+      const storedStep = Number(sessionStorage.getItem(STEP_STORAGE_KEY));
+      return Number.isInteger(storedStep) && storedStep >= 0 ? storedStep : 0;
+    } catch {
+      return 0;
+    }
+  }, [isReceptionHandoff, initialMaterial, initialTest, projectIdFromParam, memoizedGetSteps]);
+
   // Reception handoff: /record?material=concrete&test=compressive&labId=26-0418/01
   // pre-fills the sample id so the test stays linked to the logged sample.
   const labIdFromParam = searchParams.get("labId") || searchParams.get("labRef");
@@ -224,18 +254,12 @@ const RecordTestWizard = () => {
     return defaults;
   });
 
-  const [step, setStep] = useState(() => {
-    if (initialMaterial !== null || initialTest !== null || projectIdFromParam !== null) return 0;
-    try {
-      const storedStep = Number(sessionStorage.getItem(STEP_STORAGE_KEY));
-      return Number.isInteger(storedStep) && storedStep >= 0 ? storedStep : 0;
-    } catch {
-      return 0;
-    }
-  });
-  const [receptionHandoff, setReceptionHandoff] = useState<{ consignment: ReceptionConsignmentInput; sample: ReceptionSampleInput } | null>(null);
-  const fromReception = receptionHandoff !== null;
+  const [step, setStep] = useState(0);
+  const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
+  const fromReception = isReceptionHandoff || receptionHandoff !== null;
   const showReceptionGap = (value: string) => !fromReception || value.trim() === "";
+
+  // When opened from reception via rcNo+labId, load the reception sample to pre-fill sample fields.
   useEffect(() => {
     if (!rcNoFromParam || !labIdFromParam) return;
     let active = true;
@@ -246,7 +270,20 @@ const RecordTestWizard = () => {
         const sample = consignment?.samples.find((row) => row.labId === labIdFromParam);
         if (!consignment || !sample) return;
         const depths = parseDepthLabel(sample.depthLabel);
-        setReceptionHandoff({ consignment, sample });
+        setReceptionHandoff((prev) => ({
+          ...(prev || {}),
+          rcNo: consignment.rcNo,
+          testType: getExpectedTestType(state.testKey),
+          material: state.material || "",
+          client: consignment.client,
+          project: consignment.project,
+          clientRef: consignment.clientRef,
+          jobNo: consignment.jobNo,
+          receivedBy: consignment.receivedBy,
+          sampleCount: consignment.samples?.length ?? 0,
+          consignment,
+          sample,
+        }));
         setState((prev) => ({
           ...prev,
           sampleDepthFrom: prev.sampleDepthFrom || depths.from,
@@ -258,7 +295,6 @@ const RecordTestWizard = () => {
       .catch((err) => console.error("[RecordTestWizard] Failed to load reception sample:", err));
     return () => { active = false; };
   }, [rcNoFromParam, labIdFromParam]);
-
   const [, setStandardPolicyLoaded] = useState(false);
   const [pendingBackwardStep, setPendingBackwardStep] = useState<number | null>(null);
   const [projects, setProjects] = useState<ApiProjectRow[]>([]);
@@ -412,8 +448,8 @@ const RecordTestWizard = () => {
     if (!testData.testDefinitionsError && isInitialTestValid(initialMaterial, initialTest, selectedDefinitionEnabled, initialTest ? registry.hasTest(initialTest) : false)) {
       const targetStepId = initialTest === "compressive"
         ? "existing"
-        : projectIdFromParam !== null ? "sample" : "project";
-      const targetStep = getSteps(initialTest)
+        : (isReceptionHandoff ? "project" : (projectIdFromParam !== null ? "sample" : "project"));
+      const targetStep = getSteps(initialTest, isReceptionHandoff)
         .findIndex((wizardStep) => wizardStep.id === targetStepId);
       if (targetStep !== -1) setStep(targetStep);
     }
@@ -471,7 +507,7 @@ const RecordTestWizard = () => {
     });
   }, [projectStandardFamily]);
   const availableStandards = availableStandardsFor(projectStandardFamily);
-  const steps = useMemo(() => getSteps(state.testKey), [state.testKey]);
+  const steps = useMemo(() => getSteps(state.testKey, isReceptionHandoff), [state.testKey, isReceptionHandoff]);
   const projectLoadKey = `${state.material ?? ""}:${state.testKey ?? ""}:${projectsReloadKey}`;
 
   const canAdvance = useMemo(() => {
@@ -721,7 +757,29 @@ const RecordTestWizard = () => {
     && state.clientName.trim().length > 0
     && (!(isCompressiveStrengthTest || isGradingTest || isProctorTest) || (state.contractor.trim().length > 0 && state.county.trim().length > 0));
 
-  const handleFinish = async () => {
+
+  // Load reception handoff data from sessionStorage for the summary bar
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('reception_handoff_data');
+      if (raw) {
+        const handoff = JSON.parse(raw);
+        setReceptionHandoff(handoff);
+        // Pre-fill the new-project fields from the reception data
+        setState((prev) => ({
+          ...prev,
+          projectName: prev.projectName || handoff.project || "",
+          clientName: prev.clientName || handoff.client || "",
+          clientRef: prev.clientRef || handoff.clientRef || "",
+          sampleId: prev.sampleId || handoff.rcNo || "",
+        }));
+      }
+    } catch (e) {
+      console.warn('[RecordTestWizard] Failed to parse reception handoff data:', e);
+    }
+  }, []);
+
+    const handleFinish = async () => {
     if (state.templateProjectId !== null && !standardIsActive(projectStandardFamily, state.standard)) {
       toast.error("Choose an active engineering standard");
       return;
@@ -859,6 +917,26 @@ const RecordTestWizard = () => {
     const suffix = coringResultParam
       ? `?projectId=${finalProjectId}${coringResultParam}`
       : fromExisting ? `?newRecord=1&fromProject=${finalProjectId}${sourceParam}${testParam}` : "";
+    
+    // Mark reception as processed only after the project/test record is created (step 5 save).
+    if (isReceptionHandoff) {
+      const rcNo = sessionStorage.getItem('reception_rcno') || receptionHandoff?.rcNo;
+      if (rcNo) {
+        try {
+          await updateRecord("reception_consignments", rcNo, {
+            processedAt: new Date().toISOString(),
+            processedProjects: [{ testType: getExpectedTestType(state.testKey), projectId: finalProjectId }],
+          });
+          sessionStorage.removeItem('reception_rcno');
+          sessionStorage.removeItem('reception_handoff_data');
+          toast.success("Reception marked as processed");
+        } catch (error) {
+          console.error("Failed to mark reception as processed:", error);
+          toast.error("Failed to mark reception as processed");
+        }
+      }
+    }
+
     navigate(`/tests${suffix}#${state.testKey}`);
   };
 
@@ -1051,7 +1129,7 @@ const RecordTestWizard = () => {
         <main className="flex-1 overflow-y-auto px-0 py-4">
           <div className="w-full md:max-w-6xl md:mx-auto md:px-4">
             <div className="px-4 md:px-0">
-              {step === 0 && (
+              {steps[step]?.id === "material" && (
                 <section className="mx-auto max-w-md space-y-4 animate-fade-in">
                   <div className="text-center">
                     <h2 className="text-lg font-semibold tracking-tight">What are you testing today?</h2>
@@ -1113,7 +1191,7 @@ const RecordTestWizard = () => {
                 </section>
               )}
 
-              {step === 1 && (
+              {steps[step]?.id === "test" && (
                 <section className="mx-auto max-w-md space-y-4 animate-fade-in">
                   <Button type="button" variant="ghost" onClick={handleBack} className="-ml-2 h-auto gap-2 px-2 py-1 text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" /> Back
@@ -1299,16 +1377,63 @@ const RecordTestWizard = () => {
 
               {steps[step]?.id === "project" && (
                 <section className="mx-auto w-full max-w-lg space-y-5 animate-fade-in">
+                  {isReceptionHandoff && receptionHandoff && (
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <span>Reception details</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
+                          <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <Button type="button" variant="ghost" onClick={handleBack} className="-ml-2 h-auto gap-2 px-2 py-1 text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" /> Back
                   </Button>
 
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Step {step + 1} of {steps.length}</p>
-                    <h2 className="text-2xl font-semibold tracking-tight">Which project is this for?</h2>
-                    <p className="text-sm text-muted-foreground">{(isGradingTest || isProctorTest || isAtterbergTest) ? "Use an existing project as a template or create a new one." : "Pick an existing project or create a new one."}</p>
+                    <h2 className="text-2xl font-semibold tracking-tight">{isReceptionHandoff ? "Create project from reception" : "Which project is this for?"}</h2>
+                    <p className="text-sm text-muted-foreground">{isReceptionHandoff ? "A new project will be created with the reception details below. Fill in any missing fields." : ((isGradingTest || isProctorTest || isAtterbergTest) ? "Use an existing project as a template or create a new one." : "Pick an existing project or create a new one.")}</p>
                   </div>
 
+                  {!isReceptionHandoff && (
                   <div className="space-y-2">
                     <Label htmlFor="project-select">Project</Label>
                     <Select
@@ -1358,8 +1483,9 @@ const RecordTestWizard = () => {
                       </div>
                     )}
                   </div>
+                  )}
 
-                  {(isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null && (
+                  {(isReceptionHandoff || ((isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
                     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                       <p className="text-sm font-medium">New project details</p>
                       <div className="space-y-2">

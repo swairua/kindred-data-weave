@@ -68,14 +68,32 @@ const ReceptionPage: React.FC = () => {
   const handleProcessToProject = async (consignment: ReceptionConsignmentInput, testType: string) => {
     setProcessingTestType(testType);
     try {
-      const { projectId } = await processReceptionToProject(consignment, testType);
-      toast.success(`${TEST_TYPE_LABELS[testType] || testType} processed successfully for ${consignment.rcNo}.`);
-      const material = testType === "compressive" || testType === "coring" ? "concrete" : "soil";
-      const labId = consignment.samples?.[0]?.labId;
-      const labParam = labId ? `&labId=${encodeURIComponent(labId)}&rcNo=${encodeURIComponent(consignment.rcNo)}` : "";
-      navigate(`/record?material=${material}&test=${encodeURIComponent(testType)}&projectId=${projectId}${labParam}`);
+      // Determine material based on test type
+      const material = (testType === 'compressive' || testType === 'coring') ? 'concrete' : 'soil';
+      sessionStorage.setItem('reception_rcno', consignment.rcNo);
+      // Store full reception data for the wizard to display in the summary
+      try {
+        sessionStorage.setItem('reception_handoff_data', JSON.stringify({
+          rcNo: consignment.rcNo,
+          testType,
+          material,
+          client: consignment.client || '',
+          project: consignment.project || '',
+          clientRef: consignment.clientRef || '',
+          jobNo: consignment.jobNo || '',
+          receivedAt: consignment.receivedAt || '',
+          deliveredBy: consignment.deliveredBy || '',
+          receivedBy: consignment.receivedBy || '',
+          sampleCount: consignment.samples ? consignment.samples.length : 0,
+        }));
+      } catch (e) {
+        console.error('Failed to store reception data:', e);
+      }
+      // Navigate to record wizard; reception is marked processed only after the project is saved.
+      window.location.href = '/#/record?material=' + encodeURIComponent(material) + '&test=' + encodeURIComponent(testType) + '&rcNo=' + encodeURIComponent(consignment.rcNo) + '&from=reception';
+      toast.success(`${TEST_TYPE_LABELS[testType] || testType} ready for ${consignment.rcNo}.`);
     } catch (error) {
-      toast.error(`Failed to process ${TEST_TYPE_LABELS[testType] || testType}: ${error.message || "Unknown error"}`);
+      toast.error(`Failed to prepare ${TEST_TYPE_LABELS[testType] || testType}: ${error.message || "Unknown error"}`);
     } finally {
       setProcessingTestType(null);
     }
@@ -253,6 +271,40 @@ const ReceptionPage: React.FC = () => {
                   }`}>
                     {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
                   </span>
+                  {testTypeProgress.length > 0 && testTypeProgress.some(tp => !tp.processed && tp.pendingPairs.length > 0) && (
+                    <div className="flex items-center gap-2">
+                      {testTypeProgress.filter(tp => !tp.processed && tp.pendingPairs.length > 0).length === 1 ? (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const tp = testTypeProgress.find(t => !t.processed && t.pendingPairs.length > 0);
+                            if (tp) handleProcessToProject(consignment, tp.testType);
+                          }}
+                          disabled={testTypeProgress.some(tp => tp.isProcessing)}
+                          className="gap-1"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                          Process
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleProcessAllTestTypes(consignment);
+                          }}
+                          disabled={testTypeProgress.some(tp => tp.isProcessing)}
+                          className="gap-1"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                          Process All
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     aria-label={isExpanded ? 'Collapse consignment' : 'Expand consignment'}
@@ -345,12 +397,7 @@ const ReceptionPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Navigation Guard Check */}
-                {!consignment.projectId && consignment.status !== 'draft' && testTypeProgress.length === 0 && (
-                  <p className="text-sm text-orange-600">
-                    ⚠️ No project linked. Click "Process to project" to proceed or manually link.
-                  </p>
-                )}
+
 
                 {/* Log Consignment Link */}
                 <Button
