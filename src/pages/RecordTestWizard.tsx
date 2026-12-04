@@ -183,8 +183,6 @@ const RecordTestWizard = () => {
   const projectIdFromParam = parsedProjectId !== null && Number.isInteger(parsedProjectId) && parsedProjectId > 0
     ? parsedProjectId
     : null;
-  const [receptionHandoff, setReceptionHandoff] = useState<Record<string, string> | null>(null);
-
   // Create a memoized version of getSteps that depends on isReceptionHandoff
   const memoizedGetSteps = useMemo(() => getSteps(initialTest, isReceptionHandoff), [initialTest, isReceptionHandoff]);
 
