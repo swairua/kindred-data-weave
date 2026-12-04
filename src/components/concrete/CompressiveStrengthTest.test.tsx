@@ -140,13 +140,13 @@ describe("editing a saved compressive test", () => {
   it("loads the stored test details of the test the wizard opened", async () => {
     renderCompressive("/tests?projectId=42&testId=7#compressive");
 
-    // Cement, county and class come from the saved test row, not stale context.
-    expect(await screen.findByDisplayValue("CEM I 42.5R")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Nakuru")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("C25/30")).toBeInTheDocument();
+    // Saved project/material values appear in the summary, not as editable Test Details inputs.
+    await screen.findByText("Cement: CEM I 42.5R");
+    expect(screen.getByText("County: Nakuru")).toBeInTheDocument();
+    expect(screen.getByText("Concrete Class: C25/30")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2026-02-01")).toHaveAttribute("type", "date");
     const testDetailsCard = screen.getByText("Test Details").parentElement;
-    expect(within(testDetailsCard!).getByDisplayValue("CEM I 42.5R")).toBeInTheDocument();
+    expect(within(testDetailsCard!).queryByDisplayValue("CEM I 42.5R")).not.toBeInTheDocument();
     expect(within(testDetailsCard!).getByDisplayValue("75")).toBeInTheDocument();
     expect(compressiveMocks.getCompressiveTest).toHaveBeenCalledWith(7);
   });
@@ -286,12 +286,12 @@ describe("opening from a resultId link", () => {
     renderCompressive("/tests?projectId=42&resultId=88#compressive");
 
     expect(compressiveMocks.resolveCompressiveTestId).toHaveBeenCalledWith(88, 42);
-    // Same population as a direct testId open: stored cubes, details, county, class.
+    // Same population as a direct testId open: stored cubes and summary details.
     expect(await screen.findByDisplayValue("667")).toBeInTheDocument();
     expect(screen.getByDisplayValue("C1")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("CEM I 42.5R")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Nakuru")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("C25/30")).toBeInTheDocument();
+    expect(screen.getByText("Cement: CEM I 42.5R")).toBeInTheDocument();
+    expect(screen.getByText("County: Nakuru")).toBeInTheDocument();
+    expect(screen.getByText("Concrete Class: C25/30")).toBeInTheDocument();
     expect(compressiveMocks.listCompressiveCubes).toHaveBeenCalledWith(7);
     expect(compressiveMocks.getCompressiveTest).toHaveBeenCalledWith(7);
   });
