@@ -1499,7 +1499,7 @@ const RecordTestWizard = () => {
                   </div>
                   )}
 
-                  {(isReceptionHandoff || ((isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
+                  {((isReceptionHandoff && (!state.contractor.trim() || !state.county.trim())) || (!isReceptionHandoff && (isGradingTest || isProctorTest || isAtterbergTest) && state.templateProjectId !== null)) && (
                     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                       <p className="text-sm font-medium">New project details</p>
                       {!isReceptionHandoff && (
@@ -1519,14 +1519,18 @@ const RecordTestWizard = () => {
                         </>
                       )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="template-project-contractor">Contractor *</Label>
-                          <Input id="template-project-contractor" value={state.contractor} onChange={(e) => update("contractor", e.target.value)} />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="template-project-county">County *</Label>
-                          <Input id="template-project-county" value={state.county} onChange={(e) => update("county", e.target.value)} />
-                        </div>
+                        {(!isReceptionHandoff || !state.contractor.trim()) && (
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-contractor">Contractor *</Label>
+                            <Input id="template-project-contractor" value={state.contractor} onChange={(e) => update("contractor", e.target.value)} />
+                          </div>
+                        )}
+                        {(!isReceptionHandoff || !state.county.trim()) && (
+                          <div className="space-y-2">
+                            <Label htmlFor="template-project-county">County *</Label>
+                            <Input id="template-project-county" value={state.county} onChange={(e) => update("county", e.target.value)} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
