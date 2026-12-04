@@ -65,6 +65,7 @@ describe("Coring new records", () => {
 
     expect(screen.getByText("No cores added yet. Select Add Core to enter test measurements.")).toBeInTheDocument();
     expect(screen.getByText("No cores")).toBeInTheDocument();
+    expect(screen.queryByText("Reception & Project Creation")).not.toBeInTheDocument();
     expect(screen.queryByTestId("coring-core-1")).not.toBeInTheDocument();
     expect(coringMocks.loadTestResult).not.toHaveBeenCalled();
 
@@ -74,5 +75,11 @@ describe("Coring new records", () => {
     screen.getAllByPlaceholderText("82").forEach((input) => expect(input).toHaveValue(null));
     expect(screen.getByPlaceholderText("150")).toHaveValue(null);
     expect(screen.queryByText("No cores added yet. Select Add Core to enter test measurements.")).not.toBeInTheDocument();
+  });
+
+  it("keeps reception actions available in the standalone Coring flow", () => {
+    renderCoring("/tests#coring");
+
+    expect(screen.getByText("Reception & Project Creation")).toBeInTheDocument();
   });
 });

@@ -180,7 +180,9 @@ export const CoringTest = ({ testKey }: CoringTestProps) => {
   const projectId = project.currentProjectId ?? null;
   const navigate = useNavigate();
   const location = useLocation();
-  const isNewRecord = new URLSearchParams(location.search).get("newRecord") === "1";
+  const locationParams = new URLSearchParams(location.search);
+  const isNewRecord = locationParams.get("newRecord") === "1";
+  const hideReceptionProjectActions = isNewRecord && locationParams.has("fromProject");
   const user = useContext(SessionContext)?.user;
   const [rows, setRows] = useState<CoringRow[]>([]);
   const [activeCoreIndex, setActiveCoreIndex] = useState(0);
@@ -1223,8 +1225,8 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
         ))}
       </div>}
 
-      {/* Reception / Project Creation Actions */}
-      <Card className="mb-4 border-primary">
+      {!hideReceptionProjectActions && (
+        <Card className="mb-4 border-primary">
         <CardHeader>
           <CardTitle className="text-sm flex items-center gap-2">
             <FilePlus className="h-4 w-4" />
@@ -1273,7 +1275,8 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
             </div>
           )}
         </CardContent>
-      </Card>
+        </Card>
+      )}
 
       <Dialog open={reportDialogOpen} onOpenChange={(open) => { if (!isBuildingReport) setReportDialogOpen(open); }}>
         <DialogContent className="max-w-md" data-testid="coring-report-selection">
