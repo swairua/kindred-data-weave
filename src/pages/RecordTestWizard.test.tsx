@@ -83,6 +83,36 @@ beforeEach(() => {
 });
 
 describe("RecordTestWizard selection flow", () => {
+  it("omits depth fields from concrete reception summaries", async () => {
+    sessionStorage.setItem("reception_handoff_data", JSON.stringify({
+      rcNo: "RC-26-0434",
+      testType: "COR",
+      material: "concrete",
+      sampleDepthLabel: "1-2",
+    }));
+
+    renderWizard("/record?material=concrete&test=coring&rcNo=RC-26-0434&from=reception");
+
+    expect(await screen.findByText("Reception details")).toBeInTheDocument();
+    expect(screen.queryByText("Depth from (m)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Depth to (m)")).not.toBeInTheDocument();
+  });
+
+  it("keeps depth fields in soil reception summaries", async () => {
+    sessionStorage.setItem("reception_handoff_data", JSON.stringify({
+      rcNo: "RC-26-0434",
+      testType: "PSD",
+      material: "soil",
+      sampleDepthLabel: "1-2",
+    }));
+
+    renderWizard("/record?material=soil&test=grading&rcNo=RC-26-0434&from=reception");
+
+    expect(await screen.findByText("Reception details")).toBeInTheDocument();
+    expect(screen.getByText("Depth from (m)")).toBeInTheDocument();
+    expect(screen.getByText("Depth to (m)")).toBeInTheDocument();
+  });
+
   it("restores the current step after the wizard remounts", async () => {
     sessionStorage.setItem("cransfield_record_wizard", JSON.stringify({ material: "soil", testKey: "proctor" }));
     sessionStorage.setItem("cransfield_record_wizard_step", "2");

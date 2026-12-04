@@ -1128,82 +1128,36 @@ const RecordTestWizard = () => {
           <span>Reception details</span>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project date</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.projectDate}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Standard</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.standard}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Contractor</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample ID</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleId}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth from (m)</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthFrom}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth to (m)</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthTo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sampled &amp; Submitted by</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampledSubmittedBy}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleNo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Date Submitted</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDateSubmitted}</dd>
-          </div>
+          {[
+            ["RC No", receptionHandoff.rcNo],
+            ["Test type", receptionHandoff.testType],
+            ["Material", receptionHandoff.material],
+            ["Client", receptionHandoff.client],
+            ["Project", receptionHandoff.project],
+            ["Client Ref", receptionHandoff.clientRef],
+            ["Job No", receptionHandoff.jobNo],
+            ["Received by", receptionHandoff.receivedBy],
+            ["Samples", receptionHandoff.sampleCount],
+            ["Project date", state.projectDate],
+            ["Standard", state.standard],
+            ["County", state.county],
+            ["Contractor", state.contractor],
+            ["Sample ID", state.sampleId],
+            ["Depth from (m)", state.sampleDepthFrom],
+            ["Depth to (m)", state.sampleDepthTo],
+            ["Sampled & Submitted by", state.sampledSubmittedBy],
+            ["Sample No.", state.sampleNo],
+            ["Date Submitted", state.sampleDateSubmitted],
+          ].filter(([label, value]) => {
+            const isDepthField = label === "Depth from (m)" || label === "Depth to (m)";
+            const hasDepths = state.material === "soil" || state.material === "rock";
+            return (!isDepthField || hasDepths) && String(value ?? "").trim() !== "";
+          }).map(([label, value]) => (
+            <div className="min-w-0" key={label}>
+              <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+              <dd className="truncate text-xs font-medium text-foreground">{value}</dd>
+            </div>
+          ))}
         </div>
       </div>
     );
