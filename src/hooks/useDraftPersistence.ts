@@ -74,6 +74,16 @@ export const useDraftPersistence = <T,>({
     debounceRef.current = setTimeout(saveDraft, debounceMs);
   }, [saveDraft, debounceMs]);
 
+  // Clear draft
+  const clearDraft = useCallback(() => {
+    try {
+      localStorage.removeItem(`lab_draft:${draftKey}`);
+      console.log(`[DraftPersistence:${draftKey}] Draft cleared`);
+    } catch (error) {
+      console.error(`[DraftPersistence:${draftKey}] Failed to clear draft:`, error);
+    }
+  }, [draftKey]);
+
   // Load draft from localStorage
   const loadDraft = useCallback((): T | null => {
     try {
@@ -96,16 +106,6 @@ export const useDraftPersistence = <T,>({
       return null;
     }
   }, [draftKey, isValidForContext, clearDraft]);
-
-  // Clear draft
-  const clearDraft = useCallback(() => {
-    try {
-      localStorage.removeItem(`lab_draft:${draftKey}`);
-      console.log(`[DraftPersistence:${draftKey}] Draft cleared`);
-    } catch (error) {
-      console.error(`[DraftPersistence:${draftKey}] Failed to clear draft:`, error);
-    }
-  }, [draftKey]);
 
   // Auto-save on state change
   useEffect(() => {
