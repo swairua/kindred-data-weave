@@ -60,6 +60,12 @@ const Navigation = ({
   const demoMode = useDemoMode();
   const [operationsOpen, setOperationsOpen] = useState(false);
 
+  useEffect(() => {
+    if (["reception", "storage", "equipment"].includes(currentView)) {
+      setOperationsOpen(true);
+    }
+  }, [currentView]);
+
   // Map navigation items to their required table permissions
   const getTableForView = (view: NavigationView): string => {
     switch (view) {
@@ -182,9 +188,16 @@ const Navigation = ({
             }}
             isActive={parentActive}
             tooltip="Reception, storage and equipment"
-            className="relative h-10 rounded-full px-3 transition-colors"
+            aria-expanded={operationsOpen}
+            aria-label="Reception and stores menu"
+            className={`
+              relative h-10 rounded-full px-3 transition-colors
+              ${parentActive
+                ? "bg-primary/10 text-foreground hover:bg-primary/15"
+                : "bg-sidebar-background text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}
+            `}
           >
-            <PackageOpen className={`h-[18px] w-[18px] flex-shrink-0 ${parentActive ? "text-primary-foreground" : ""}`} />
+            <PackageOpen className={`h-[18px] w-[18px] flex-shrink-0 ${parentActive ? "text-primary" : ""}`} />
             <span className="text-sm font-medium group-data-[collapsible=icon]:hidden">Reception &amp; stores</span>
             <ChevronRight className={`ml-auto h-4 w-4 transition-transform ${operationsOpen ? "rotate-90" : ""} group-data-[collapsible=icon]:hidden`} />
           </SidebarMenuButton>
@@ -195,7 +208,7 @@ const Navigation = ({
                 return (
                   <SidebarMenuSubItem key={item.id}>
                     <SidebarMenuSubButton asChild isActive={currentView === item.id}>
-                      <button type="button" onClick={() => handleNavigation(item.id, item.path)}>
+                      <button type="button" onClick={() => handleNavigation(item.id, item.path)} className="w-full">
                         <Icon className="h-4 w-4" />
                         <span>{item.label}</span>
                       </button>
@@ -210,7 +223,9 @@ const Navigation = ({
     );
   };
 
-  const renderItems = (items: NavItem[]) => (
+  const renderItems = (items: NavItem[]) => {
+    if (items.length === 0) return null;
+    return (
     <SidebarMenu className="space-y-1">
       {items.map((item) => {
         const Icon = item.icon;
@@ -244,6 +259,7 @@ const Navigation = ({
       })}
     </SidebarMenu>
   );
+  };
 
   return (
     <>
@@ -259,7 +275,7 @@ const Navigation = ({
           />
         </div>
       )}
-      <Sidebar collapsible="icon" variant="sidebar" className="border-r" style={{ backgroundColor: "#F4F3EF", borderColor: "#E3E1D9" }}>
+      <Sidebar collapsible="icon" variant="sidebar" className="border-r border-sidebar-border bg-sidebar">
         <SidebarHeader className="px-4 py-5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-lg bg-primary flex items-center justify-center flex-shrink-0 shadow-sm">
@@ -305,17 +321,23 @@ const Navigation = ({
             </SidebarMenu>
           </div>
 
-          <div>
-            <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground group-data-[collapsible=icon]:hidden">
-              System
+          {filteredSystemItems.length > 0 && (
+            <div>
+              <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground group-data-[collapsible=icon]:hidden">
+                System
+              </div>
+              {renderItems(filteredSystemItems)}
             </div>
-            {renderItems(filteredSystemItems)}
-          </div>
+          )}
         </SidebarContent>
 
         {(userName || userEmail || onLogout) && (
           <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-            <div className="flex items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 border border-sidebar-border group-data-[collapsible=icon]:hidden">
+            <button
+              type="button"
+              onClick={() => handleNavigation("profile", "/profile")}
+              className="w-full flex items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 border border-sidebar-border text-left hover:bg-accent/40 transition-colors group-data-[collapsible=icon]:hidden"
+            >
               <div className="h-8 w-8 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-xs font-semibold flex-shrink-0">
                 {initials}
               </div>
@@ -327,34 +349,37 @@ const Navigation = ({
                   <p className="text-[11px] text-muted-foreground truncate leading-tight">{userEmail}</p>
                 )}
               </div>
-            </div>
+              <User className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+            </button>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={isNavigating}
-              className="w-full justify-start gap-2 mt-2 h-9 text-muted-foreground hover:text-primary hover:bg-primary/10 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mt-0"
-              onClick={() => handleNavigation("profile", "/profile")}
-            >
-              <User className="h-4 w-4 flex-shrink-0" />
-              <span className="text-sm group-data-[collapsible=icon]:hidden">Profile</span>
-            </Button>
-
-            {onLogout && (
+            <div className="mt-2 flex gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1">
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={isNavigating}
-                className="w-full justify-start gap-2 mt-2 h-9 text-muted-foreground hover:text-destructive hover:bg-destructive/10 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mt-0"
-                onClick={() => {
-                  onLogout();
-                  if (isMobile) setOpenMobile(false);
-                }}
+                className="flex-1 justify-start gap-2 h-9 text-muted-foreground hover:text-primary hover:bg-primary/10 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center"
+                onClick={() => handleNavigation("profile", "/profile")}
               >
-                <LogOut className="h-4 w-4 flex-shrink-0" />
-                <span className="text-sm group-data-[collapsible=icon]:hidden">Sign out</span>
+                <User className="h-4 w-4 flex-shrink-0" />
+                <span className="text-sm group-data-[collapsible=icon]:hidden">Profile</span>
               </Button>
-            )}
+
+              {onLogout && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isNavigating}
+                  className="flex-1 justify-start gap-2 h-9 text-muted-foreground hover:text-destructive hover:bg-destructive/10 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center"
+                  onClick={() => {
+                    onLogout();
+                    if (isMobile) setOpenMobile(false);
+                  }}
+                >
+                  <LogOut className="h-4 w-4 flex-shrink-0" />
+                  <span className="text-sm group-data-[collapsible=icon]:hidden">Sign out</span>
+                </Button>
+              )}
+            </div>
           </SidebarFooter>
         )}
       </Sidebar>
