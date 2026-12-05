@@ -354,7 +354,7 @@ const UserManagement = () => {
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input placeholder="Search by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-9 pl-8" />
                     </div>
-                    <select value={accessFilter} onChange={(e) => setAccessFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                    <select value={accessFilter} onChange={(e) => setAccessFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-sm leading-5">
                       <option value="all">All users</option>
                       <option value="with_access">With access</option>
                       <option value="no_access">No access assigned</option>

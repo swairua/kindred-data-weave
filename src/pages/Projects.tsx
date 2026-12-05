@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Layers, Plus, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Layers, Plus, Loader2, ChevronLeft, ChevronRight, Search, FlaskConical } from "lucide-react";
 import { type ApiProjectRow } from "@/types/api";
 import { listAllRecords, listRecords } from "@/lib/api";
 import { type TestDefinition } from "@/context/TestDataContext";
@@ -78,13 +78,16 @@ const formatTestType = (testType: string | null | undefined): string => {
 const Projects = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [recordsFilter, setRecordsFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const [apiProjects, setApiProjects] = useState<ApiProjectRow[]>([]);
   const [apiTestResults, setApiTestResults] = useState<ApiTestResult[]>([]);
   const [disabledTestTypeKeys, setDisabledTestTypeKeys] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Load everything, gradually: each 500-row page is appended to state as it
   // lands, so the table fills in progressively and no server-side row cap
@@ -163,45 +166,55 @@ const Projects = () => {
     loadProjects();
   }, [loadProjects]);
 
-  // Map API data to display format, newest first by actual creation time.
+  // Map API data to display format.
   const projects = useMemo(() => {
     if (apiProjects.length === 0) return [];
     return apiProjects
-      // A project whose test type is disabled is not part of the catalogue, so it is
-      // not listed. Projects with no samples yet are shown with a 0 badge.
       .filter((p) => !(p.test_type && disabledTestTypeKeys.has(p.test_type)))
       .map((p) => ({
         id: p.id,
         name: p.name,
         client_name: p.client_name || undefined,
         created_at: p.created_at || p.project_date || new Date(0).toISOString(),
-        test_type: p.test_type,
+        test_type: p.test_type || "",
         testTypeLabel: formatTestType(p.test_type),
-        samples: p.sample_count || 0,
-      }))
-      .sort((a, b) => {
-        const byCreated = (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
-        return byCreated !== 0 ? byCreated : b.id - a.id;
-      });
+        records: p.sample_count || 0,
+      }));
   }, [apiProjects, disabledTestTypeKeys]);
 
-  // Filter projects based on search query
+  const typeOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    projects.forEach((p) => { if (p.test_type) seen.set(p.test_type, p.testTypeLabel); });
+    return Array.from(seen.entries()).sort((a,b)=>a[1].localeCompare(b[1]));
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
-    return projects.filter((p) => {
-      const searchMatch =
-        searchQuery === "" ||
-        p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.client_name?.toLowerCase().includes(searchQuery.toLowerCase());
-      return searchMatch;
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = projects.filter((p) => {
+      const searchMatch = !q || p.name?.toLowerCase().includes(q) || p.client_name?.toLowerCase().includes(q) || String(p.id).includes(q) || p.testTypeLabel.toLowerCase().includes(q);
+      const typeMatch = typeFilter === "all" || p.test_type === typeFilter;
+      const recordsMatch = recordsFilter === "all" ? true : recordsFilter === "with" ? p.records > 0 : p.records === 0;
+      return searchMatch && typeMatch && recordsMatch;
     });
-  }, [projects, searchQuery]);
+    filtered.sort((a, b) => {
+      if (sortBy === "oldest") return (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0) || a.id - b.id;
+      if (sortBy === "name") return (a.name || "").localeCompare(b.name || "") || b.id - a.id;
+      if (sortBy === "records") return (b.records - a.records) || ((Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+      return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || b.id - a.id;
+    });
+    return filtered;
+  }, [projects, searchQuery, typeFilter, recordsFilter, sortBy]);
 
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery]);
+  const stats = useMemo(() => {
+    const total = projects.length;
+    const withRecords = projects.filter((p) => p.records > 0).length;
+    const empty = total - withRecords;
+    const thisMonth = projects.filter((p) => { const d = new Date(p.created_at); const now = new Date(); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); }).length;
+    return { total, withRecords, empty, thisMonth };
+  }, [projects]);
 
-  // Calculate pagination (clamped so a page index can't outrun the pages that exist mid-stream)
+  useEffect(() => { setCurrentPage(1); }, [searchQuery, typeFilter, recordsFilter, sortBy, itemsPerPage]);
+
   const totalPages = Math.ceil(filteredProjects.length / itemsPerPage);
   const safeCurrentPage = Math.min(currentPage, Math.max(1, totalPages));
   const startIndex = (safeCurrentPage - 1) * itemsPerPage;
@@ -214,14 +227,15 @@ const Projects = () => {
   };
 
   const handleOpenProject = (projectId: number) => {
+    navigate(`/projects/${projectId}`);
+  };
+
+  const handleResumeLatestTest = (projectId: number) => {
     const selectedProject = apiProjects.find((project) => project.id === projectId);
     if (selectedProject?.test_type === "grading") {
       const latestGradingResult = apiTestResults
-        .filter((result) => Number(result.project_id) === projectId
-          && result.test_key === "grading"
-          && hasResumableGradingPayload(result.payload_json))
+        .filter((result) => Number(result.project_id) === projectId && result.test_key === "grading" && hasResumableGradingPayload(result.payload_json))
         .sort((a, b) => (b.updated_at || b.created_at || "").localeCompare(a.updated_at || a.created_at || ""))[0];
-
       if (latestGradingResult) {
         navigate(`/tests?projectId=${projectId}&resultId=${latestGradingResult.id}#grading`);
       } else {
@@ -229,7 +243,7 @@ const Projects = () => {
       }
       return;
     }
-
+    // Default: open overview where user can pick the saved record.
     navigate(`/projects/${projectId}`);
   };
 
@@ -249,216 +263,160 @@ const Projects = () => {
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
-          {/* Header */}
-          <header className="border-b bg-card sticky top-0 z-10">
-            <div className="flex items-center justify-between h-11 px-3 sm:px-4 gap-2">
-              <div className="flex items-center gap-2">
-                <SidebarTrigger />
-                <div>
-                  <h1 className="text-sm font-semibold leading-4">Projects</h1>
-                  <p className="text-[10px] leading-3 text-muted-foreground">
-                    All user engagements
-                  </p>
+      <header className="border-b bg-card sticky top-0 z-10">
+        <div className="flex items-center justify-between h-11 px-3 sm:px-4 gap-2">
+          <div className="flex items-center gap-2">
+            <SidebarTrigger />
+            <div>
+              <h1 className="text-sm font-semibold leading-4">Projects</h1>
+              <p className="text-[10px] leading-3 text-muted-foreground">All project engagements and saved test records</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-auto">
+        <div className="p-3 sm:p-4 space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total projects</p><p className="text-2xl font-bold">{stats.total}</p></CardContent></Card>
+            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">With records</p><p className="text-2xl font-bold text-emerald-700">{stats.withRecords}</p></CardContent></Card>
+            <Card className={`border shadow-none ${stats.empty > 0 ? "border-amber-200 bg-amber-50/30" : ""}`}><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">No records yet</p><p className={`text-2xl font-bold ${stats.empty > 0 ? "text-amber-700" : ""}`}>{stats.empty}</p></CardContent></Card>
+            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Created this month</p><p className="text-2xl font-bold">{stats.thisMonth}</p></CardContent></Card>
+          </div>
+
+          <Card className="rounded-md border border-border shadow-none">
+            <CardHeader className="px-3 py-2.5 sm:px-4">
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="shrink-0">
+                    <CardTitle className="text-sm font-semibold leading-5">Projects</CardTitle>
+                    <CardDescription className="text-[11px] leading-4">
+                      {filteredProjects.length} project{filteredProjects.length !== 1 ? "s" : ""}
+                      {totalPages > 1 && ` • Page ${safeCurrentPage} of ${totalPages}`}
+                      {isLoading && loadProgress && ` • ${loadProgress}`}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button onClick={loadProjects} variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs">
+                      <Loader2 className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} /> Refresh
+                    </Button>
+                    <Button onClick={handleNewProject} className="h-8 gap-1.5 px-3 text-xs" size="sm">
+                      <Plus className="h-3.5 w-3.5" /> New project
+                    </Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+                  <div className="relative xl:col-span-2">
+                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input placeholder="Search project name, client, ID..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-8 text-xs pl-8" />
+                  </div>
+                  <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-xs leading-5">
+                    <option value="all">All test types</option>
+                    {typeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                  <select value={recordsFilter} onChange={(e) => setRecordsFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-xs leading-5">
+                    <option value="all">All record states</option>
+                    <option value="with">With records</option>
+                    <option value="empty">No records yet</option>
+                  </select>
+                  <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-xs leading-5">
+                    <option value="newest">Sort: Newest</option>
+                    <option value="oldest">Sort: Oldest</option>
+                    <option value="name">Sort: Name</option>
+                    <option value="records">Sort: Most records</option>
+                  </select>
                 </div>
               </div>
-            </div>
-          </header>
+            </CardHeader>
 
-          {/* Main Content */}
-          <main className="flex-1 overflow-auto">
-            <div className="p-3 sm:p-4">
-              <Card className="rounded-md border border-border shadow-none">
-                <CardHeader className="px-3 py-2.5 sm:px-4">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="shrink-0">
-                      <CardTitle className="text-sm font-semibold leading-5">Projects</CardTitle>
-                      <CardDescription className="text-[11px] leading-4">
-                        {filteredProjects.length} project{filteredProjects.length !== 1 ? "s" : ""}
-                        {totalPages > 1 && ` • Page ${safeCurrentPage} of ${totalPages}`}
-                        {isLoading && loadProgress && ` • ${loadProgress}`}
-                      </CardDescription>
-                    </div>
-                    <div className="w-full sm:flex-1">
-                      <Input
-                        placeholder="Search project name, client or code..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        onClick={loadProjects}
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1 px-2 text-xs"
-                      >
-                        <Loader2 className={isLoading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
-                        Refresh
-                      </Button>
-                      <Button
-                        onClick={handleNewProject}
-                        className="h-8 w-full gap-1.5 px-3 text-xs sm:w-auto sm:shrink-0"
-                        size="sm"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        New project
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="px-3 pb-3 pt-0 sm:px-4 sm:pb-4">
-                  {isLoading && projects.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-12 gap-2">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      {loadProgress && (
-                        <p className="text-xs text-muted-foreground">{loadProgress}</p>
-                      )}
-                    </div>
-                  ) : filteredProjects.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-12 text-center">
-                      <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-3">
-                        <Layers className="h-6 w-6 text-muted-foreground" />
-                      </div>
-                      <p className="text-lg font-medium text-foreground mb-1">
-                        {projects.length === 0
-                          ? "No projects yet"
-                          : "No projects found"}
-                      </p>
-                      <p className="text-sm text-muted-foreground mb-4">
-                        {projects.length === 0
-                          ? "Create a new project to get started."
-                          : "Try adjusting your search query."}
-                      </p>
-                      {projects.length === 0 && (
-                        <Button
-                          onClick={handleNewProject}
-                          className="gap-2"
-                          size="sm"
-                        >
-                          <Plus className="h-4 w-4" />
-                          Create First Project
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="overflow-x-auto">
-                        <Table>
-                          <TableHeader>
-                            <TableRow className="bg-muted/40 hover:bg-muted/40">
-                              <TableHead className="h-8 px-2 text-[10px] font-semibold tracking-wide text-muted-foreground">PROJECT</TableHead>
-                              <TableHead className="hidden h-8 px-2 text-[10px] font-semibold tracking-wide text-muted-foreground sm:table-cell">DATE CREATED</TableHead>
-                              <TableHead className="hidden h-8 px-2 text-center text-[10px] font-semibold tracking-wide text-muted-foreground sm:table-cell">CLASS</TableHead>
-                              <TableHead className="hidden h-8 px-2 text-center text-[10px] font-semibold tracking-wide text-muted-foreground sm:table-cell">SAMPLES</TableHead>
-                              <TableHead className="h-8 px-2 text-right text-[10px] font-semibold tracking-wide text-muted-foreground">ACTION</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {paginatedProjects.map((project) => (
-                              <TableRow
-                                key={project.id}
-                                className="border-b last:border-0 hover:bg-muted/50"
-                              >
-                                <TableCell className="px-2 py-1.5">
-                                  <div>
-                                    <p className="text-xs font-medium leading-4">{project.name}</p>
-                                    <p className="text-[10px] leading-3 text-muted-foreground">
-                                      {project.client_name || "No client"}
-                                    </p>
-                                    <p className="text-[10px] leading-3 text-muted-foreground sm:hidden">
-                                      {formatDate(project.created_at)} · <span className="capitalize">{project.testTypeLabel}</span>
-                                    </p>
-                                  </div>
-                                 </TableCell>
-                                 <TableCell className="hidden px-2 py-1.5 text-xs sm:table-cell">
-                                   {formatDate(project.created_at)}
-                                 </TableCell>
-                                 <TableCell className="hidden px-2 py-1.5 text-center text-xs font-medium sm:table-cell">
-                                   <span className="inline-flex min-w-5 justify-center rounded-sm bg-muted px-1.5 py-0.5 text-[10px] leading-none">
-                                     {project.testTypeLabel}
-                                   </span>
-                                 </TableCell>
-                                 <TableCell className="hidden px-2 py-1.5 text-center font-medium sm:table-cell">
-                                   <span
-                                     className={
-                                       project.samples > 0
-                                         ? "inline-flex min-w-5 justify-center rounded-sm bg-muted px-1 py-0.5 text-[10px] leading-none"
-                                         : "inline-flex min-w-5 justify-center rounded-sm border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] leading-none text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"
-                                     }
-                                     title={project.samples > 0 ? undefined : "No test results saved yet"}
-                                   >
-                                     {project.samples}
-                                   </span>
-                                 </TableCell>
-                                 <TableCell className="px-2 py-1.5 text-right">
-                                  <div className="flex items-center justify-end gap-2">
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 px-2.5 text-[11px]"
-                                      onClick={() => handleOpenProject(project.id)}
-                                    >
-                                      Open →
+            <CardContent className="px-3 pb-3 pt-0 sm:px-4 sm:pb-4">
+              {isLoading && projects.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 gap-2">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  {loadProgress && <p className="text-xs text-muted-foreground">{loadProgress}</p>}
+                </div>
+              ) : filteredProjects.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-3"><Layers className="h-6 w-6 text-muted-foreground" /></div>
+                  <p className="text-lg font-medium text-foreground mb-1">{projects.length === 0 ? "No projects yet" : "No projects found"}</p>
+                  <p className="text-sm text-muted-foreground mb-4">{projects.length === 0 ? "Create a new project to get started." : "Try adjusting your search or filters."}</p>
+                  {projects.length === 0 && <Button onClick={handleNewProject} className="gap-2" size="sm"><Plus className="h-4 w-4" />Create First Project</Button>}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/40 hover:bg-muted/40">
+                          <TableHead className="h-8 px-2 text-[10px] font-semibold tracking-wide text-muted-foreground">PROJECT</TableHead>
+                          <TableHead className="hidden h-8 px-2 text-[10px] font-semibold tracking-wide text-muted-foreground sm:table-cell">DATE CREATED</TableHead>
+                          <TableHead className="hidden h-8 px-2 text-center text-[10px] font-semibold tracking-wide text-muted-foreground sm:table-cell">TEST TYPE</TableHead>
+                          <TableHead className="hidden h-8 px-2 text-center text-[10px] font-semibold tracking-wide text-muted-foreground sm:table-cell">RECORDS</TableHead>
+                          <TableHead className="h-8 px-2 text-right text-[10px] font-semibold tracking-wide text-muted-foreground">ACTION</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paginatedProjects.map((project) => {
+                          const canResume = project.test_type === "grading";
+                          return (
+                            <TableRow key={project.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer" onClick={() => handleOpenProject(project.id)}>
+                              <TableCell className="px-2 py-1.5">
+                                <div>
+                                  <p className="text-xs font-medium leading-4">{project.name}</p>
+                                  <p className="text-[10px] leading-3 text-muted-foreground">#{project.id} · {project.client_name || "No client"}</p>
+                                  <p className="text-[10px] leading-3 text-muted-foreground sm:hidden">{formatDate(project.created_at)} · {project.testTypeLabel} · {project.records} record{project.records === 1 ? "" : "s"}</p>
+                                </div>
+                              </TableCell>
+                              <TableCell className="hidden px-2 py-1.5 text-xs sm:table-cell">{formatDate(project.created_at)}</TableCell>
+                              <TableCell className="hidden px-2 py-1.5 text-center text-xs font-medium sm:table-cell">
+                                <span className="inline-flex min-w-5 justify-center rounded-sm bg-muted px-1.5 py-0.5 text-[10px] leading-none">{project.testTypeLabel}</span>
+                              </TableCell>
+                              <TableCell className="hidden px-2 py-1.5 text-center font-medium sm:table-cell">
+                                <span className={project.records > 0 ? "inline-flex min-w-5 justify-center rounded-sm bg-muted px-1 py-0.5 text-[10px] leading-none" : "inline-flex min-w-5 justify-center rounded-sm border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] leading-none text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"} title={project.records > 0 ? "Saved test result rows" : "No test results saved yet"}>
+                                  {project.records}
+                                </span>
+                              </TableCell>
+                              <TableCell className="px-2 py-1.5 text-right">
+                                <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                  {canResume && (
+                                    <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] hidden md:inline-flex" onClick={() => handleResumeLatestTest(project.id)} title="Open latest grading test">
+                                      <FlaskConical className="h-3.5 w-3.5 mr-1" /> Resume
                                     </Button>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                                  )}
+                                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => handleOpenProject(project.id)}>Open →</Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
 
-                      {/* Pagination Controls */}
-                      {totalPages > 1 && (
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-t pt-2">
-                          <p className="text-[10px] text-muted-foreground">
-                            {startIndex + 1}-{Math.min(endIndex, filteredProjects.length)} of {filteredProjects.length}
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                              disabled={safeCurrentPage === 1}
-                              className="h-7 gap-1 px-2 text-[10px]"
-                            >
-                              <ChevronLeft className="h-3 w-3" />
-                              Previous
-                            </Button>
-                            <div className="flex items-center gap-1">
-                              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                                <Button
-                                  key={page}
-                                  variant={page === safeCurrentPage ? "default" : "outline"}
-                                  size="sm"
-                                  onClick={() => setCurrentPage(page)}
-                                  className="h-7 w-7 p-0 text-[10px]"
-                                >
-                                  {page}
-                                </Button>
-                              ))}
-                            </div>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                              disabled={safeCurrentPage === totalPages}
-                              className="h-7 gap-1 px-2 text-[10px]"
-                            >
-                              Next
-                              <ChevronRight className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      )}
+                  {totalPages > 1 && (
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-t pt-2">
+                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                        <span>{startIndex + 1}-{Math.min(endIndex, filteredProjects.length)} of {filteredProjects.length}</span>
+                        <label className="ml-2">Rows</label>
+                        <select value={String(itemsPerPage)} onChange={(e) => setItemsPerPage(Number(e.target.value) || 10)} className="h-8 rounded-md border bg-background px-1.5 py-0.5 text-[10px] leading-4">
+                          <option value="10">10</option>
+                          <option value="20">20</option>
+                          <option value="50">50</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={safeCurrentPage === 1} className="h-7 gap-1 px-2 text-[10px]"><ChevronLeft className="h-3 w-3" />Previous</Button>
+                        <span className="text-[10px] text-muted-foreground px-1">Page {safeCurrentPage} of {totalPages}</span>
+                        <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={safeCurrentPage === totalPages} className="h-7 gap-1 px-2 text-[10px]">Next<ChevronRight className="h-3 w-3" /></Button>
+                      </div>
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            </div>
-          </main>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
     </div>
   );
 };

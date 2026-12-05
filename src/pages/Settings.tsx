@@ -1007,7 +1007,7 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input placeholder="Search action, entity, user, details..." value={auditSearch} onChange={(e) => setAuditSearch(e.target.value)} className="pl-8 h-9" />
                       </div>
-                      <select value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                      <select value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-sm leading-5">
                         <option value="all">All actions</option>
                         <option value="create">Create</option>
                         <option value="update">Update</option>
@@ -1019,11 +1019,11 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                         <option value="process">Process</option>
                         <option value="system">System/Other</option>
                       </select>
-                      <select value={auditEntityFilter} onChange={(e) => setAuditEntityFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                      <select value={auditEntityFilter} onChange={(e) => setAuditEntityFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-sm leading-5">
                         <option value="all">All entities</option>
                         {auditEntityOptions.map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
-                      <select value={auditUserFilter} onChange={(e) => setAuditUserFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                      <select value={auditUserFilter} onChange={(e) => setAuditUserFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 py-1 text-sm leading-5">
                         <option value="all">All users</option>
                         {auditUserOptions.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
                       </select>
@@ -1155,7 +1155,7 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                     <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <label htmlFor="audit-per-page" className="whitespace-nowrap">Rows per page</label>
-                        <select id="audit-per-page" value={String(auditPerPage)} disabled={auditLoading} onChange={(event) => handleAuditPerPageChange(event.target.value)} className="record-input h-8 w-20 rounded-md border bg-background px-2 text-sm">
+                        <select id="audit-per-page" value={String(auditPerPage)} disabled={auditLoading} onChange={(event) => handleAuditPerPageChange(event.target.value)} className="record-input h-9 w-20 rounded-md border bg-background px-2 py-1 text-sm leading-5">
                           <option value="10">10</option>
                           <option value="20">20</option>
                           <option value="50">50</option>
