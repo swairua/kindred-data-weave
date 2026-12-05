@@ -33,7 +33,7 @@ import {
   type ProctorRecord,
   type ProctorRow,
 } from "@/lib/proctorRecords";
-import type { McPoint, McVoidLine } from "@/lib/mcChartGeometry";
+import { mcScales, type McPoint, type McVoidLine } from "@/lib/mcChartGeometry";
 import { loadProctorResult, saveProctorResult } from "@/lib/proctorPersistence";
 import { duplicateSampleIdMessage, findDuplicateSampleIdInList } from "@/lib/sampleIdentity";
 import { toast } from "sonner";
@@ -111,12 +111,11 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
   const [exportAction, setExportAction] = useState<"print" | "download">("print");
   const [pendingExport, setPendingExport] = useState<"print" | "download" | null>(null);
   // Y axis auto-fits whenever both fields are blank; a laboratory working range is
-  // typed in. New proctor records default to the lab's 1400-1550 window; the window is
-  // stored inside the Proctor payload for this project, so every browser and the PDF
-  // render the same scale. Saved records keep their stored window (auto-fit restored
-  // by clearing both fields).
-  const [yAxisMin, setYAxisMin] = useState("1400");
-  const [yAxisMax, setYAxisMax] = useState("1550");
+  // typed in. New proctor records default to auto-calculated limits (blank = auto-fit) so the
+  // curve always renders inside the graph. The window is stored inside the Proctor payload for
+  // this project when manually set; saved records keep their stored window.
+  const [yAxisMin, setYAxisMin] = useState("");
+  const [yAxisMax, setYAxisMax] = useState("");
   // Arrow keys walk the weighing grid instead of leaving the technician to drag
   // the pointer across a table this wide.
   const gridNav = useGridArrowNavigation<HTMLDivElement>();
@@ -213,6 +212,13 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
       }))
       .filter((line) => line.points.length > 1);
   }, [specificGravity, moistureRange, airVoidsTargets]);
+  // Auto-calculate Y-axis limits from the measured curve and void lines so the chart always fits.
+  const autoAxisY = useMemo(() => {
+    if (measuredPoints.length === 0) return null;
+    const curves = [measuredPoints, ...voidLines.map((line) => line.points)];
+    const scales = mcScales(measuredPoints, curves);
+    return { min: Math.round(scales.y.min), max: Math.round(scales.y.max) };
+  }, [measuredPoints, voidLines]);
   // A manual window can hide every air-voids line (they sit far above the curve at high Gs).
   // Warn when the window leaves no trace of them, rather than silently printing a sheet without them.
   const voidLinesHidden = useMemo(() => {
@@ -634,9 +640,9 @@ const ProctorTest = ({ testKey }: ProctorTestProps) => {
         {/* Y-axis window, e.g. 1400-1550 to focus on a narrow band; blank auto-fits to the measured readings and is saved for this project. */}
         <div className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2 text-[10px] text-muted-foreground">
           <span className="font-medium">Y axis (kg/m³):</span>
-          <Input type="number" inputMode="numeric" min={0} value={yAxisMin} onChange={(event) => setYAxisMin(event.target.value)} aria-label="Y axis minimum dry density" placeholder="min" className="record-input h-7 w-20" />
-          <Input type="number" inputMode="numeric" min={0} value={yAxisMax} onChange={(event) => setYAxisMax(event.target.value)} aria-label="Y axis maximum dry density" placeholder="max" className="record-input h-7 w-20" />
-          <span>blank = auto-fit</span>
+          <Input type="number" inputMode="numeric" min={0} value={yAxisMin} onChange={(event) => setYAxisMin(event.target.value)} aria-label="Y axis minimum dry density" placeholder={autoAxisY ? String(autoAxisY.min) : "auto"} className="record-input h-7 w-20" />
+          <Input type="number" inputMode="numeric" min={0} value={yAxisMax} onChange={(event) => setYAxisMax(event.target.value)} aria-label="Y axis maximum dry density" placeholder={autoAxisY ? String(autoAxisY.max) : "auto"} className="record-input h-7 w-20" />
+          <span>{autoAxisY ? `Auto: ${autoAxisY.min}–${autoAxisY.max}` : "blank = auto-fit"}</span>
         </div>
         {voidLinesHidden && (
           <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
