@@ -107,12 +107,12 @@ const TestsViewContent = ({
   console.log(`[Index] isFocusedMode: ${isFocusedMode}`);
   console.log(`[Index] ============ DECISION: ${isFocusedMode ? '🔶 FOCUSED MODE' : '🔲 NORMAL TEST VIEW'} ============`);
 
-  // Auto-open standard test routes; reception-origin test panels remain collapsed on navigation.
+  // Open the selected test route, including reception-origin records.
   useEffect(() => {
-    if (isReceptionOrigin) {
-      setOpenTestKey(null);
-    } else if (isTestKey && routeTestKey) {
+    if (isTestKey && routeTestKey) {
       setOpenTestKey(routeTestKey);
+    } else if (isReceptionOrigin) {
+      setOpenTestKey(null);
     }
   }, [routeTestKey, isTestKey, isReceptionOrigin, setOpenTestKey]);
 
