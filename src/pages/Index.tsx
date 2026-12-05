@@ -233,7 +233,7 @@ const TestsView = ({
   return (
     <TestAccordionProvider
       key={isReceptionOrigin ? "reception" : "standard"}
-      initialOpenTestKey={isReceptionOrigin ? null : "compressive"}
+      initialOpenTestKey={isReceptionOrigin ? null : "proctor"}
     >
       <TestsViewContent
         initialTab={initialTab}
