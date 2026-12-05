@@ -10,7 +10,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import type { ApiProjectRow } from "@/types/api";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Loader2, FlaskConical, ListChecks } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
   consignmentIsOnHold,
@@ -177,29 +177,62 @@ const ReceptionPage: React.FC = () => {
       <Card className="mb-8 shadow-lg border-l-4 border-blue-500">
         <CardHeader>
           <CardTitle className="text-lg">Reception Summary</CardTitle>
-          <CardDescription>Total samples received across all consignments.</CardDescription>
+          <CardDescription>Action-first overview of receptions (due items first, then totals).</CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
-          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
-            <p className="text-xl font-semibold text-blue-700">{totalSummary.samples}</p>
-            <p className="text-sm text-gray-500">Total Samples</p>
+        <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className={`flex min-h-24 flex-col justify-between rounded-lg border p-3 ${dueTodayJobs > 0 ? "border-amber-300 bg-amber-50" : "bg-gray-50"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cubes due today</p>
+              <CalendarClock className={`h-4 w-4 ${dueTodayJobs > 0 ? "text-amber-700" : "text-muted-foreground"}`} />
+            </div>
+            <div>
+              <p className={`text-2xl font-semibold ${dueTodayJobs > 0 ? "text-amber-800" : "text-blue-700"}`}>{dueTodayJobs}</p>
+              <p className="text-xs text-muted-foreground">across {dueTodayJobs} job{dueTodayJobs === 1 ? "" : "s"}</p>
+            </div>
           </div>
-          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
-            <p className="text-xl font-semibold text-blue-700">{totalSummary.tests}</p>
-            <p className="text-sm text-gray-500">Total Tests</p>
+
+          <div className={`flex min-h-24 flex-col justify-between rounded-lg border p-3 ${totalSummary.onHold > 0 ? "border-red-200 bg-red-50/60" : "bg-gray-50"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">On hold samples</p>
+              <AlertTriangle className={`h-4 w-4 ${totalSummary.onHold > 0 ? "text-red-600" : "text-muted-foreground"}`} />
+            </div>
+            <div>
+              <p className={`text-2xl font-semibold ${totalSummary.onHold > 0 ? "text-red-700" : "text-blue-700"}`}>{totalSummary.onHold}</p>
+              <p className="text-xs text-muted-foreground">Needs review</p>
+            </div>
           </div>
-          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
-            <p className="text-xl font-semibold text-red-700">{totalSummary.onHold}</p>
-            <p className="text-sm text-gray-500">On Hold Samples</p>
+
+          <div className={`flex min-h-24 flex-col justify-between rounded-lg border p-3 ${totalSummary.heldTests > 0 ? "border-orange-200 bg-orange-50/60" : "bg-gray-50"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tests on hold</p>
+              <AlertTriangle className={`h-4 w-4 ${totalSummary.heldTests > 0 ? "text-orange-600" : "text-muted-foreground"}`} />
+            </div>
+            <div>
+              <p className={`text-2xl font-semibold ${totalSummary.heldTests > 0 ? "text-orange-700" : "text-blue-700"}`}>{totalSummary.heldTests}</p>
+              <p className="text-xs text-muted-foreground">Blocked tests</p>
+            </div>
           </div>
-          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
-            <p className="text-xl font-semibold text-orange-700">{totalSummary.heldTests}</p>
-            <p className="text-sm text-gray-500">Tests on Hold</p>
+
+          <div className="flex min-h-24 flex-col justify-between rounded-lg border bg-gray-50 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Total samples</p>
+              <FlaskConical className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <div>
+              <p className="text-2xl font-semibold text-blue-700">{totalSummary.samples}</p>
+              <p className="text-xs text-muted-foreground">All consignments</p>
+            </div>
           </div>
-          <div className="flex min-h-20 flex-col justify-center rounded-md border bg-gray-50 p-2">
-            <p className="text-xl font-semibold text-amber-700">{dueTodayJobs}</p>
-            <p className="text-sm text-gray-500">Cubes due today</p>
-            <p className="text-xs text-gray-500">across {dueTodayJobs} jobs</p>
+
+          <div className="flex min-h-24 flex-col justify-between rounded-lg border bg-gray-50 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Total tests</p>
+              <ListChecks className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <div>
+              <p className="text-2xl font-semibold text-blue-700">{totalSummary.tests}</p>
+              <p className="text-xs text-muted-foreground">Requested tests</p>
+            </div>
           </div>
         </CardContent>
       </Card>
