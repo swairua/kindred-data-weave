@@ -704,24 +704,14 @@ const CompressiveStrengthTest = ({ testKey }: CompressiveStrengthTestProps) => {
   const renderTable = () => (
     <div className="flex flex-col gap-4">
       <div className="summary-above-form mb-6 flex flex-col gap-3 text-sm font-medium text-foreground">
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
           {project.clientName && <span>Client: {project.clientName}</span>}
           {testDetails.labRef && <span>Lab Ref: {testDetails.labRef}</span>}
           {testDetails.reportNo && <span>Report No.: {testDetails.reportNo}</span>}
           {testDetails.dateReceived && <span>Date Received: {testDetails.dateReceived}</span>}
-        </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-muted/30 p-3 md:grid-cols-4">
-          {summaryDetailFields.map((item) => (
-            <label key={item.field} className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{item.label}</span>
-              <Input
-                value={testDetails[item.field]}
-                onChange={(e) => updateTestDetail(item.field, e.target.value)}
-                className="h-7 border-0 bg-transparent px-0 text-xs font-medium shadow-none focus-visible:ring-0"
-                placeholder="—"
-              />
-            </label>
-          ))}
+          {summaryDetailFields.map(({ label, field }) =>
+            testDetails[field] ? <span key={field}>{label}: {testDetails[field]}</span> : null,
+          )}
         </div>
       </div>
       {/* Test Details Section */}

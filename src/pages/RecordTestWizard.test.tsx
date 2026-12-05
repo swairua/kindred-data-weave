@@ -83,6 +83,63 @@ beforeEach(() => {
 });
 
 describe("RecordTestWizard selection flow", () => {
+  it("shows read-only Coring values and omits depth fields from concrete reception summaries", async () => {
+    sessionStorage.setItem("reception_handoff_data", JSON.stringify({
+      rcNo: "RC-26-0434",
+      testType: "COR",
+      material: "concrete",
+      project: "Coring project",
+      client: "Client",
+      sampleDepthLabel: "1-2",
+      sampleLabId: "26-0434/01",
+    }));
+    sessionStorage.setItem("cransfield_record_wizard", JSON.stringify({
+      material: "concrete",
+      testKey: "coring",
+      sampleNo: "26-0434/01",
+      dateReported: "2026-12-04",
+    }));
+
+    renderWizard("/record?material=concrete&test=coring&rcNo=RC-26-0434&from=reception");
+
+    const receptionSummary = await screen.findByRole("button", { name: "Reception details" });
+    expect(receptionSummary).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("RC No")).not.toBeInTheDocument();
+    fireEvent.click(receptionSummary);
+    expect(receptionSummary).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByText("Depth from (m)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Depth to (m)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("heading", { name: "Coring — sample details" })).toBeInTheDocument();
+    const sampleReceptionSummary = screen.getByRole("button", { name: "Reception details" });
+    expect(sampleReceptionSummary).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(sampleReceptionSummary);
+    expect(screen.getByText("Sample No.")).toBeInTheDocument();
+    expect(screen.getByText("26-0434/01")).toBeInTheDocument();
+    expect(screen.getByText("Date reported")).toBeInTheDocument();
+    expect(screen.getAllByText("2026-12-04").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Sample No. *")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Date reported")).not.toBeInTheDocument();
+  });
+
+  it("keeps depth fields in soil reception summaries", async () => {
+    sessionStorage.setItem("reception_handoff_data", JSON.stringify({
+      rcNo: "RC-26-0434",
+      testType: "PSD",
+      material: "soil",
+      sampleDepthLabel: "1-2",
+    }));
+
+    renderWizard("/record?material=soil&test=grading&rcNo=RC-26-0434&from=reception");
+
+    const receptionSummary = await screen.findByRole("button", { name: "Reception details" });
+    expect(receptionSummary).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(receptionSummary);
+    expect(screen.getByText("Depth from (m)")).toBeInTheDocument();
+    expect(screen.getByText("Depth to (m)")).toBeInTheDocument();
+  });
+
   it("restores the current step after the wizard remounts", async () => {
     sessionStorage.setItem("cransfield_record_wizard", JSON.stringify({ material: "soil", testKey: "proctor" }));
     sessionStorage.setItem("cransfield_record_wizard_step", "2");
@@ -454,11 +511,12 @@ describe("RecordTestWizard selection flow", () => {
 
     expect(await screen.findByText("Step 4 of 5")).toBeInTheDocument();
     const labels = Array.from(document.querySelectorAll("label")).map((label) => label.textContent);
-    expect(labels.slice(-8)).toEqual([
+    expect(labels.slice(-9)).toEqual([
       "Cement *",
       "Fine Aggregate *",
       "Coarse Aggregate *",
       "Concrete class *",
+      "County *",
       "Date casted *",
       "Made by *",
       "Section *",
@@ -475,6 +533,8 @@ describe("RecordTestWizard selection flow", () => {
     fireEvent.change(screen.getByLabelText("Made by *"), { target: { value: "Contractor" } });
     fireEvent.change(screen.getByLabelText("Section *"), { target: { value: "Tank slab" } });
     fireEvent.change(screen.getByLabelText("Slump *"), { target: { value: "N/A" } });
+    fireEvent.change(screen.getByLabelText("County *"), { target: { value: "Nakuru" } });
+    expect(screen.getByDisplayValue("Nakuru")).toBeInTheDocument();
     expect(continueButton).toBeEnabled();
 
     fireEvent.click(continueButton);

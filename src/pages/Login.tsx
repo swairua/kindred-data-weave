@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { toast } from "sonner";
 import { Eye, EyeOff, Layers, Loader2 } from "lucide-react";
 import { loginUser } from "@/lib/api";
-import { useCompanyDetails } from "@/hooks/useCompanyDetails";
+import { FALLBACK_COMPANY_DETAILS } from "@/lib/companyDetails";
 
 const getSafeNextPath = (value: string | null) => {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
@@ -24,7 +24,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const company = useCompanyDetails();
+  const company = FALLBACK_COMPANY_DETAILS;
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {

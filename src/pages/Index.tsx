@@ -84,6 +84,7 @@ const TestsViewContent = ({
   const hashTestKey = location.hash.slice(1).split("&", 1)[0];
   const queryTestKey = new URLSearchParams(location.search).get("testKey") || "";
   const routeTestKey = queryTestKey || hashTestKey;
+  const isReceptionOrigin = new URLSearchParams(location.search).get("fromReception") === "1";
   if (routeTestKey && !registry.hasTest(routeTestKey)) {
     registerAllTests();
   }
@@ -106,12 +107,14 @@ const TestsViewContent = ({
   console.log(`[Index] isFocusedMode: ${isFocusedMode}`);
   console.log(`[Index] ============ DECISION: ${isFocusedMode ? '🔶 FOCUSED MODE' : '🔲 NORMAL TEST VIEW'} ============`);
 
-  // Auto-open the test selected by the URL.
+  // Auto-open standard test routes; reception-origin test panels remain collapsed on navigation.
   useEffect(() => {
-    if (isTestKey && routeTestKey) {
+    if (isReceptionOrigin) {
+      setOpenTestKey(null);
+    } else if (isTestKey && routeTestKey) {
       setOpenTestKey(routeTestKey);
     }
-  }, [routeTestKey, isTestKey, setOpenTestKey]);
+  }, [routeTestKey, isTestKey, isReceptionOrigin, setOpenTestKey]);
 
   // Group tests by category
   const testsByCategory = useMemo(() => {
@@ -224,8 +227,14 @@ const TestsView = ({
   initialTab?: string;
   onSaveSuccess?: () => void;
 }) => {
+  const location = useLocation();
+  const isReceptionOrigin = new URLSearchParams(location.search).get("fromReception") === "1";
+
   return (
-    <TestAccordionProvider>
+    <TestAccordionProvider
+      key={isReceptionOrigin ? "reception" : "standard"}
+      initialOpenTestKey={isReceptionOrigin ? null : "compressive"}
+    >
       <TestsViewContent
         initialTab={initialTab}
         onSaveSuccess={onSaveSuccess}

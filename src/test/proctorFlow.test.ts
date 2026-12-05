@@ -5,6 +5,15 @@ import { clearProctorResults, loadProctorResult, saveProctorResult } from "@/lib
 import { airVoidsCurve, airVoidsDensity, applyReportedOptimum, assessFieldCompaction, calculateProctor, correctForOversize, calculateProctorPoint, compactionEnergy, createProctorPayload, createProctorRows, emptyProctorRecord, fitCompactionCurve, getProctorRecord, getProctorRecords, getProctorYAxis, isReportableOptimum, parseAirVoidsTargets, proctorRowWarnings, sampleCompactionCurve, zeroAirVoidsCurve, zeroAirVoidsDensity, type ProctorRow } from "@/lib/proctorRecords";
 import { getExpectedTestType, hasRequiredSoilSampleMetadata, isInitialTestValid, isTestAllowed, toRecordMetadata } from "@/lib/recordTestWizard";
 import ProctorTest from "@/components/soil/ProctorTest";
+import { TestAccordionProvider } from "@/context/TestAccordionContext";
+
+const renderProctor = (initialEntries?: string[]) => render(
+  createElement(
+    TestAccordionProvider,
+    { initialOpenTestKey: "proctor" },
+    createElement(MemoryRouter, initialEntries ? { initialEntries } : null, createElement(ProctorTest, { testKey: "proctor" })),
+  ),
+);
 
 const pdfState = vi.hoisted(() => ({
   options: [] as Array<{ record: { label: string }; samples: Array<{ record: { label: string } }> }>,
@@ -625,7 +634,7 @@ describe("Proctor record page", () => {
     payload.project.records[0].type = "modified";
     payload.project.records[0].modifiedRows = createProctorRows();
     apiState.rows.push({ id: 4, project_id: 10, test_key: "proctor", payload_json: payload });
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
 
     expect(await screen.findByText(/Record results — BS 1377 Part 4, 3\.3/)).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "F" })).toBeInTheDocument();
@@ -637,7 +646,7 @@ describe("Proctor record page", () => {
 
   it("downloads a selected Proctor sample and prints all selected samples", async () => {
     const openSpy = vi.spyOn(window, "open").mockReturnValue({ onload: null } as unknown as Window);
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("proctor-add-sample"));
 
@@ -660,7 +669,7 @@ describe("Proctor record page", () => {
   });
 
   it("adds and switches between sample records without mixing their readings", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByTestId("proctor-sample-strip")).toHaveTextContent("Sample 1 of 1");
     fireEvent.change(screen.getByLabelText("Moisture addition (cc), point A"), { target: { value: "55" } });
 
@@ -696,7 +705,7 @@ describe("Proctor record page", () => {
     apiState.rows.push({ id: 7, project_id: 10, test_key: "proctor", payload_json: createPayload("BH-04") });
     const storedPayload = JSON.parse(JSON.stringify(apiState.rows[0].payload_json));
 
-    render(createElement(MemoryRouter, { initialEntries: ["/tests?newRecord=1&fromProject=10&sourceProjectId=10#proctor"] }, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor(["/tests?newRecord=1&fromProject=10&sourceProjectId=10#proctor"]);
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
 
     // The stored measurements are not repopulated...
@@ -712,7 +721,7 @@ describe("Proctor record page", () => {
   });
 
   it("saves and reloads the expanded payload", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Standard mould volume"), { target: { value: "1000" } });
     fireEvent.change(screen.getByLabelText("Moisture addition (cc), point A"), { target: { value: "50" } });
@@ -730,13 +739,13 @@ describe("Proctor record page", () => {
   });
 
   it("uses the saved Standard rammer clause for the single Proctor form", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/BS 1377 Part 4, 3\.3/)).toBeInTheDocument();
     expect(screen.getByText(/Standard \(2\.5 kg rammer\)/)).toBeInTheDocument();
   });
 
   it("reports the fitted curve optimum for a bracketed set of moisture contents", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     fillPoints(["50", "70", "90"], ["3000", "3000", "3200"], ["140", "150", "150"], ["130", "132", "135"]);
 
@@ -750,7 +759,7 @@ describe("Proctor record page", () => {
   });
 
   it("reaches Complete when the Standard sample is fully recorded", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     expect(screen.getByText(/No data/)).toBeInTheDocument();
 
@@ -779,7 +788,7 @@ describe("Proctor record page", () => {
   });
 
   it("keeps the Standard record In progress until the dry density turns over", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     expect(screen.getByText(/596 kJ\/m³/)).toBeInTheDocument();
 
@@ -798,7 +807,7 @@ describe("Proctor record page", () => {
   });
 
   it("accepts a specific gravity and saves it with the record", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Specific gravity"), { target: { value: "2.70" } });
     fireEvent.change(screen.getByLabelText("Target air voids percentage"), { target: { value: "5" } });
@@ -816,7 +825,7 @@ describe("Proctor record page", () => {
   });
 
   it("adds a point beyond F up to the cap", async () => {
-    render(createElement(MemoryRouter, null, createElement(ProctorTest, { testKey: "proctor" })));
+    renderProctor();
     expect(await screen.findByText(/Record results/)).toBeInTheDocument();
     const addPoint = screen.getByRole("button", { name: "Add point" });
     for (let click = 0; click < 4; click += 1) fireEvent.click(addPoint);

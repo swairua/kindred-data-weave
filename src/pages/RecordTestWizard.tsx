@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, FlaskConical, FolderOpen, Layers, Loader2, Mountain, Plus, Square, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, ChevronDown, ChevronRight, FlaskConical, FolderOpen, Layers, Loader2, Mountain, Plus, Square, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -255,9 +255,14 @@ const RecordTestWizard = () => {
 
   const [step, setStep] = useState(0);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
+  const [isReceptionSummaryOpen, setIsReceptionSummaryOpen] = useState(false);
   const [revealedReceptionFields, setRevealedReceptionFields] = useState<Partial<Record<keyof WizardState, boolean>>>({});
   const fromReception = isReceptionHandoff || receptionHandoff !== null;
   const showReceptionGap = (field: keyof WizardState) => !fromReception || String(state[field]).trim() === "" || revealedReceptionFields[field] === true;
+
+  useEffect(() => {
+    setIsReceptionSummaryOpen(false);
+  }, [step]);
 
   // When opened from reception via rcNo+labId, load the reception sample to pre-fill sample fields.
   useEffect(() => {
@@ -546,6 +551,7 @@ const RecordTestWizard = () => {
             && state.fineAggregate.trim().length > 0
             && state.coarseAggregate.trim().length > 0
             && state.concreteClass.trim().length > 0
+            && state.county.trim().length > 0
             && state.dateTested.trim().length > 0
             && state.madeBy.trim().length > 0
             && state.section.trim().length > 0
@@ -937,9 +943,10 @@ const RecordTestWizard = () => {
       ? `&testId=${selectedExistingTestId}`
       : "";
     const coringResultParam = isCoringTest && resultIdParam ? `&resultId=${resultIdParam}` : "";
+    const receptionSourceParam = isReceptionHandoff ? "&fromReception=1" : "";
     const suffix = coringResultParam
-      ? `?projectId=${finalProjectId}${coringResultParam}`
-      : fromExisting ? `?newRecord=1&fromProject=${finalProjectId}${sourceParam}${testParam}` : "";
+      ? `?projectId=${finalProjectId}${coringResultParam}${receptionSourceParam}`
+      : fromExisting ? `?newRecord=1&fromProject=${finalProjectId}${sourceParam}${testParam}${receptionSourceParam}` : "";
     
     // Mark reception as processed only after the project/test record is created (step 5 save).
     if (isReceptionHandoff) {
@@ -1123,88 +1130,49 @@ const RecordTestWizard = () => {
   };
 
     const receptionSummaryCard = isReceptionHandoff && receptionHandoff && (
-      <div className="rounded-md border bg-muted/30 p-3">
-        <div className="flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <span>Reception details</span>
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">RC No</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.rcNo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Test type</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.testType}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Material</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.material}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.client}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.project}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.clientRef}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Job No</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.jobNo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Received by</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.receivedBy}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Samples</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{receptionHandoff.sampleCount}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project date</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.projectDate}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Standard</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.standard}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">County</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.county}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Contractor</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.contractor}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample ID</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleId}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth from (m)</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthFrom}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Depth to (m)</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDepthTo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sampled &amp; Submitted by</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampledSubmittedBy}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleNo}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Date Submitted</dt>
-            <dd className="truncate text-xs font-medium text-foreground">{state.sampleDateSubmitted}</dd>
-          </div>
-        </div>
+      <div className="rounded-md border bg-muted/30">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 p-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          aria-expanded={isReceptionSummaryOpen}
+          onClick={() => setIsReceptionSummaryOpen((open) => !open)}
+        >
+          {isReceptionSummaryOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          Reception details
+        </button>
+        {isReceptionSummaryOpen && <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-3 pb-3 sm:grid-cols-3">
+          {[
+            ["RC No", receptionHandoff.rcNo],
+            ["Test type", receptionHandoff.testType],
+            ["Material", receptionHandoff.material],
+            ["Client", receptionHandoff.client],
+            ["Project", receptionHandoff.project],
+            ["Client Ref", receptionHandoff.clientRef],
+            ["Job No", receptionHandoff.jobNo],
+            ["Received by", receptionHandoff.receivedBy],
+            ["Samples", receptionHandoff.sampleCount],
+            ["Project date", state.projectDate],
+            ["Standard", state.standard],
+            ["County", state.county],
+            ["Contractor", state.contractor],
+            ["Sample ID", state.sampleId],
+            ["Depth from (m)", state.sampleDepthFrom],
+            ["Depth to (m)", state.sampleDepthTo],
+            ["Sampled & Submitted by", state.sampledSubmittedBy],
+            ["Sample No.", state.sampleNo],
+            ["Date reported", state.dateReported],
+            ["Date Submitted", state.sampleDateSubmitted],
+          ].filter(([label, value]) => {
+            const isDepthField = label === "Depth from (m)" || label === "Depth to (m)";
+            const hasDepths = state.material === "soil" || state.material === "rock";
+            return (!isDepthField || hasDepths) && String(value ?? "").trim() !== "";
+          }).map(([label, value]) => (
+            <div className="min-w-0" key={label}>
+              <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+              <dd className="truncate text-xs font-medium text-foreground">{value}</dd>
+            </div>
+          ))}
+        </div>}
       </div>
     );
 
@@ -1699,6 +1667,10 @@ const RecordTestWizard = () => {
                       <Input id="concrete-class" required value={state.concreteClass} onChange={(e) => update("concreteClass", e.target.value)} placeholder="e.g. 30" />
                     </div>
                     <div className="space-y-1.5">
+                      <Label htmlFor="concrete-county">County *</Label>
+                      <Input id="concrete-county" required value={state.county} onChange={(e) => update("county", e.target.value)} placeholder="e.g. Nairobi" />
+                    </div>
+                    <div className="space-y-1.5">
                       <Label htmlFor="concrete-date-casted">Date casted *</Label>
                       <Input id="concrete-date-casted" required type="date" value={state.dateTested} onChange={(e) => update("dateTested", e.target.value)} />
                     </div>
@@ -1722,16 +1694,13 @@ const RecordTestWizard = () => {
                 <div className="text-center">
                   <h2 className="text-lg font-semibold tracking-tight">Coring — sample details</h2>
                 </div>
+                {receptionSummaryCard}
+                {sampleIdNotice}
                 <FormCard>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="coring-tower">Tower / Location *</Label>
                       <Input id="coring-tower" value={state.towerLocation} onChange={(e) => update("towerLocation", e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="coring-sample-no">Sample No. *</Label>
-                      <Input id="coring-sample-no" value={state.sampleNo} onChange={(e) => update("sampleNo", e.target.value)} placeholder="e.g. 1" />
-                      {sampleIdNotice}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="coring-concrete-class">Concrete class</Label>
@@ -1744,10 +1713,6 @@ const RecordTestWizard = () => {
                     <div className="space-y-2">
                       <Label htmlFor="coring-date-tested">Date of test *</Label>
                       <Input id="coring-date-tested" type="date" value={state.sampleDateTested} onChange={(e) => update("sampleDateTested", e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="coring-date-reported">Date reported</Label>
-                      <Input id="coring-date-reported" type="date" value={state.dateReported} onChange={(e) => update("dateReported", e.target.value)} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="coring-tested-by">Tested by</Label>

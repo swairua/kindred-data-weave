@@ -366,6 +366,26 @@ export const apiRequest = async <T>(
       if (response.status === 401 && params?.action === "me") {
         console.debug(`[API] Expected 401 on me endpoint - user not authenticated yet`);
       } else if (response.status === 401) {
+        const tokenStatus = headers.get("X-Session-Token");
+        let localStorageToken: string | null = null;
+        if (!tokenStatus) {
+          try {
+            localStorageToken = localStorage.getItem(SESSION_STORAGE_KEY);
+          } catch (e) {
+            console.error(`[API]   - localStorage inaccessible:`, e instanceof Error ? e.message : e);
+          }
+        }
+
+        console.error(`[API] ⚠️ 401 UNAUTHORIZED on action: ${params?.action || 'unknown'}`);
+        console.error(`[API] This may cause unexpected logout if the user's session expired`);
+        console.error(`[API] Token was ${tokenStatus ? "present" : "MISSING"}`);
+
+        if (!tokenStatus) {
+          console.error(`[API] 🔍 DIAGNOSTIC: Token is missing! Checking storage...`);
+          console.error(`[API]   - localStorage has token: ${localStorageToken ? `✓ Yes (${redactToken(localStorageToken)})` : "✗ No"}`);
+          console.error(`[API]   - Try calling 'window.__debugAuth()' in console for full auth state`);
+        }
+
         // Stale/expired token — clear it so the rest of the app stops re-sending it
         if (sessionToken) {
           console.warn(`[API] Clearing stale session token after 401 on action: ${params?.action || 'unknown'}`);
@@ -374,22 +394,6 @@ export const apiRequest = async <T>(
           if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
             emitAuthLost();
           }
-        }
-        const tokenStatus = headers.get("X-Session-Token");
-        console.error(`[API] ⚠️ 401 UNAUTHORIZED on action: ${params?.action || 'unknown'}`);
-        console.error(`[API] This may cause unexpected logout if the user's session expired`);
-        console.error(`[API] Token was ${tokenStatus ? "present" : "MISSING"}`);
-
-        // Diagnostic info for debugging token issues
-        if (!tokenStatus) {
-          console.error(`[API] 🔍 DIAGNOSTIC: Token is missing! Checking storage...`);
-          try {
-            const localStorageToken = localStorage.getItem(SESSION_STORAGE_KEY);
-            console.error(`[API]   - localStorage has token: ${localStorageToken ? `✓ Yes (${redactToken(localStorageToken)})` : "✗ No"}`);
-          } catch (e) {
-            console.error(`[API]   - localStorage inaccessible:`, e instanceof Error ? e.message : e);
-          }
-          console.error(`[API]   - Try calling 'window.__debugAuth()' in console for full auth state`);
         }
 
         console.error(`[API] Response data:`, JSON.stringify(data, null, 2));
