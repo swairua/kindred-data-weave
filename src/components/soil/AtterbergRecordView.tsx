@@ -50,6 +50,7 @@ type ComputedRecord = AtterbergRecord & {
 interface AtterbergRecordViewProps {
   record: ComputedRecord;
   recordIndex: number;
+  isReceptionOrigin: boolean;
   onRemove: () => void;
   onUpdateTitle: (title: string) => void;
   onUpdateLabel: (label: string) => void;
@@ -121,6 +122,7 @@ const blankLSTrial = (): ShrinkageLimitTrial => ({
 const AtterbergRecordView = ({
   record,
   recordIndex,
+  isReceptionOrigin,
   onRemove,
   onUpdateLabel,
   onUpdateSampleNumber,
@@ -268,7 +270,14 @@ const AtterbergRecordView = ({
         <ContextEditableField label="Sample ID" value={record.label || sampleMetadata?.sampleId || ""} onChange={onUpdateLabel} placeholder="e.g. BH1" />
         <ContextEditableField label="Sample #" value={record.sampleNumber || ""} onChange={onUpdateSampleNumber} placeholder="e.g. 1" />
         <ContextEditableField label="Date tested" value={record.dateTested || ""} onChange={onUpdateDateTested} placeholder="YYYY-MM-DD" />
-        <ContextEditableField label="Date submitted" value={record.dateSubmitted || ""} onChange={onUpdateDateSubmitted} placeholder="YYYY-MM-DD" />
+        {isReceptionOrigin ? (
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Date submitted</div>
+            <div className="mt-0.5 text-sm font-medium text-foreground">{record.dateSubmitted || "—"}</div>
+          </div>
+        ) : (
+          <ContextEditableField label="Date submitted" value={record.dateSubmitted || ""} onChange={onUpdateDateSubmitted} placeholder="YYYY-MM-DD" />
+        )}
         {summaryItems.map((item) => (
           <span key={item.label}>
             <span className="text-muted-foreground">{item.label}: </span>
