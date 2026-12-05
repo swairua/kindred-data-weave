@@ -168,6 +168,22 @@ const filterProjectsByTestType = (projects: ApiProjectRow[], testKey: string | n
   return projects.filter(p => p.test_type === testKey);
 };
 
+const getProjectIdPrefix = (testKey: string | null): string => {
+  switch (testKey) {
+    case "atterberg": return "ATT-";
+    case "proctor": return "PRO-";
+    case "grading": return "PSD-";
+    case "compressive": return "CUB-";
+    case "coring": return "COR-";
+    default: return "PRJ-";
+  }
+};
+
+const formatProjectId = (projectId: number | null, testKey: string | null): string => {
+  if (!projectId) return "—";
+  return `${getProjectIdPrefix(testKey)}${projectId}`;
+};
+
 const RecordTestWizard = () => {
   const company = useCompanyDetails();
   const navigate = useNavigate();
@@ -255,6 +271,8 @@ const RecordTestWizard = () => {
   });
 
   const [step, setStep] = useState(0);
+  const [isIdCardOpen, setIsIdCardOpen] = useState(false);
+  const [isIdCardOpenSample, setIsIdCardOpenSample] = useState(false);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
   const [isReceptionSummaryOpen, setIsReceptionSummaryOpen] = useState(false);
   const [revealedReceptionFields, setRevealedReceptionFields] = useState<Partial<Record<keyof WizardState, boolean>>>({});
@@ -1488,17 +1506,27 @@ const RecordTestWizard = () => {
               {steps[step]?.id === "project" && (
                 <section className="mx-auto w-full max-w-lg space-y-5 animate-fade-in">
                   {receptionSummaryCard}
-                  {!isReceptionHandoff && (
-                    <div className="rounded-md border bg-muted/30 p-4 mb-4">
-                      <p className="text-xs uppercase tracking-wired text-muted-foreground mb-2">Auto-generated IDs</p>
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
-                        <dd className="font-medium text-foreground">{state.projectId ?? "—"}</dd>
-                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
-                        <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
-                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
-                        <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
-                      </dl>
+                  {!isReceptionHandoff && ['atterberg','proctor','grading','compressive','coring'].includes(state.testKey || '') && (
+                    <div className="rounded-md border bg-muted/30 mb-4">
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-2 p-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                        aria-expanded={isIdCardOpen}
+                        onClick={() => setIsIdCardOpen((open) => !open)}
+                      >
+                        {isIdCardOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        Auto-generated IDs
+                      </button>
+                      {isIdCardOpen && (
+                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 pb-4 text-sm">
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
+                          <dd className="font-medium text-foreground">{formatProjectId(state.projectId, state.testKey)}</dd>
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+                          <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
+                          <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
+                        </dl>
+                      )}
                     </div>
                   )}
                   <Button type="button" variant="ghost" onClick={handleBack} className="-ml-2 h-auto gap-2 px-2 py-1 text-muted-foreground hover:text-foreground">
@@ -1693,17 +1721,27 @@ const RecordTestWizard = () => {
                   )}
                 </div>
                 {receptionSummaryCard}
-                {!isReceptionHandoff && (
-                  <div className="rounded-md border bg-muted/30 p-4 mb-4">
-                    <p className="text-xs uppercase tracking-wired text-muted-foreground mb-2">Auto-generated IDs</p>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
-                      <dd className="font-medium text-foreground">{state.projectId ?? "—"}</dd>
-                      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
-                      <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
-                      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
-                      <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
-                    </dl>
+                {!isReceptionHandoff && ['atterberg','proctor','grading','compressive','coring'].includes(state.testKey || '') && (
+                  <div className="rounded-md border bg-muted/30 mb-4">
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 p-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                      aria-expanded={isIdCardOpenSample}
+                      onClick={() => setIsIdCardOpenSample((open) => !open)}
+                    >
+                      {isIdCardOpenSample ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                      Auto-generated IDs
+                    </button>
+                    {isIdCardOpenSample && (
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 pb-4 text-sm">
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
+                        <dd className="font-medium text-foreground">{formatProjectId(state.projectId, state.testKey)}</dd>
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+                        <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
+                        <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
+                      </dl>
+                    )}
                   </div>
                 )}
                 <FormCard className="p-4 sm:p-4">
