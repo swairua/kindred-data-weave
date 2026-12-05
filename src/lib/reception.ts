@@ -412,6 +412,9 @@ export const receptionTestCodeToTestType = (code: string): "compressive" | "atte
   }
 };
 
+/** The five test types that can be created into projects from a reception. */
+export const ALLOWED_RECEPTION_TEST_TYPES = new Set(["atterberg", "proctor", "grading", "compressive", "coring"]);
+
 /** Sample×test pairs not yet covered by a processed project, in intake order. */
 export const pendingReceptionPairs = (
   consignment: ReceptionConsignmentInput,

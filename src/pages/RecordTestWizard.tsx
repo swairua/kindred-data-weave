@@ -13,6 +13,7 @@ import WizardStepper, { type WizardStep } from "@/components/WizardStepper";
 import FormCard from "@/components/wizard/FormCard";
 import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError, listReceptionConsignments, processReceptionIntoProject } from "@/lib/api";
 import type { ReceptionConsignmentInput, ReceptionSampleInput } from "@/lib/reception";
+import { ALLOWED_RECEPTION_TEST_TYPES } from "@/lib/reception";
 import { type ApiCompressiveTestRow, type ApiProjectRow } from "@/types/api";
 import { getExpectedTestType, hasRequiredSoilSampleMetadata, isInitialTestValid, isTestAllowed, toRecordMetadata, type Material } from "@/lib/recordTestWizard";
 import { isTestEnabled } from "@/lib/testDefinitions";
@@ -138,8 +139,8 @@ const emptyState: WizardState = {
   sampleDepthTo: "",
   sampledSubmittedBy: "Cransfield",
   testedBy: "",
-  sampleDateSubmitted: "",
-  sampleDateTested: "",
+  sampleDateSubmitted: new Date().toISOString().split("T")[0],
+  sampleDateTested: new Date().toISOString().split("T")[0],
   sampleNotes: "",
   cement: "",
   fineAggregate: "",
@@ -974,9 +975,14 @@ const RecordTestWizard = () => {
       const rcNo = sessionStorage.getItem('reception_rcno') || receptionHandoff?.rcNo;
       try {
         if (!rcNo || finalProjectId === null) throw new Error("Reception details or project link are missing");
+        // Validate test type maps to one of the 5 allowed reception types
+        const testType = getExpectedTestType(state.testKey);
+        if (!testType || !ALLOWED_RECEPTION_TEST_TYPES.has(testType)) {
+          throw new Error(`Unsupported test type "${state.testKey}" for reception processing. Allowed types: atterberg, proctor, grading, compressive, coring. Switch to a reception-supported test or process from the reception page directly.`);
+        }
         const consignment = (await listReceptionConsignments()).find((row) => row.rcNo === rcNo);
         if (!consignment) throw new Error(`Reception ${rcNo} could not be found`);
-        await processReceptionIntoProject(consignment, finalProjectId, getExpectedTestType(state.testKey));
+        await processReceptionIntoProject(consignment, finalProjectId, testType);
         sessionStorage.removeItem('reception_rcno');
         sessionStorage.removeItem('reception_handoff_data');
         toast.success("Reception linked and sample records created");

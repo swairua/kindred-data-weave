@@ -1,5 +1,5 @@
 import type { ReceptionConsignmentInput, ReceptionFieldArea, ReceptionFieldDefinition, ReceptionPhoto } from "@/lib/reception";
-import { cleanReceivedMaterials, consignmentIsOnHold, deriveReceivedMaterials, getPrimaryTestTypeFromConsignment, getTestTypesFromConsignment, isReceptionFullyProcessed, pendingReceptionPairs, receptionPairKey, type ReceptionSampleInput } from "@/lib/reception";
+import { cleanReceivedMaterials, consignmentIsOnHold, deriveReceivedMaterials, getPrimaryTestTypeFromConsignment, getTestTypesFromConsignment, isReceptionFullyProcessed, pendingReceptionPairs, receptionPairKey, type ReceptionSampleInput, ALLOWED_RECEPTION_TEST_TYPES } from "@/lib/reception";
 import { emitReceptionLoad } from "@/lib/receptionEvents";
 import { type ApiCompressiveTestRow, type ApiTestDefinitionRow } from "@/types/api";
 import { emitAuthLost } from "@/lib/authEvents";
@@ -1366,6 +1366,10 @@ const createProjectFromReception = async (
   const pending = pendingReceptionPairs(consignment, sampleTypeOverrides);
 
   const testType = overrideTestType || pending[0]?.testType || getPrimaryTestTypeFromConsignment(consignment);
+  // Validate that the resolved test type is one of the five allowed reception types
+  if (!ALLOWED_RECEPTION_TEST_TYPES.has(testType)) {
+    throw new Error(`Unsupported test type "${testType}" from reception ${consignment.rcNo}. Allowed types: atterberg, proctor, grading, compressive, coring`);
+  }
   const existingProject = consignment.processedProjects?.find((p) => p.testType === testType);
   if (existingProject) {
     throw new Error(`A ${testType} project (#${existingProject.projectId}) already exists for ${consignment.rcNo}`);
@@ -1441,8 +1445,8 @@ const createProjectFromReception = async (
       // Both dates are known from intake: the consignment's received date is the
       // submission date, and testing on the processed sample starts the same day.
       // Without dateSubmitted the Atterberg read-only summary shows a blank date.
-      dateSubmitted: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : "",
-      dateTested: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : "",
+      dateSubmitted: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+      dateTested: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
       testedBy: consignment.receivedBy || "",
     });
 
