@@ -1405,11 +1405,25 @@ const createProjectFromReception = async (
 
     // Every sample×test pair becomes a real test_results row carrying a sample record
     // in its payload, so multi-sample consignments auto-map into the new project.
+    // A single sample can carry several intake codes that map to the same test type
+    // (ATT + UU + CON all resolve to atterberg). Collapse those into one row per
+    // sample+type so the unique (project_id, test_key, sample_key) constraint is
+    // never hit twice - that was the duplicate-entry crash on multi-test receptions.
     const testResultIds: Record<string, Record<string, number>> = {};
     const resultIds: Record<string, number> = {};
-    const recordPairs = pending.length === 0 && consignment.samples?.[0]
-      ? [{ key: receptionPairKey(consignment.samples[0].labId, "DEFAULT"), sample: consignment.samples[0], type: testType }]
-      : pairs.map((pair) => ({ key: pair.key, sample: pair.sample, type: pair.testType }));
+    const groupedPairs = new Map<string, { sample: ReceptionSampleInput; type: string; keys: string[] }>();
+    const addPair = (key: string, sample: ReceptionSampleInput, type: string) => {
+      const groupKey = `${sample.labId}::${type}`;
+      const group = groupedPairs.get(groupKey);
+      if (group) group.keys.push(key);
+      else groupedPairs.set(groupKey, { sample, type, keys: [key] });
+    };
+    if (pending.length === 0 && consignment.samples?.[0]) {
+      addPair(receptionPairKey(consignment.samples[0].labId, "DEFAULT"), consignment.samples[0], testType);
+    } else {
+      for (const pair of pairs) addPair(pair.key, pair.sample, pair.testType);
+    }
+    const recordPairs = Array.from(groupedPairs.values());
     let compressiveTestId: number | undefined;
 
     const sampleRecord = (sample: ReceptionSampleInput) => ({
@@ -1424,14 +1438,31 @@ const createProjectFromReception = async (
       sampleDepth: sample.depthLabel,
       sampleType: sample.sampleType,
       container: sample.container,
+      // Both dates are known from intake: the consignment's received date is the
+      // submission date, and testing on the processed sample starts the same day.
+      // Without dateSubmitted the Atterberg read-only summary shows a blank date.
+      dateSubmitted: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : "",
       dateTested: consignment.receivedAt ? consignment.receivedAt.slice(0, 10) : "",
       testedBy: consignment.receivedBy || "",
     });
 
     const categoryOfType = (type: string): "concrete" | "soil" => (type === "compressive" || type === "coring" ? "concrete" : "soil");
 
-    for (const { key, sample, type } of recordPairs) {
-      const tr = await createRecord<{ id: number }>("test_results", {
+    // An interrupted earlier attempt can leave test_results rows behind for this
+    // project. Reuse them instead of creating a row the unique key would reject.
+    const existingByKey = new Map<string, number>();
+    try {
+      const existingRows = await listRecords<{ id: number; project_id: number; test_key: string; sample_key?: string | null }>("test_results", { limit: 5000 });
+      for (const row of existingRows.data ?? []) {
+        if (Number(row.project_id) !== projectId) continue;
+        existingByKey.set(`${row.test_key}::${row.sample_key || ""}`, Number(row.id));
+      }
+    } catch (e) {
+      console.warn("[api] Could not read existing test_results for collision check:", e);
+    }
+
+    for (const { sample, type, keys } of recordPairs) {
+      const rowPayload = {
         project_id: projectId,
         test_key: type,
         sample_key: sample.labId,
@@ -1453,12 +1484,21 @@ const createProjectFromReception = async (
           },
           rows: [],
         },
-      });
-      const id = tr.data?.id;
-      if (!id) throw new Error(`Failed to create ${type} result for sample ${sample.labId}`);
-      createdResultIds.push(id);
+      };
+      const existingId = existingByKey.get(`${type}::${sample.labId}`);
+      let id: number | undefined;
+      if (existingId) {
+        await updateRecord("test_results", existingId, rowPayload);
+        id = existingId;
+      } else {
+        const tr = await createRecord<{ id: number }>("test_results", rowPayload);
+        id = tr.data?.id;
+        if (!id) throw new Error(`Failed to create ${type} result for sample ${sample.labId}`);
+        createdResultIds.push(id);
+      }
       (testResultIds[sample.labId] ??= {})[type] = id;
-      resultIds[key] = id;
+      // Every intake key that collapsed into this row resolves to the same result id.
+      for (const key of keys) resultIds[key] = id;
     }
 
     if (testType === "coring" && coringRecord) {
@@ -1502,7 +1542,7 @@ const createProjectFromReception = async (
         testType,
         projectId,
         processedAt,
-        pairKeys: recordPairs.map((pair) => pair.key),
+        pairKeys: recordPairs.flatMap((pair) => pair.keys),
         resultIds,
         compressiveTestId,
       },

@@ -433,4 +433,60 @@ describe("processReceptionToProject", () => {
     expect(result.projectId).toBeGreaterThan(0);
     expect(createdTestResults()).toHaveLength(1);
   });
+
+  it("creates one test_results row when several codes on one sample map to the same test type", async () => {
+    mockProcessingApi();
+    // ATT, UU and CON all resolve to atterberg. A sample carrying all three must
+    // produce a single row or the unique (project, test, sample) key is violated.
+    const consignment = emptyReceptionConsignment("RC-MULTICODE-1");
+    consignment.samples = [
+      { ...emptyReceptionSample("26-0424/01"), tests: ["ATT", "UU", "CON"] },
+      { ...emptyReceptionSample("26-0424/02"), tests: ["ATT"] },
+    ];
+
+    const result = await processReceptionToProject(consignment, "atterberg");
+    const created = createdTestResults();
+    expect(created).toHaveLength(2);
+    const keys = created.map((r) => `${r.project_id}::${r.test_key}::${r.sample_key}`);
+    expect(new Set(keys).size).toBe(2);
+    // All three intake keys resolve to the same row id.
+    expect(result.testResultIds["26-0424/01"].atterberg).toBeGreaterThan(0);
+    expect(result.testResultIds["26-0424/02"].atterberg).toBeGreaterThan(0);
+    // Sample dates come from intake so the read-only Atterberg summary isn't blank.
+    for (const row of created) {
+      const payload = row.payload_json as { project: { records: Array<{ dateSubmitted: string; dateTested: string }> } };
+      expect(payload.project.records[0].dateSubmitted).toBe(consignment.receivedAt.slice(0, 10));
+      expect(payload.project.records[0].dateTested).toBe(consignment.receivedAt.slice(0, 10));
+    }
+  });
+
+  it("reuses an existing test_results row from an interrupted attempt instead of duplicating it", async () => {
+    let nextId = 400;
+    const existingRow = {
+      id: 88,
+      project_id: 77,
+      test_key: "atterberg",
+      sample_key: "26-0425/01",
+      payload_json: { project: { records: [{ id: "26-0425/01" }] } },
+    };
+    fetchMock.mockImplementation(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      const action = url.searchParams.get("action");
+      if (action === "read") return response(200, { data: { id: 1, default_standard: null, active_standards: null } });
+      if (action === "list") {
+        const table = url.searchParams.get("table");
+        return response(200, { data: table === "test_results" ? [existingRow] : [] });
+      }
+      if (action === "create") return response(200, { data: { id: nextId++ }, last_saved_at: "2026-11-27 10:00:00" });
+      if (action === "update") return response(200, { data: { id: 88 }, last_saved_at: "2026-11-27 10:00:00" });
+      return response(200, { data: {} });
+    });
+
+    const consignment = emptyReceptionConsignment("RC-RETRY-1");
+    consignment.samples = [{ ...emptyReceptionSample("26-0425/01"), tests: ["ATT"] }];
+
+    const result = await processReceptionIntoProject(consignment, 77, "atterberg");
+    expect(result.testResultIds["26-0425/01"].atterberg).toBe(88);
+    expect(createdTestResults()).toHaveLength(0);
+  });
 });

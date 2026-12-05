@@ -784,6 +784,9 @@ const RecordTestWizard = () => {
           sampleDepthFrom: prev.sampleDepthFrom || parseDepthLabel(handoff.sampleDepthLabel || "").from,
           sampleDepthTo: prev.sampleDepthTo || parseDepthLabel(handoff.sampleDepthLabel || "").to,
           sampleDateSubmitted: prev.sampleDateSubmitted || (handoff.receivedAt ? String(handoff.receivedAt).slice(0, 10) : ""),
+          sampleDateTested: prev.sampleDateTested || (handoff.receivedAt ? String(handoff.receivedAt).slice(0, 10) : ""),
+          sampledSubmittedBy: prev.sampledSubmittedBy || handoff.deliveredBy || "",
+          testedBy: prev.testedBy || handoff.receivedBy || "",
         }));
       }
     } catch (e) {
@@ -808,7 +811,13 @@ const RecordTestWizard = () => {
     });
   }, [state.testKey, state.cement, state.fineAggregate, state.coarseAggregate, state.contractor, state.county, state.concreteClass, state.section, state.madeBy, state.slump, state.clientRef, state.dateTested]);
 
+    const finishingRef = useRef(false);
     const handleFinish = async () => {
+    // A double-click on "Start recording" can fire processReceptionIntoProject twice
+    // and hit the unique (project, test, sample) key. Ignore repeat invocations.
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    try {
     if (state.templateProjectId !== null && !standardIsActive(projectStandardFamily, state.standard)) {
       toast.error("Choose an active engineering standard");
       return;
@@ -966,6 +975,9 @@ const RecordTestWizard = () => {
     sessionStorage.removeItem(STEP_STORAGE_KEY);
     toast.success(`Started ${tests.find((t) => t.key === state.testKey)?.name ?? "test"} record`);
     navigate(`/tests${suffix}#${state.testKey}`);
+    } finally {
+      finishingRef.current = false;
+    }
   };
 
   // Pick existing compressive test and populate wizard state
