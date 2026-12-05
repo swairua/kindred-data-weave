@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Loader2, Upload, X, Download } from "lucide-react";
+import { Loader2, Upload, X, Download, Search, RefreshCw, Copy, ExternalLink } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { readRecord, updateRecord, listRecords, createRecord } from "@/lib/api";
 import { toast } from "sonner";
@@ -148,9 +148,61 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditPage, setAuditPage] = useState(1);
-  const [auditTotal, setAuditTotal] = useState(0);
   const [auditPerPage, setAuditPerPage] = useState(20);
   const [selectedAuditEntry, setSelectedAuditEntry] = useState<AuditLogEntry | null>(null);
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditActionFilter, setAuditActionFilter] = useState("all");
+  const [auditEntityFilter, setAuditEntityFilter] = useState("all");
+  const [auditUserFilter, setAuditUserFilter] = useState("all");
+  const [auditFromDate, setAuditFromDate] = useState("");
+  const [auditToDate, setAuditToDate] = useState("");
+
+  type AuditActionType = "create" | "update" | "delete" | "login" | "logout" | "upload" | "export" | "process" | "system";
+  const getAuditActionType = (entry: AuditLogEntry): AuditActionType => {
+    const raw = String(entry.action || "").toLowerCase();
+    if (raw === "create" || raw.startsWith("created ")) return "create";
+    if (raw === "update" || raw.startsWith("updated ") || raw.startsWith("changed ")) return "update";
+    if (raw === "delete" || raw.startsWith("deleted ")) return "delete";
+    if (raw.includes("login")) return "login";
+    if (raw.includes("logout")) return "logout";
+    if (raw.includes("upload")) return "upload";
+    if (raw.includes("export") || raw.includes("download") || raw.includes("pdf")) return "export";
+    if (raw.includes("process")) return "process";
+    return "system";
+  };
+  const getAuditActionLabel = (type: AuditActionType) => type.toUpperCase();
+  const getAuditActionBadgeClass = (type: AuditActionType) =>
+    type === "login" ? "bg-green-100 text-green-800" :
+    type === "logout" ? "bg-orange-100 text-orange-800" :
+    type === "create" ? "bg-blue-100 text-blue-800" :
+    type === "update" ? "bg-amber-100 text-amber-800" :
+    type === "delete" ? "bg-red-100 text-red-800" :
+    type === "upload" ? "bg-cyan-100 text-cyan-800" :
+    type === "export" ? "bg-violet-100 text-violet-800" :
+    type === "process" ? "bg-emerald-100 text-emerald-800" :
+    "bg-gray-100 text-gray-800";
+  const formatAuditDetails = (entry: AuditLogEntry) => {
+    const c = entry.changes as any;
+    if (!c) return "—";
+    if (typeof c === "string") return c;
+    if (c.summary && typeof c.summary === "string") return c.summary;
+    if (c.description && typeof c.description === "string") return c.description;
+    if (c.changed_fields && typeof c.changed_fields === "object") {
+      const keys = Object.keys(c.changed_fields);
+      if (keys.length) return `Changed: ${keys.slice(0, 4).join(", ")}${keys.length > 4 ? ` +${keys.length - 4} more` : ""}`;
+    }
+    const keys = Object.keys(c).filter((k) => !["before","after","raw","meta"].includes(k));
+    if (keys.length) return keys.slice(0, 4).map((k) => `${k}: ${typeof c[k] === "object" ? "[...]" : String(c[k])}`).join(" · ");
+    try { return JSON.stringify(c); } catch { return "—"; }
+  };
+  const getAuditSummary = (entry: AuditLogEntry) => {
+    const raw = String(entry.action || "").trim();
+    if (raw && !["create","update","delete","login","logout"].includes(raw.toLowerCase())) return raw;
+    const details = formatAuditDetails(entry);
+    const entity = entry.entity_type ? entry.entity_type.replace(/_/g, " ") : "record";
+    if (raw) return `${raw[0].toUpperCase()}${raw.slice(1)} ${entity}${entry.entity_id ? ` #${entry.entity_id}` : ""}`;
+    return details !== "—" ? details : `${entity}${entry.entity_id ? ` #${entry.entity_id}` : ""}`;
+  };
 
   // Load all settings on mount
   useEffect(() => {
@@ -226,31 +278,98 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
     setAuditPage(1);
   };
 
-  // Load audit log when audit tab is active
-  useEffect(() => {
-    if (activeTab === "audit") {
-      loadAuditLog();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, auditPage, auditPerPage]);
-
   const loadAuditLog = async () => {
     try {
       setAuditLoading(true);
       const response = await listRecords<AuditLogEntry>("audit_log", { 
-        limit: auditPerPage, 
-        offset: (auditPage - 1) * auditPerPage,
+        limit: 500, 
+        offset: 0,
         orderBy: "created_at",
         direction: "DESC"
       });
       setAuditLog(response.data || []);
-      setAuditTotal(response.total || 0);
+      setAuditPage(1);
     } catch (error) {
       console.error("Failed to load audit log:", error);
       toast.error("Failed to load audit log");
     } finally {
       setAuditLoading(false);
     }
+  };
+
+  // Load audit log when audit tab is active
+  useEffect(() => {
+    if (activeTab === "audit") {
+      void loadAuditLog();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  useEffect(() => { setAuditPage(1); }, [auditSearch, auditActionFilter, auditEntityFilter, auditUserFilter, auditFromDate, auditToDate, auditPerPage]);
+
+  const auditEntityOptions = useMemo(() => Array.from(new Set(auditLog.map((e) => String(e.entity_type || "").trim()).filter(Boolean))).sort(), [auditLog]);
+  const auditUserOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const e of auditLog) {
+      const key = e.user_id !== undefined && e.user_id !== null ? String(e.user_id) : (e.user_name || "");
+      if (!key) continue;
+      map.set(key, e.user_name ? `${e.user_name} (ID: ${e.user_id ?? "—"})` : `User ID: ${key}`);
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label })).sort((a,b)=>a.label.localeCompare(b.label));
+  }, [auditLog]);
+
+  const filteredAuditLog = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    const from = auditFromDate ? new Date(`${auditFromDate}T00:00:00`) : null;
+    const to = auditToDate ? new Date(`${auditToDate}T23:59:59.999`) : null;
+    return auditLog.filter((entry) => {
+      const type = getAuditActionType(entry);
+      const summary = getAuditSummary(entry).toLowerCase();
+      const hay = [summary, String(entry.action||""), String(entry.entity_type||""), String(entry.entity_id ?? ""), String(entry.user_name||""), String(entry.user_id ?? ""), String(entry.ip_address||""), JSON.stringify(entry.changes || {})].join(" ").toLowerCase();
+      if (q && !hay.includes(q)) return false;
+      if (auditActionFilter !== "all" && type !== auditActionFilter) return false;
+      if (auditEntityFilter !== "all" && String(entry.entity_type || "") !== auditEntityFilter) return false;
+      if (auditUserFilter !== "all" && String(entry.user_id ?? "") !== auditUserFilter) return false;
+      if (from || to) {
+        const d = entry.created_at ? new Date(entry.created_at) : null;
+        if (!d || Number.isNaN(d.getTime())) return false;
+        if (from && d < from) return false;
+        if (to && d > to) return false;
+      }
+      return true;
+    });
+  }, [auditLog, auditSearch, auditActionFilter, auditEntityFilter, auditUserFilter, auditFromDate, auditToDate]);
+
+  const auditTotal = filteredAuditLog.length;
+  const pagedAuditLog = useMemo(() => {
+    const start = (auditPage - 1) * auditPerPage;
+    return filteredAuditLog.slice(start, start + auditPerPage);
+  }, [filteredAuditLog, auditPage, auditPerPage]);
+
+  const exportAuditCsv = () => {
+    const rows = filteredAuditLog.map((e) => {
+      const type = getAuditActionType(e);
+      return {
+        id: e.id,
+        created_at: e.created_at || "",
+        action_type: type,
+        summary: getAuditSummary(e),
+        entity_type: e.entity_type || "",
+        entity_id: e.entity_id ?? "",
+        user_name: e.user_name || "",
+        user_id: e.user_id ?? "",
+        ip_address: e.ip_address || "",
+        details: formatAuditDetails(e),
+      };
+    });
+    const headers = Object.keys(rows[0] || { id:"",created_at:"",action_type:"",summary:"",entity_type:"",entity_id:"",user_name:"",user_id:"",ip_address:"",details:"" });
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => esc((r as any)[h])).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `audit-log-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleNestedChange = (setter: React.Dispatch<React.SetStateAction<Partial<SettingsRecord>>>) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -865,116 +984,192 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
             {/* Audit log tab */}
             <TabsContent value="audit">
               <Card>
-                <CardHeader>
-                  <CardTitle>Audit Log</CardTitle>
-                  <CardDescription>Recent system activity - image uploads, changes, and deletions</CardDescription>
+                <CardHeader className="pb-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <CardTitle>System Logs / Audit Trail</CardTitle>
+                      <CardDescription>Track who did what, when, and on which record. Click a row for full details.</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => void loadAuditLog()} disabled={auditLoading}>
+                        <RefreshCw className={`h-3.5 w-3.5 ${auditLoading ? "animate-spin" : ""}`} /> Refresh
+                      </Button>
+                      <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={exportAuditCsv} disabled={filteredAuditLog.length === 0}>
+                        <Download className="h-3.5 w-3.5" /> Export CSV
+                      </Button>
+                    </div>
+                  </div>
                 </CardHeader>
                 <CardContent>
-                  {/* Stable canvas – minimum height prevents the card from collapsing while the next page loads. */}
-                  <div className="min-h-[520px]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs text-muted-foreground">
-                      <span>{auditTotal === 0 ? "No entries" : `Showing ${((auditPage - 1) * auditPerPage) + 1}–${Math.min(auditPage * auditPerPage, auditTotal)} of ${auditTotal} entries · page ${auditPage} of ${Math.max(1, Math.ceil(auditTotal / auditPerPage))}`}</span>
-                      {auditLoading && (<span className="flex items-center gap-2" aria-live="polite"><span className="block h-2 w-28 overflow-hidden rounded bg-muted"><span className="block h-2 w-1/3 animate-pulse rounded bg-primary" /></span><span>Loading…</span></span>)}
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
+                      <div className="xl:col-span-2 relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Search action, entity, user, details..." value={auditSearch} onChange={(e) => setAuditSearch(e.target.value)} className="pl-8 h-9" />
+                      </div>
+                      <select value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                        <option value="all">All actions</option>
+                        <option value="create">Create</option>
+                        <option value="update">Update</option>
+                        <option value="delete">Delete</option>
+                        <option value="login">Login</option>
+                        <option value="logout">Logout</option>
+                        <option value="upload">Upload</option>
+                        <option value="export">Export/PDF</option>
+                        <option value="process">Process</option>
+                        <option value="system">System/Other</option>
+                      </select>
+                      <select value={auditEntityFilter} onChange={(e) => setAuditEntityFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                        <option value="all">All entities</option>
+                        {auditEntityOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                      </select>
+                      <select value={auditUserFilter} onChange={(e) => setAuditUserFilter(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                        <option value="all">All users</option>
+                        {auditUserOptions.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                      </select>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input type="date" value={auditFromDate} onChange={(e) => setAuditFromDate(e.target.value)} className="h-9" title="From date" />
+                        <Input type="date" value={auditToDate} onChange={(e) => setAuditToDate(e.target.value)} className="h-9" title="To date" />
+                      </div>
                     </div>
-                    {auditLoading && auditLog.length === 0 ? (
-                    <div className="flex items-center justify-center py-8">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      <span className="ml-2 text-muted-foreground">Loading audit log...</span>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>{auditTotal === 0 ? "No matching entries" : `Showing ${((auditPage - 1) * auditPerPage) + 1}–${Math.min(auditPage * auditPerPage, auditTotal)} of ${auditTotal} entries · page ${auditPage} of ${Math.max(1, Math.ceil(auditTotal / auditPerPage))}`}</span>
+                      <div className="flex items-center gap-3">
+                        {(auditSearch || auditActionFilter !== "all" || auditEntityFilter !== "all" || auditUserFilter !== "all" || auditFromDate || auditToDate) && (
+                          <button className="underline underline-offset-2 hover:text-foreground" onClick={() => { setAuditSearch(""); setAuditActionFilter("all"); setAuditEntityFilter("all"); setAuditUserFilter("all"); setAuditFromDate(""); setAuditToDate(""); }}>Clear filters</button>
+                        )}
+                        {auditLoading && (<span className="flex items-center gap-2" aria-live="polite"><span className="block h-2 w-20 overflow-hidden rounded bg-muted"><span className="block h-2 w-1/3 animate-pulse rounded bg-primary" /></span><span>Loading…</span></span>)}
+                      </div>
                     </div>
-                    ) : auditLog.length === 0 && !auditLoading ? (
-                      <p className="text-sm text-muted-foreground text-center py-12">No audit log entries found.</p>
-                    ) : (
-                    <>
-                      <div className="overflow-x-auto">
-                        <table className="w-full table-fixed">
-                          <thead>
-                            <tr className="border-b text-left text-sm text-muted-foreground">
-                              <th className="pb-2 pr-4 w-[16%]">Date & Time</th>
-                              <th className="pb-2 pr-4 w-[12%]">Action</th>
-                              <th className="pb-2 pr-4 w-[14%]">Entity</th>
-                              <th className="pb-2 pr-4 w-[9%]">Entity ID</th>
-                              <th className="pb-2 pr-4 w-[17%]">User</th>
-                              <th className="pb-2 pr-4 w-[17%]">IP Address</th>
-                              <th className="pb-2 pr-4">Details</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {auditLog.map((entry) => (
-                              <tr key={entry.id} className="border-b hover:bg-muted/50 cursor-pointer touch-manipulation" onClick={() => setSelectedAuditEntry(entry)}>
-                                <td className="py-2 pr-4 text-sm">
-                                  {entry.created_at ? new Date(entry.created_at).toLocaleString() : "—"}
-                                </td>
-                                <td className="py-2 pr-4 text-sm">
-                                  <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                    entry.action === "login" ? "bg-green-100 text-green-800" :
-                                    entry.action === "logout" ? "bg-orange-100 text-orange-800" :
-                                    entry.action === "create" ? "bg-blue-100 text-blue-800" :
-                                    entry.action === "update" ? "bg-yellow-100 text-yellow-800" :
-                                    entry.action === "delete" ? "bg-red-100 text-red-800" :
-                                    "bg-gray-100 text-gray-800"
-                                  }`}>
-                                    {entry.action?.toUpperCase() || "—"}
-                                  </span>
-                                </td>
-                                <td className="py-2 pr-4 text-sm">{entry.entity_type || "—"}</td>
-                                <td className="py-2 pr-4 text-sm">{entry.entity_id !== null && entry.entity_id !== undefined ? String(entry.entity_id) : "—"}</td>
-                                <td className="py-2 pr-4 text-sm">
-                                  {entry.user_name ? `${entry.user_name} (ID: ${entry.user_id})` : `User ID: ${entry.user_id || "—"}`}
-                                </td>
-                                <td className="py-2 pr-4 text-sm text-muted-foreground">{entry.ip_address || "—"}</td>
-                                <td className="py-2 pr-4 text-sm text-muted-foreground max-w-xs truncate">
-                                  {entry.changes ? JSON.stringify(entry.changes) : entry.details || entry.description || "—"}
-                                </td>
+
+                    <div className="min-h-[420px] rounded-md border">
+                      {auditLoading && auditLog.length === 0 ? (
+                        <div className="flex items-center justify-center py-12">
+                          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                          <span className="ml-2 text-muted-foreground">Loading audit log...</span>
+                        </div>
+                      ) : pagedAuditLog.length === 0 && !auditLoading ? (
+                        <div className="py-14 text-center">
+                          <p className="text-sm font-medium">No audit entries found</p>
+                          <p className="text-xs text-muted-foreground mt-1">Try clearing filters or refreshing.</p>
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[980px] text-sm">
+                            <thead>
+                              <tr className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
+                                <th className="px-3 py-2 w-[170px]">Date & Time</th>
+                                <th className="px-3 py-2 w-[110px]">Action</th>
+                                <th className="px-3 py-2">Summary</th>
+                                <th className="px-3 py-2 w-[170px]">Entity</th>
+                                <th className="px-3 py-2 w-[180px]">User</th>
+                                <th className="px-3 py-2 w-[130px]">IP</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      <Dialog open={selectedAuditEntry !== null} onOpenChange={(open) => !open && setSelectedAuditEntry(null)}>
-                        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-                          <DialogHeader>
-                            <DialogTitle>Audit entry #{selectedAuditEntry?.id}</DialogTitle>
-                            <DialogDescription>
-                              {selectedAuditEntry?.action?.toUpperCase()} on {selectedAuditEntry?.entity_type || "—"}
-                            </DialogDescription>
-                          </DialogHeader>
-                          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
-                            {selectedAuditEntry && Object.entries(selectedAuditEntry).map(([key, value]) => (
-                              <div key={key} className="contents">
-                                <dt className="font-medium text-muted-foreground">{key}</dt>
-                                <dd className="break-all">
-                                  {value === null || value === undefined || value === ""
-                                    ? "—"
-                                    : typeof value === "object"
-                                      ? <pre className="whitespace-pre-wrap text-xs bg-muted p-2 rounded">{JSON.stringify(value, null, 2)}</pre>
-                                      : String(value)}
-                                </dd>
+                            </thead>
+                            <tbody>
+                              {pagedAuditLog.map((entry) => {
+                                const type = getAuditActionType(entry);
+                                return (
+                                  <tr key={entry.id} className="border-b hover:bg-muted/40 cursor-pointer align-top" onClick={() => setSelectedAuditEntry(entry)}>
+                                    <td className="px-3 py-2 whitespace-nowrap text-xs text-muted-foreground">
+                                      {entry.created_at ? new Date(entry.created_at).toLocaleString() : "—"}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                      <span className={`inline-flex px-2 py-1 rounded text-[10px] font-semibold tracking-wide ${getAuditActionBadgeClass(type)}`}>
+                                        {getAuditActionLabel(type)}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2">
+                                      <div className="font-medium text-foreground line-clamp-2">{getAuditSummary(entry)}</div>
+                                      <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{formatAuditDetails(entry)}</div>
+                                    </td>
+                                    <td className="px-3 py-2 text-xs">
+                                      <div className="font-medium text-foreground">{entry.entity_type || "—"}</div>
+                                      <div className="text-muted-foreground">{entry.entity_id !== null && entry.entity_id !== undefined ? `ID: ${entry.entity_id}` : "No entity ID"}</div>
+                                    </td>
+                                    <td className="px-3 py-2 text-xs">
+                                      <div className="text-foreground">{entry.user_name || (entry.user_id ? `User ID: ${entry.user_id}` : "—")}</div>
+                                      {entry.user_name && entry.user_id !== undefined && entry.user_id !== null && <div className="text-muted-foreground">ID: {entry.user_id}</div>}
+                                    </td>
+                                    <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap">{entry.ip_address || "—"}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    <Dialog open={selectedAuditEntry !== null} onOpenChange={(open) => !open && setSelectedAuditEntry(null)}>
+                      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+                        <DialogHeader>
+                          <DialogTitle className="flex items-center gap-2 flex-wrap">
+                            <span>Audit entry #{selectedAuditEntry?.id}</span>
+                            {selectedAuditEntry && (
+                              <span className={`inline-flex px-2 py-1 rounded text-[10px] font-semibold tracking-wide ${getAuditActionBadgeClass(getAuditActionType(selectedAuditEntry))}`}>
+                                {getAuditActionLabel(getAuditActionType(selectedAuditEntry))}
+                              </span>
+                            )}
+                          </DialogTitle>
+                          <DialogDescription>{selectedAuditEntry ? getAuditSummary(selectedAuditEntry) : ""}</DialogDescription>
+                        </DialogHeader>
+                        {selectedAuditEntry && (
+                          <div className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Date & time</p><p className="font-medium">{selectedAuditEntry.created_at ? new Date(selectedAuditEntry.created_at).toLocaleString() : "—"}</p></div>
+                              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">User</p><p className="font-medium">{selectedAuditEntry.user_name || "—"}{selectedAuditEntry.user_id !== undefined && selectedAuditEntry.user_id !== null ? ` (ID: ${selectedAuditEntry.user_id})` : ""}</p></div>
+                              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Entity</p><p className="font-medium">{selectedAuditEntry.entity_type || "—"}{selectedAuditEntry.entity_id !== undefined && selectedAuditEntry.entity_id !== null ? ` #${selectedAuditEntry.entity_id}` : ""}</p></div>
+                              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">IP / User agent</p><p className="font-medium break-all">{selectedAuditEntry.ip_address || "—"}</p>{selectedAuditEntry.user_agent && <p className="text-xs text-muted-foreground mt-1 break-all">{selectedAuditEntry.user_agent}</p>}</div>
+                            </div>
+
+                            <div className="rounded-md border p-3">
+                              <p className="text-xs text-muted-foreground mb-1">Action (stored)</p>
+                              <p className="text-sm whitespace-pre-wrap break-words">{selectedAuditEntry.action || "—"}</p>
+                            </div>
+
+                            <div className="rounded-md border p-3">
+                              <div className="flex items-center justify-between gap-2 mb-2">
+                                <p className="text-xs text-muted-foreground">Changes / metadata</p>
+                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => { void navigator.clipboard.writeText(JSON.stringify(selectedAuditEntry, null, 2)); toast.success("Audit entry copied"); }}>
+                                  <Copy className="h-3.5 w-3.5 mr-1" /> Copy JSON
+                                </Button>
                               </div>
-                            ))}
-                          </dl>
-                        </DialogContent>
-                      </Dialog>
-                      </>
-                    )}
-                      {/* Pagination - always visible; first/prev/next/last + per-page selector */}
-                      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-4 border-t">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <label htmlFor="audit-per-page" className="whitespace-nowrap">Rows per page</label>
-                          <select id="audit-per-page" value={String(auditPerPage)} disabled={auditLoading} onChange={(event) => handleAuditPerPageChange(event.target.value)} className="record-input h-8 w-20 rounded-md border bg-background px-2 text-sm">
-                            <option value="10">10</option>
-                            <option value="20">20</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                          </select>
-                          <span>Page {auditPage} of {Math.max(1, Math.ceil(auditTotal / auditPerPage))}{auditTotal > 0 ? ` · ${((auditPage - 1) * auditPerPage) + 1}-${Math.min(auditPage * auditPerPage, auditTotal)} of ${auditTotal}` : ''}</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Button variant="outline" size="sm" onClick={() => setAuditPage(1)} disabled={auditPage <= 1 || auditLoading} aria-label="First page" className="px-2">«</Button>
-                          <Button variant="outline" size="sm" onClick={() => setAuditPage((p) => Math.max(1, p - 1))} disabled={auditPage <= 1 || auditLoading} className="px-3">Previous</Button>
-                          <Button variant="outline" size="sm" onClick={() => setAuditPage((p) => p + 1)} disabled={auditPage * auditPerPage >= auditTotal || auditLoading} className="px-3">Next</Button>
-                          <Button variant="outline" size="sm" onClick={() => setAuditPage(Math.max(1, Math.ceil(auditTotal / auditPerPage)))} disabled={auditPage * auditPerPage >= auditTotal || auditLoading} aria-label="Last page" className="px-2">»</Button>
-                        </div>
+                              {selectedAuditEntry.changes ? (
+                                <pre className="whitespace-pre-wrap text-xs bg-muted p-3 rounded overflow-auto max-h-[320px]">{JSON.stringify(selectedAuditEntry.changes, null, 2)}</pre>
+                              ) : (
+                                <p className="text-sm text-muted-foreground">No structured change details recorded.</p>
+                              )}
+                            </div>
+
+                            <details className="rounded-md border p-3">
+                              <summary className="cursor-pointer text-xs text-muted-foreground">Raw entry</summary>
+                              <pre className="mt-2 whitespace-pre-wrap text-xs bg-muted p-3 rounded overflow-auto max-h-[260px]">{JSON.stringify(selectedAuditEntry, null, 2)}</pre>
+                            </details>
+                          </div>
+                        )}
+                      </DialogContent>
+                    </Dialog>
+
+                    <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <label htmlFor="audit-per-page" className="whitespace-nowrap">Rows per page</label>
+                        <select id="audit-per-page" value={String(auditPerPage)} disabled={auditLoading} onChange={(event) => handleAuditPerPageChange(event.target.value)} className="record-input h-8 w-20 rounded-md border bg-background px-2 text-sm">
+                          <option value="10">10</option>
+                          <option value="20">20</option>
+                          <option value="50">50</option>
+                          <option value="100">100</option>
+                        </select>
+                        <span>Page {auditPage} of {Math.max(1, Math.ceil(auditTotal / auditPerPage))}</span>
                       </div>
+                      <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" onClick={() => setAuditPage(1)} disabled={auditPage <= 1 || auditLoading} aria-label="First page" className="px-2">«</Button>
+                        <Button variant="outline" size="sm" onClick={() => setAuditPage((p) => Math.max(1, p - 1))} disabled={auditPage <= 1 || auditLoading} className="px-3">Previous</Button>
+                        <Button variant="outline" size="sm" onClick={() => setAuditPage((p) => p + 1)} disabled={auditPage * auditPerPage >= auditTotal || auditLoading} className="px-3">Next</Button>
+                        <Button variant="outline" size="sm" onClick={() => setAuditPage(Math.max(1, Math.ceil(auditTotal / auditPerPage)))} disabled={auditPage * auditPerPage >= auditTotal || auditLoading} aria-label="Last page" className="px-2">»</Button>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
