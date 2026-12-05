@@ -873,6 +873,7 @@ const RecordTestWizard = () => {
             ...prev,
             clientRef: prev.clientRef || `CR-${finalProjectId}`,
             sampleId: prev.sampleId || `${finalProjectId}-01`,
+            sampleNo: prev.sampleNo || `${finalProjectId}-01`,
           }));
         }
         sourceProjectId = state.templateProjectId;
@@ -909,6 +910,7 @@ const RecordTestWizard = () => {
             ...prev,
             clientRef: prev.clientRef || `CR-${finalProjectId}`,
             sampleId: prev.sampleId || `${finalProjectId}-01`,
+            sampleNo: prev.sampleNo || `${finalProjectId}-01`,
           }));
         }
       } catch (error) {
@@ -1525,6 +1527,8 @@ const RecordTestWizard = () => {
                           <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
                           <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
                           <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
+                          <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
+                          <dd className="font-medium text-foreground">{state.sampleNo || "—"}</dd>
                         </dl>
                       )}
                     </div>
@@ -1740,6 +1744,8 @@ const RecordTestWizard = () => {
                         <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
                         <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
                         <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Sample No.</dt>
+                        <dd className="font-medium text-foreground">{state.sampleNo || "—"}</dd>
                       </dl>
                     )}
                   </div>
