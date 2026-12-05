@@ -5,12 +5,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Layers, Loader2, ChevronLeft, ChevronRight, Search, Download } from "lucide-react";
+import { Layers, Loader2, ChevronLeft, ChevronRight, Search, Download, Trash2 } from "lucide-react";
 import { useTestData, type AtterbergRecord, type TestDefinition } from "@/context/TestDataContext";
-import { listAllRecords } from "@/lib/api";
+import { createRecord, deleteRecord, listAllRecords } from "@/lib/api";
 import { collectSamples, readSampleRecords, recordField, selectSampleRows } from "@/lib/testResultSamples";
 import { isTestEnabled } from "@/lib/testDefinitions";
+import { useSession } from "@/context/SessionContext";
 import { toast } from "sonner";
 
 const ATTERBERG_TEST_KEYS: readonly string[] = ["atterberg"];
@@ -71,6 +73,7 @@ const statusBadgeClass = (status: string) => {
 
 const TestResults = () => {
   const { tests: testDataMap, testDefinitions, updateProjectMetadata } = useTestData();
+  const { user } = useSession();
   const navigate = useNavigate();
   const [materialFilter, setMaterialFilter] = useState<string>("all");
   const [testTypeFilter, setTestTypeFilter] = useState<string>("all");
@@ -85,6 +88,8 @@ const TestResults = () => {
   const [loadProgress, setLoadProgress] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadTestResults = useCallback(async () => {
     try {
@@ -280,6 +285,41 @@ const TestResults = () => {
     const params = new URLSearchParams({ projectId: String(test.project_id), resultId: String(test.resultId), testKey: test.test_key });
     if (test.sampleKey) params.set("sampleKey", test.sampleKey);
     navigate(`/tests?${params.toString()}#${test.test_key}`);
+  };
+
+  const handleDeleteTestResult = async () => {
+    if (!deleteTarget) return;
+    const original = apiTestResults.find((r) => Number(r.id) === Number(deleteTarget.resultId)) || null;
+    try {
+      setIsDeleting(true);
+      try {
+        await createRecord("audit_log", {
+          action: `Deleted test result #${deleteTarget.resultId} (${deleteTarget.test_type}) for project "${deleteTarget.project_name}" (Project #${deleteTarget.project_id})`,
+          entity_type: "test_results",
+          entity_id: Number(deleteTarget.resultId),
+          changes: {
+            event: "test_result.deleted",
+            deleted_at: new Date().toISOString(),
+            source_page: "/results",
+            actor: user ? { id: user.id, name: user.name, email: user.email } : null,
+            deleted_record_display: deleteTarget,
+            deleted_record_full: original,
+          },
+        });
+      } catch (auditError) {
+        console.error("Failed to log delete audit:", auditError);
+      }
+
+      await deleteRecord("test_results", Number(deleteTarget.resultId));
+      setApiTestResults((prev) => prev.filter((r) => Number(r.id) !== Number(deleteTarget.resultId)));
+      toast.success(`Deleted test result #${deleteTarget.resultId}`);
+      setDeleteTarget(null);
+    } catch (error) {
+      console.error("Failed to delete test result:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to delete test result");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const formatDate = (dateString?: string) => {
@@ -478,6 +518,9 @@ const TestResults = () => {
                               <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                                 <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] hidden lg:inline-flex" onClick={() => navigate(`/projects/${test.project_id}`)}>Project</Button>
                                 <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => handleOpenTest(test)}>Open →</Button>
+                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive" title="Delete test result" onClick={() => setDeleteTarget(test)}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
                               </div>
                             </TableCell>
                           </TableRow>
@@ -511,6 +554,25 @@ const TestResults = () => {
           </Card>
         </div>
       </main>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete test result?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete test result <span className="font-semibold">#{deleteTarget?.resultId}</span>
+              {deleteTarget ? ` (${deleteTarget.test_type} - ${deleteTarget.sample_id}) from project "${deleteTarget.project_name}" (#${deleteTarget.project_id}).` : "."}
+              {" "}The full record details will be saved in the audit log before deletion.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleDeleteTestResult(); }} disabled={isDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Deleting...</> : "Delete test result"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

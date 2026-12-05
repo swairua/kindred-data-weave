@@ -3,20 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Layers, Plus, Loader2, ChevronLeft, ChevronRight, Search, FlaskConical } from "lucide-react";
+import { Layers, Plus, Loader2, ChevronLeft, ChevronRight, Search, FlaskConical, Trash2 } from "lucide-react";
 import { type ApiProjectRow } from "@/types/api";
-import { listAllRecords, listRecords } from "@/lib/api";
+import { createRecord, deleteRecord, listAllRecords, listRecords } from "@/lib/api";
 import { type TestDefinition } from "@/context/TestDataContext";
 import { disabledTestKeys, enabledTestKeys } from "@/lib/testDefinitions";
+import { useSession } from "@/context/SessionContext";
 import { toast } from "sonner";
 
 interface ApiTestResult {
@@ -77,6 +72,7 @@ const formatTestType = (testType: string | null | undefined): string => {
 
 const Projects = () => {
   const navigate = useNavigate();
+  const { user } = useSession();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [recordsFilter, setRecordsFilter] = useState("all");
@@ -88,6 +84,8 @@ const Projects = () => {
   const [loadProgress, setLoadProgress] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Load everything, gradually: each 500-row page is appended to state as it
   // lands, so the table fills in progressively and no server-side row cap
@@ -243,8 +241,59 @@ const Projects = () => {
       }
       return;
     }
-    // Default: open overview where user can pick the saved record.
     navigate(`/projects/${projectId}`);
+  };
+
+  const requestDeleteProject = (project: any) => {
+    const relatedResults = apiTestResults.filter((r) => Number(r.project_id) === Number(project.id));
+    if ((project.records || 0) > 0 || relatedResults.length > 0) {
+      toast.error(`Cannot delete project #${project.id}. Delete its test results first (${relatedResults.length || project.records} record(s) found).`);
+      return;
+    }
+    setDeleteTarget({ ...project, relatedResultsCount: relatedResults.length });
+  };
+
+  const handleDeleteProject = async () => {
+    if (!deleteTarget) return;
+    const relatedResults = apiTestResults.filter((r) => Number(r.project_id) === Number(deleteTarget.id));
+    if (relatedResults.length > 0) {
+      toast.error(`Cannot delete project #${deleteTarget.id}. Delete its test results first.`);
+      setDeleteTarget(null);
+      return;
+    }
+    const originalProject = apiProjects.find((p) => Number(p.id) === Number(deleteTarget.id)) || null;
+    try {
+      setIsDeleting(true);
+      try {
+        await createRecord("audit_log", {
+          action: `Deleted project "${deleteTarget.name}" (ID: ${deleteTarget.id})`,
+          entity_type: "projects",
+          entity_id: Number(deleteTarget.id),
+          changes: {
+            event: "project.deleted",
+            deleted_at: new Date().toISOString(),
+            source_page: "/projects",
+            actor: user ? { id: user.id, name: user.name, email: user.email } : null,
+            deleted_project_full: originalProject,
+            deleted_project_display: deleteTarget,
+            related_test_results_count: relatedResults.length,
+            related_test_result_ids: relatedResults.map((r) => r.id),
+          },
+        });
+      } catch (auditError) {
+        console.error("Failed to log delete audit:", auditError);
+      }
+
+      await deleteRecord("projects", Number(deleteTarget.id));
+      setApiProjects((prev) => prev.filter((p) => Number(p.id) !== Number(deleteTarget.id)));
+      toast.success(`Deleted project "${deleteTarget.name}"`);
+      setDeleteTarget(null);
+    } catch (error) {
+      console.error("Failed to delete project:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to delete project");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const formatDate = (dateString?: string) => {
@@ -384,6 +433,16 @@ const Projects = () => {
                                     </Button>
                                   )}
                                   <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => handleOpenProject(project.id)}>Open →</Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                                    title={project.records > 0 ? "Delete test results first" : "Delete project"}
+                                    onClick={() => requestDeleteProject(project)}
+                                    disabled={project.records > 0}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -417,6 +476,24 @@ const Projects = () => {
           </Card>
         </div>
       </main>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete project?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete project <span className="font-semibold">"{deleteTarget?.name}"</span> (#{deleteTarget?.id}).
+              Projects with test results cannot be deleted — delete test results first. The full project details will be saved in the audit log before deletion.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleDeleteProject(); }} disabled={isDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Deleting...</> : "Delete project"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

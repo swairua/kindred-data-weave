@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Loader2, Upload, X, Download, Search, RefreshCw, Copy, ExternalLink } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { readRecord, updateRecord, listRecords, createRecord } from "@/lib/api";
+import { readRecord, updateRecord, listRecords, createRecord, deleteRecord } from "@/lib/api";
 import { toast } from "sonner";
 import { uploadAdminImage, adminImageId, type AdminImageType as ImageType } from "@/lib/adminImageUpload";
 import { STANDARDS, findStandard, resetStandardPolicyCache, loadStandardPolicy, type StandardDefinition } from "@/lib/standards";
@@ -370,6 +370,53 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
     const a = document.createElement("a");
     a.href = url; a.download = `audit-log-${new Date().toISOString().slice(0,10)}.csv`; a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const parseChangesObject = (changes: unknown) => {
+    if (!changes) return null;
+    if (typeof changes === "string") {
+      try { const parsed = JSON.parse(changes); return typeof parsed === "object" && parsed ? parsed : null; } catch { return null; }
+    }
+    if (typeof changes === "object") return changes as any;
+    return null;
+  };
+
+  const getDeletedRecordSnapshot = (entry: AuditLogEntry | null) => {
+    const c: any = parseChangesObject(entry?.changes);
+    if (!c) return null;
+    if (entry?.entity_type === "test_results" && c.deleted_record_full) return { table: "test_results", record: c.deleted_record_full };
+    if (entry?.entity_type === "projects" && c.deleted_project_full) return { table: "projects", record: c.deleted_project_full };
+    return null;
+  };
+
+  const restoreDeletedEntry = async (entry: AuditLogEntry) => {
+    const snap = getDeletedRecordSnapshot(entry);
+    if (!snap) { toast.error("No restorable snapshot found in this audit entry."); return; }
+    const record = { ...(snap.record as any) };
+    // remove server-managed fields; keep original id out to avoid conflicts
+    delete record.id;
+    delete record.created_at;
+    delete record.updated_at;
+    try {
+      const result = await createRecord(snap.table, record);
+      await createRecord("audit_log", {
+        action: `Restored ${snap.table === "projects" ? "project" : "test result"} from audit entry #${entry.id}`,
+        entity_type: snap.table,
+        entity_id: (result as any)?.data?.id ?? (result as any)?.id ?? entry.entity_id,
+        changes: {
+          event: `${snap.table}.restored`,
+          restored_from_audit_entry_id: entry.id,
+          restored_at: new Date().toISOString(),
+          restored_record_snapshot: snap.record,
+          restored_new_record: (result as any)?.data ?? result,
+        },
+      });
+      toast.success(`Restored ${snap.table === "projects" ? "project" : "test result"} from audit log`);
+      await loadAuditLog();
+    } catch (e) {
+      console.error("Restore failed:", e);
+      toast.error(e instanceof Error ? e.message : "Failed to restore record");
+    }
   };
 
   const handleNestedChange = (setter: React.Dispatch<React.SetStateAction<Partial<SettingsRecord>>>) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -1115,6 +1162,17 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                           </DialogTitle>
                           <DialogDescription>{selectedAuditEntry ? getAuditSummary(selectedAuditEntry) : ""}</DialogDescription>
                         </DialogHeader>
+                        {selectedAuditEntry && getDeletedRecordSnapshot(selectedAuditEntry) && (
+                          <div className="rounded-md border border-amber-200 bg-amber-50/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-medium">Deleted record snapshot available</p>
+                              <p className="text-xs text-muted-foreground">You can restore this {selectedAuditEntry.entity_type === "projects" ? "project" : "test result"} as a new record.</p>
+                            </div>
+                            <Button size="sm" onClick={() => void restoreDeletedEntry(selectedAuditEntry)} className="gap-1.5">
+                              <RefreshCw className="h-3.5 w-3.5" /> Restore record
+                            </Button>
+                          </div>
+                        )}
                         {selectedAuditEntry && (
                           <div className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
