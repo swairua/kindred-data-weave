@@ -51,6 +51,9 @@ const ReceptionPage: React.FC = () => {
     });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "logged" | "on-hold" | "draft" | "processed">("all");
+  const [materialFilter, setMaterialFilter] = useState<"all" | "soil" | "concrete" | "other">("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +68,10 @@ const ReceptionPage: React.FC = () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, materialFilter, showProcessed, pageSize]);
 
   const handleProcessToProject = async (consignment: ReceptionConsignmentInput, testType: string) => {
     setProcessingTestType(testType);
@@ -128,9 +135,27 @@ const ReceptionPage: React.FC = () => {
   const processedConsignments = sortedConsignments.filter((consignment) =>
     consignment.status === "processed" || isReceptionFullyProcessed(consignment),
   );
-  const visibleConsignments = sortedConsignments.filter((consignment) =>
-    showProcessed || (consignment.status !== "processed" && !isReceptionFullyProcessed(consignment)),
-  );
+  const visibleConsignments = sortedConsignments.filter((consignment) => {
+    const isProcessed = consignment.status === "processed" || isReceptionFullyProcessed(consignment);
+    const matchesProcessed = statusFilter === "all" ? (showProcessed || !isProcessed) : (statusFilter === "processed" ? isProcessed : (!isProcessed && consignment.status === statusFilter));
+    if (!matchesProcessed) return false;
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      const hay = [consignment.rcNo, consignment.client, consignment.project, consignment.jobNo, consignment.clientRef].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
+    if (materialFilter !== "all") {
+      const mat = consignmentMaterial(consignment).toLowerCase();
+      const isConcrete = mat.includes("concrete") || mat.includes("cube") || mat.includes("core");
+      const isSoil = mat.includes("soil");
+      if (materialFilter === "concrete" && !isConcrete) return false;
+      if (materialFilter === "soil" && !isSoil) return false;
+      if (materialFilter === "other" && (isConcrete || isSoil)) return false;
+    }
+    return true;
+  });
   const pageCount = Math.ceil(visibleConsignments.length / pageSize);
   const pageStart = (currentPage - 1) * pageSize;
   const pagedConsignments = visibleConsignments.slice(pageStart, pageStart + pageSize);
@@ -190,21 +215,47 @@ const ReceptionPage: React.FC = () => {
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Consignments ({visibleConsignments.length}{showProcessed ? "" : ` of ${consignments.length}`})</h2>
-        {processedConsignments.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            aria-pressed={showProcessed}
-            onClick={() => {
-              setShowProcessed((visible) => !visible);
-              setCurrentPage(1);
-            }}
-          >
-            {showProcessed ? "Hide" : "Show"} processed ({processedConsignments.length})
-          </Button>
-        )}
+        <h2 className="text-lg font-semibold">Consignments ({visibleConsignments.length}{showProcessed || statusFilter !== 'all' || searchQuery || materialFilter !== 'all' ? ` of ${consignments.length}` : ""})</h2>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search RC, client, project..."
+            className="h-9 w-[220px]"
+          />
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
+            <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="logged">Logged</SelectItem>
+              <SelectItem value="draft">To log</SelectItem>
+              <SelectItem value="on-hold">On hold</SelectItem>
+              <SelectItem value="processed">Processed</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={materialFilter} onValueChange={(v) => setMaterialFilter(v as any)}>
+            <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="Material" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All materials</SelectItem>
+              <SelectItem value="soil">Soil</SelectItem>
+              <SelectItem value="concrete">Concrete</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
+            </SelectContent>
+          </Select>
+          {processedConsignments.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={showProcessed}
+              onClick={() => {
+                setShowProcessed((visible) => !visible);
+                setCurrentPage(1);
+              }}
+            >
+              {showProcessed ? "Hide" : "Show"} processed ({processedConsignments.length})
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -261,11 +312,28 @@ const ReceptionPage: React.FC = () => {
                 }
               }}
             >
-              <CardHeader className="flex flex-row justify-between items-center space-y-0">
-                <CardTitle className="text-sm">
-                  {consignment.rcNo} - {consignmentMaterial(consignment)}
-                </CardTitle>
-                <div className="flex items-center gap-3">
+              <CardHeader className="flex flex-row justify-between items-start space-y-0 gap-3">
+                <div className="min-w-0 space-y-1">
+                  <CardTitle className="text-sm">
+                    {consignment.rcNo} - {consignmentMaterial(consignment)}
+                  </CardTitle>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>{consignment.client || "No client"}</span>
+                    <span>·</span>
+                    <span>{consignment.project || "No project"}</span>
+                    {consignment.receivedAt && <><span>·</span><span>Received {String(consignment.receivedAt).slice(0, 10)}</span></>}
+                    <span>·</span>
+                    <span>{consignment.samples?.length || 0} sample{(consignment.samples?.length || 0) === 1 ? "" : "s"}</span>
+                    <span>·</span>
+                    <span>{consignment.samples?.reduce((sum, s) => sum + s.tests.length, 0) || 0} test{(consignment.samples?.reduce((sum, s) => sum + s.tests.length, 0) || 0) === 1 ? "" : "s"}</span>
+                  </div>
+                  {testTypeProgress.some((t) => !t.processed && t.pendingPairs.length > 0) && (
+                    <div className="text-xs text-amber-700">
+                      Pending: {testTypeProgress.filter((t) => !t.processed && t.pendingPairs.length > 0).map((t) => t.label).join(", ")}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
                   <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
                     consignment.status === 'processed' ? 'bg-green-100 text-green-800' :
                     consignment.status === 'on-hold' ? 'bg-red-100 text-red-800' :
