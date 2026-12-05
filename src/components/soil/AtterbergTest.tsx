@@ -826,6 +826,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
   // ?resultId= without relying on declaration order inside a closure.
   const location = useLocation();
   const navigate = useNavigate();
+  const isReceptionOrigin = new URLSearchParams(location.search).get("fromReception") === "1";
 
   useEffect(() => {
     if (lastLoadedLookupRef.current === lookupCacheKey) return;
@@ -1865,6 +1866,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
                 key={record.id}
                 record={record}
                 recordIndex={index}
+                isReceptionOrigin={isReceptionOrigin}
                 onRemove={() => removeRecord(record.id)}
                 onUpdateTitle={(title) => updateRecord(record.id, (current) => ({ ...current, title }))}
                 onUpdateLabel={(label) => updateRecord(record.id, (current) => ({ ...current, label }))}
@@ -2012,6 +2014,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
 interface RecordCardProps {
   record: ComputedRecord;
   recordIndex: number;
+  isReceptionOrigin: boolean;
   onRemove: () => void;
   onUpdateTitle: (title: string) => void;
   onUpdateLabel: (label: string) => void;
@@ -2041,6 +2044,7 @@ interface RecordCardProps {
 const RecordCard = ({
   record,
   recordIndex,
+  isReceptionOrigin,
   onRemove,
   onUpdateTitle,
   onUpdateLabel,
@@ -2061,6 +2065,7 @@ const RecordCard = ({
     <AtterbergRecordView
       record={record}
       recordIndex={recordIndex}
+      isReceptionOrigin={isReceptionOrigin}
       onRemove={onRemove}
       onUpdateTitle={onUpdateTitle}
       onUpdateLabel={onUpdateLabel}

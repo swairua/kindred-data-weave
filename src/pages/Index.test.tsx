@@ -81,7 +81,7 @@ describe("Record test page layout", () => {
     expect(screen.queryByText(/Result 418 was not found for this project/)).not.toBeInTheDocument();
   });
 
-  it("keeps reception-origin test sections collapsed by default", async () => {
+  it("opens reception-origin test sections by default", async () => {
     indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
     indexMocks.listRecords.mockResolvedValue({ data: [] });
     indexMocks.fetchFullProject.mockResolvedValue({});
@@ -89,19 +89,19 @@ describe("Record test page layout", () => {
     renderIndex("/tests?projectId=59&fromReception=1#coring");
 
     expect(await screen.findByText("Concrete Core Testing (BS EN 12504-1:2009)")).toBeInTheDocument();
-    expect(screen.getByTitle("Click to expand")).toBeInTheDocument();
-    expect(screen.queryByTitle("Click to collapse")).not.toBeInTheDocument();
+    expect(screen.getByTitle("Click to collapse")).toBeInTheDocument();
+    expect(screen.queryByTitle("Click to expand")).not.toBeInTheDocument();
   });
 
-  it("collapses the reception-origin density/moisture section", async () => {
+  it("opens the reception-origin density/moisture section", async () => {
     indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
     indexMocks.listRecords.mockResolvedValue({ data: [] });
     indexMocks.fetchFullProject.mockResolvedValue({ id: 59, name: "Test Project" });
 
     renderIndex("/tests?projectId=59&fromReception=1#proctor");
 
-    expect(await screen.findByText("Density/Moisture Content Relationship")).toBeInTheDocument();
-    expect(screen.getByTitle("Click to expand")).toBeInTheDocument();
+    expect(await screen.findAllByText("Density/Moisture Content Relationship")).toHaveLength(2);
+    expect(screen.getByTitle("Click to collapse")).toBeInTheDocument();
   });
 
   it("restores the exact CPT result from query metadata when the hash is missing or stale", async () => {
