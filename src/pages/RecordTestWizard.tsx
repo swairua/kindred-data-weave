@@ -848,6 +848,14 @@ const RecordTestWizard = () => {
           toast.error("Failed to create project");
           return;
         }
+        // Auto-generate clientRef and labId when not from reception handoff
+        if (!isReceptionHandoff) {
+          setState((prev) => ({
+            ...prev,
+            clientRef: prev.clientRef || `CR-${finalProjectId}`,
+            sampleId: prev.sampleId || `${finalProjectId}-01`,
+          }));
+        }
         sourceProjectId = state.templateProjectId;
       } catch (error) {
         console.error("[RecordTestWizard] Failed to create project from template:", error);
@@ -875,6 +883,14 @@ const RecordTestWizard = () => {
         if (!finalProjectId) {
           toast.error("Failed to create project");
           return;
+        }
+        // Auto-generate clientRef and labId when not from reception handoff
+        if (!isReceptionHandoff) {
+          setState((prev) => ({
+            ...prev,
+            clientRef: prev.clientRef || `CR-${finalProjectId}`,
+            sampleId: prev.sampleId || `${finalProjectId}-01`,
+          }));
         }
       } catch (error) {
         console.error("[RecordTestWizard] Failed to create project:", error);
@@ -1303,9 +1319,10 @@ const RecordTestWizard = () => {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {tests.map((t) => {
+                      {(!isReceptionHandoff || receptionHandoff) && tests.map((t) => {
                         const selected = state.testKey === t.key;
-                        const isDisabled = !t.isRegistered || !t.isAllowed;
+                        // Disable specific tests only when not processing from reception
+                        const isDisabled = !t.isRegistered || !t.isAllowed || (!isReceptionHandoff && ['slump', 'ndt', 'spt', 'cpt', 'schmidt_rock', 'ucs', 'pointload'].includes(t.key));
                         return (
                           <button
                             key={t.key}
@@ -1465,7 +1482,19 @@ const RecordTestWizard = () => {
               {steps[step]?.id === "project" && (
                 <section className="mx-auto w-full max-w-lg space-y-5 animate-fade-in">
                   {receptionSummaryCard}
-
+                  {!isReceptionHandoff && (
+                    <div className="rounded-md border bg-muted/30 p-4 mb-4">
+                      <p className="text-xs uppercase tracking-wired text-muted-foreground mb-2">Auto-generated IDs</p>
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
+                        <dd className="font-medium text-foreground">{finalProjectId || "—"}</dd>
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+                        <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
+                        <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
+                        <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
+                      </dl>
+                    </div>
+                  )}
                   <Button type="button" variant="ghost" onClick={handleBack} className="-ml-2 h-auto gap-2 px-2 py-1 text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" /> Back
                   </Button>
@@ -1658,6 +1687,19 @@ const RecordTestWizard = () => {
                   )}
                 </div>
                 {receptionSummaryCard}
+                {!isReceptionHandoff && (
+                  <div className="rounded-md border bg-muted/30 p-4 mb-4">
+                    <p className="text-xs uppercase tracking-wired text-muted-foreground mb-2">Auto-generated IDs</p>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
+                      <dd className="font-medium text-foreground">{finalProjectId || "—"}</dd>
+                      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
+                      <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
+                      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
+                      <dd className="font-medium text-foreground">{state.sampleId || "—"}</dd>
+                    </dl>
+                  </div>
+                )}
                 <FormCard className="p-4 sm:p-4">
                   <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                     <div className="space-y-1.5">

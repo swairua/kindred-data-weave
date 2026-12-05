@@ -50,6 +50,7 @@ const ReceptionPage: React.FC = () => {
       return next;
     });
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +131,6 @@ const ReceptionPage: React.FC = () => {
   const visibleConsignments = sortedConsignments.filter((consignment) =>
     showProcessed || (consignment.status !== "processed" && !isReceptionFullyProcessed(consignment)),
   );
-  const pageSize = 10;
   const pageCount = Math.ceil(visibleConsignments.length / pageSize);
   const pageStart = (currentPage - 1) * pageSize;
   const pagedConsignments = visibleConsignments.slice(pageStart, pageStart + pageSize);
@@ -389,6 +389,40 @@ const ReceptionPage: React.FC = () => {
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span aria-live="polite">Page {currentPage} of {pageCount}</span>
+            <div className="flex gap-1">
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => setPageSize(10)}
+                className={pageSize === 10 ? "border-primary bg-primary/5" : "border-border hover:border-primary"}
+              >
+                10
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => setPageSize(25)}
+                className={pageSize === 25 ? "border-primary bg-primary/5" : "border-border hover:border-primary"}
+              >
+                25
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => setPageSize(50)}
+                className={pageSize === 50 ? "border-primary bg-primary/5" : "border-border hover:border-primary"}
+              >
+                50
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => setPageSize(100)}
+                className={pageSize === 100 ? "border-primary bg-primary/5" : "border-border hover:border-primary"}
+              >
+                100
+              </Button>
+            </div>
             <Button
               variant="outline"
               size="sm"
