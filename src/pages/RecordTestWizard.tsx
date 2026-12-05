@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import WizardStepper, { type WizardStep } from "@/components/WizardStepper";
 import FormCard from "@/components/wizard/FormCard";
-import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError, listReceptionConsignments, updateRecord } from "@/lib/api";
+import { listRecords, fetchFullProject, createRecord, listCompressiveTests, isRecordNotFoundError, listReceptionConsignments, processReceptionIntoProject } from "@/lib/api";
 import type { ReceptionConsignmentInput, ReceptionSampleInput } from "@/lib/reception";
 import { type ApiCompressiveTestRow, type ApiProjectRow } from "@/types/api";
 import { getExpectedTestType, hasRequiredSoilSampleMetadata, isInitialTestValid, isTestAllowed, toRecordMetadata, type Material } from "@/lib/recordTestWizard";
@@ -779,7 +779,7 @@ const RecordTestWizard = () => {
           clientName: prev.clientName || handoff.client || "",
         contractor: prev.contractor || handoff.deliveredBy || "",
           clientRef: prev.clientRef || handoff.clientRef || "",
-          sampleId: prev.sampleId || handoff.rcNo || "",
+          sampleId: prev.sampleId || handoff.sampleLabId || handoff.rcNo || "",
           sampleNo: prev.sampleNo || handoff.sampleLabId || "",
           sampleDepthFrom: prev.sampleDepthFrom || parseDepthLabel(handoff.sampleDepthLabel || "").from,
           sampleDepthTo: prev.sampleDepthTo || parseDepthLabel(handoff.sampleDepthLabel || "").to,
@@ -932,9 +932,6 @@ const RecordTestWizard = () => {
       testData.updateConcreteTestMetadata(concreteMetadata);
     }
 
-    sessionStorage.removeItem(STORAGE_KEY);
-    sessionStorage.removeItem(STEP_STORAGE_KEY);
-    toast.success(`Started ${tests.find((t) => t.key === state.testKey)?.name ?? "test"} record`);
     const fromExisting = finalProjectId !== null;
     const sourceParam = sourceProjectId !== null ? `&sourceProjectId=${sourceProjectId}` : "";
     // Carry the compressive test id across so the cube grid can load the results already
@@ -948,25 +945,26 @@ const RecordTestWizard = () => {
       ? `?projectId=${finalProjectId}${coringResultParam}${receptionSourceParam}`
       : fromExisting ? `?newRecord=1&fromProject=${finalProjectId}${sourceParam}${testParam}${receptionSourceParam}` : "";
     
-    // Mark reception as processed only after the project/test record is created (step 5 save).
     if (isReceptionHandoff) {
       const rcNo = sessionStorage.getItem('reception_rcno') || receptionHandoff?.rcNo;
-      if (rcNo) {
-        try {
-          await updateRecord("reception_consignments", rcNo, {
-            processedAt: new Date().toISOString(),
-            processedProjects: [{ testType: getExpectedTestType(state.testKey), projectId: finalProjectId }],
-          });
-          sessionStorage.removeItem('reception_rcno');
-          sessionStorage.removeItem('reception_handoff_data');
-          toast.success("Reception marked as processed");
-        } catch (error) {
-          console.error("Failed to mark reception as processed:", error);
-          toast.error("Failed to mark reception as processed");
-        }
+      try {
+        if (!rcNo || finalProjectId === null) throw new Error("Reception details or project link are missing");
+        const consignment = (await listReceptionConsignments()).find((row) => row.rcNo === rcNo);
+        if (!consignment) throw new Error(`Reception ${rcNo} could not be found`);
+        await processReceptionIntoProject(consignment, finalProjectId, getExpectedTestType(state.testKey));
+        sessionStorage.removeItem('reception_rcno');
+        sessionStorage.removeItem('reception_handoff_data');
+        toast.success("Reception linked and sample records created");
+      } catch (error) {
+        console.error("Failed to process reception handoff:", error);
+        toast.error(error instanceof Error ? error.message : "Failed to process reception handoff");
+        return;
       }
     }
 
+    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STEP_STORAGE_KEY);
+    toast.success(`Started ${tests.find((t) => t.key === state.testKey)?.name ?? "test"} record`);
     navigate(`/tests${suffix}#${state.testKey}`);
   };
 
