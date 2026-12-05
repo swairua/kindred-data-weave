@@ -11,9 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Package, Thermometer, Flame, Trash2, Plus, RefreshCw } from "lucide-react";
-import { listRecords } from "@/lib/api";
+import { Package, Thermometer, Flame, Trash2, Plus, RefreshCw, AlertTriangle } from "lucide-react";
+import { createRecord, listRecords } from "@/lib/api";
 import { toast } from "sonner";
 
 interface StorageLocation {
@@ -44,8 +47,12 @@ const STORAGE_TYPE_LABELS: Record<string, string> = {
 const Storage = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [locations, setLocations] = useState<StorageLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [newLocation, setNewLocation] = useState({ location_name: "", location_type: "bulk_racks", capacity: "", description: "" });
 
   useEffect(() => {
     const loadLocations = async () => {
@@ -72,10 +79,29 @@ const Storage = () => {
         loc.location_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         loc.location_type?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (loc.description && loc.description.toLowerCase().includes(searchQuery.toLowerCase()));
-      return searchMatch;
+      const typeMatch = typeFilter === "all" || loc.location_type === typeFilter;
+      return searchMatch && typeMatch;
     });
-  }, [locations, searchQuery]);
+  }, [locations, searchQuery, typeFilter]);
 
+  const utilization = (loc: StorageLocation): number => {
+    if (!loc.capacity || loc.capacity <= 0) return 0;
+    return Math.round((loc.current_count / loc.capacity) * 100);
+  };
+
+  const utilizationColor = (pct: number): string => {
+    if (pct >= 90) return "text-destructive";
+    if (pct >= 75) return "text-amber-600";
+    return "text-emerald-600";
+  };
+
+  const summary = useMemo(() => {
+    const total = locations.length;
+    const totalItems = locations.reduce((sum, l) => sum + (Number(l.current_count) || 0), 0);
+    const nearFull = locations.filter((l) => { const p = utilization(l); return p >= 75 && p < 90; }).length;
+    const full = locations.filter((l) => utilization(l) >= 90).length;
+    return { total, totalItems, nearFull, full };
+  }, [locations]);
 
   const handleRefresh = async () => {
     try {
@@ -87,15 +113,27 @@ const Storage = () => {
     }
   };
 
-  const utilization = (loc: StorageLocation): number => {
-    if (!loc.capacity || loc.capacity <= 0) return 0;
-    return Math.round((loc.current_count / loc.capacity) * 100);
-  };
-
-  const utilizationColor = (pct: number): string => {
-    if (pct >= 90) return "text-destructive";
-    if (pct >= 75) return "text-amber-600";
-    return "text-emerald-600";
+  const handleCreate = async () => {
+    if (!newLocation.location_name.trim()) { toast.error("Location name is required"); return; }
+    try {
+      setIsSaving(true);
+      await createRecord("storage_locations", {
+        location_name: newLocation.location_name.trim(),
+        location_type: newLocation.location_type,
+        capacity: newLocation.capacity ? Number(newLocation.capacity) : null,
+        current_count: 0,
+        description: newLocation.description.trim() || null,
+      });
+      toast.success("Storage location created");
+      setIsCreateOpen(false);
+      setNewLocation({ location_name: "", location_type: "bulk_racks", capacity: "", description: "" });
+      await handleRefresh();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to create storage location");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -111,11 +149,20 @@ const Storage = () => {
                   </p>
                 </div>
               </div>
+              <Button size="sm" className="h-8 gap-1.5 px-3 text-xs" onClick={() => setIsCreateOpen(true)}>
+                <Plus className="h-3.5 w-3.5" /> New location
+              </Button>
             </div>
           </header>
 
           <main className="flex-1 overflow-auto">
             <div className="p-3 sm:p-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                <Card className="border"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Locations</p><p className="text-2xl font-bold">{summary.total}</p></CardContent></Card>
+                <Card className="border"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Items stored</p><p className="text-2xl font-bold text-blue-700">{summary.totalItems}</p></CardContent></Card>
+                <Card className={`border ${summary.nearFull > 0 ? "border-amber-200 bg-amber-50/40" : ""}`}><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Near full (75%+)</p><p className={`text-2xl font-bold ${summary.nearFull > 0 ? "text-amber-700" : ""}`}>{summary.nearFull}</p></CardContent></Card>
+                <Card className={`border ${summary.full > 0 ? "border-red-200 bg-red-50/40" : ""}`}><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Full (90%+)</p><p className={`text-2xl font-bold ${summary.full > 0 ? "text-red-700" : ""}`}>{summary.full}</p></CardContent></Card>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
                 {locations.map((loc) => {
                   const pct = utilization(loc);
@@ -176,7 +223,14 @@ const Storage = () => {
                         className="h-8 text-xs"
                       />
                     </div>
-                    <Button onClick={handleRefresh} className="h-8 gap-1.5 px-3 text-xs sm:w-auto">
+                    <Select value={typeFilter} onValueChange={setTypeFilter}>
+                      <SelectTrigger className="h-8 w-[170px] text-xs"><SelectValue placeholder="Type" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All types</SelectItem>
+                        {Object.entries(STORAGE_TYPE_LABELS).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button onClick={handleRefresh} variant="outline" className="h-8 gap-1.5 px-3 text-xs sm:w-auto">
                       <RefreshCw className="h-3.5 w-3.5" /> Refresh
                     </Button>
                   </div>
@@ -251,6 +305,31 @@ const Storage = () => {
                   </div>
                 </CardContent>
               </Card>
+
+              <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>New storage location</DialogTitle>
+                    <DialogDescription>Create a storage location for samples and materials.</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3">
+                    <div className="space-y-1"><Label htmlFor="new-storage-name">Name *</Label><Input id="new-storage-name" value={newLocation.location_name} onChange={(e) => setNewLocation(p => ({...p, location_name: e.target.value}))} /></div>
+                    <div className="space-y-1">
+                      <Label>Type</Label>
+                      <Select value={newLocation.location_type} onValueChange={(v) => setNewLocation(p => ({...p, location_type: v}))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>{Object.entries(STORAGE_TYPE_LABELS).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1"><Label htmlFor="new-storage-capacity">Capacity (optional)</Label><Input id="new-storage-capacity" type="number" min={0} value={newLocation.capacity} onChange={(e) => setNewLocation(p => ({...p, capacity: e.target.value}))} /></div>
+                    <div className="space-y-1"><Label htmlFor="new-storage-desc">Description</Label><Input id="new-storage-desc" value={newLocation.description} onChange={(e) => setNewLocation(p => ({...p, description: e.target.value}))} /></div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCreate} disabled={isSaving}>{isSaving ? "Creating..." : "Create location"}</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           </main>
     </div>
