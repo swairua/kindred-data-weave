@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildApiUrl, createRecord, fetchCurrentUser, getSessionToken, listAllRecords, listReceptionFieldDefinitions, listReceptionPhotos, listRecords, processReceptionToProject, readRecord, saveReceptionConsignment, setSessionToken } from "@/lib/api";
+import { buildApiUrl, createRecord, fetchCurrentUser, getSessionToken, listAllRecords, listReceptionFieldDefinitions, listReceptionPhotos, listRecords, processReceptionIntoProject, processReceptionToProject, readRecord, saveReceptionConsignment, setSessionToken } from "@/lib/api";
 import { emptyReceptionConsignment, emptyReceptionSample } from "@/lib/reception";
 
 const fetchMock = vi.fn();
@@ -304,6 +304,29 @@ describe("processReceptionToProject", () => {
       expect(payload.project.records[0].id).toMatch(/^26-0419\//);
       expect(payload.project.records[0].sampleNumber).toBe(payload.project.records[0].id);
     }
+  });
+
+  it("adds reception sample records to a wizard-created project without creating another project", async () => {
+    mockProcessingApi();
+    const consignment = emptyReceptionConsignment("RC-EXISTING-1");
+    consignment.samples = [{
+      ...emptyReceptionSample("26-0420/01"),
+      clientMark: "BH-01",
+      depthLabel: "1 to 2",
+      tests: ["ATT"],
+    }];
+
+    const result = await processReceptionIntoProject(consignment, 77, "atterberg");
+    expect(result.projectId).toBe(77);
+    expect(result.testResultIds["26-0420/01"].atterberg).toBeGreaterThan(0);
+    const createdTables = fetchMock.mock.calls.flatMap((call) => {
+      const url = new URL(call[0]);
+      if (url.searchParams.get("action") !== "create") return [];
+      const body = JSON.parse(call[1]?.body as string) as Record<string, unknown>;
+      return [body.table];
+    });
+    expect(createdTables).toContain("test_results");
+    expect(createdTables).not.toContain("projects");
   });
 
   it("creates one project per test type with only that type's record IDs", async () => {

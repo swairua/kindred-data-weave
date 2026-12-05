@@ -1315,12 +1315,36 @@ export const processReceptionToProject = async (
   projectId: number;
   testResultIds: Record<string, Record<string, number>>;
 }> => {
+  return processReception(input, undefined, overrideTestType, coringRecord, sampleTypeOverrides);
+};
+
+export const processReceptionIntoProject = async (
+  input: ReceptionConsignmentInput,
+  projectId: number,
+  overrideTestType?: string,
+): Promise<{
+  projectId: number;
+  testResultIds: Record<string, Record<string, number>>;
+}> => {
+  return processReception(input, projectId, overrideTestType);
+};
+
+const processReception = async (
+  input: ReceptionConsignmentInput,
+  projectId: number | undefined,
+  overrideTestType?: string,
+  coringRecord?: Record<string, unknown>,
+  sampleTypeOverrides?: Record<string, string>,
+): Promise<{
+  projectId: number;
+  testResultIds: Record<string, Record<string, number>>;
+}> => {
   if (!input) throw new Error("No consignment provided");
   if (receptionsInFlight.has(input.rcNo)) throw new Error(`${input.rcNo} is already being processed`);
   receptionsInFlight.add(input.rcNo);
   try {
     const latest = (await listReceptionConsignments()).find((c) => c.rcNo === input.rcNo);
-    return await createProjectFromReception(latest ?? input, overrideTestType, coringRecord, sampleTypeOverrides);
+    return await createProjectFromReception(latest ?? input, projectId, overrideTestType, coringRecord, sampleTypeOverrides);
   } finally {
     receptionsInFlight.delete(input.rcNo);
   }
@@ -1328,6 +1352,7 @@ export const processReceptionToProject = async (
 
 const createProjectFromReception = async (
   consignment: ReceptionConsignmentInput,
+  existingProjectId: number | undefined,
   overrideTestType?: string,
   coringRecord?: Record<string, unknown>,
   sampleTypeOverrides?: Record<string, string>,
@@ -1364,16 +1389,19 @@ const createProjectFromReception = async (
   };
 
   const createdResultIds: number[] = [];
-  let projectId: number | null = null;
+  const ownsProject = existingProjectId === undefined;
+  let projectId: number | null = existingProjectId ?? null;
   const rollback = async () => {
     await Promise.all(createdResultIds.map((id) => deleteRecord("test_results", id).catch(() => {})));
-    if (projectId !== null) await deleteRecord("projects", projectId).catch(() => {});
+    if (ownsProject && projectId !== null) await deleteRecord("projects", projectId).catch(() => {});
   };
 
   try {
-    const projectResp = await createRecord<{ id: number }>("projects", projectPayload);
-    projectId = projectResp.data?.id ?? null;
-    if (!projectId) throw new Error("Failed to create project from reception");
+    if (projectId === null) {
+      const projectResp = await createRecord<{ id: number }>("projects", projectPayload);
+      projectId = projectResp.data?.id ?? null;
+      if (!projectId) throw new Error("Failed to create project from reception");
+    }
 
     // Every sample×test pair becomes a real test_results row carrying a sample record
     // in its payload, so multi-sample consignments auto-map into the new project.
