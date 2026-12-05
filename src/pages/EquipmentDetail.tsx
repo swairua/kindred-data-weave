@@ -109,6 +109,33 @@ const EquipmentDetail = () => {
     load();
   }, [load]);
 
+  const handleMarkCalibrated = async () => {
+    if (!form || !id) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const nextDue = form.calibration_due ? (() => { const d = new Date(today); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0,10); })() : "";
+    const next = { ...form, last_calibrated: today, calibration_due: nextDue || form.calibration_due || "" };
+    setForm(next);
+    try {
+      setIsSaving(true);
+      await updateRecord("equipment", id, {
+        equipment_name: next.equipment_name.trim(),
+        equipment_type: next.equipment_type?.trim() ? next.equipment_type.trim() : null,
+        serial_number: next.serial_number?.trim() ? next.serial_number.trim() : null,
+        calibration_due: next.calibration_due || null,
+        status: next.status,
+        last_calibrated: next.last_calibrated || null,
+        notes: next.notes?.trim() ? next.notes.trim() : null,
+      });
+      toast.success("Marked calibrated today");
+      await load();
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to mark calibrated");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!form || !id) return;
     try {
@@ -133,6 +160,13 @@ const EquipmentDetail = () => {
   };
 
   const calState = calibrationState(form?.calibration_due || null);
+  const daysUntil = (() => {
+    const due = form?.calibration_due;
+    if (!due) return null;
+    const d = new Date(due); if (Number.isNaN(d.getTime())) return null;
+    const today = new Date(); today.setHours(0,0,0,0); d.setHours(0,0,0,0);
+    return Math.round((d.getTime() - today.getTime()) / (1000*60*60*24));
+  })();
   const StatusIcon = (form && STATUS_ICONS[form.status]) || Wrench;
 
   return (
@@ -188,11 +222,11 @@ const EquipmentDetail = () => {
                 </CardHeader>
                 <CardContent className="px-3 pb-3 sm:px-4 sm:pb-4">
                   {calState === "overdue" ? (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" /> Calibration overdue since {formatDate(form.calibration_due)}</p>
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" /> Calibration overdue since {formatDate(form.calibration_due)}{daysUntil !== null ? ` (${Math.abs(daysUntil)} day${Math.abs(daysUntil)===1?"":"s"} overdue)` : ""}</p>
                   ) : calState === "due_soon" ? (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-amber-700"><Clock className="h-3.5 w-3.5" /> Calibration due by {formatDate(form.calibration_due)} (within 30 days)</p>
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-amber-700"><Clock className="h-3.5 w-3.5" /> Calibration due by {formatDate(form.calibration_due)}{daysUntil !== null ? ` (in ${daysUntil} day${daysUntil===1?"":"s"})` : ""}</p>
                   ) : calState === "ok" ? (
-                    <p className="flex items-center gap-1.5 text-xs text-emerald-700"><CheckCircle className="h-3.5 w-3.5" /> Calibration OK until {formatDate(form.calibration_due)}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-emerald-700"><CheckCircle className="h-3.5 w-3.5" /> Calibration OK until {formatDate(form.calibration_due)}{daysUntil !== null ? ` (in ${daysUntil} day${daysUntil===1?"":"s"})` : ""}</p>
                   ) : (
                     <p className="text-[10px] leading-3 text-muted-foreground">No calibration due date set.</p>
                   )}
@@ -277,7 +311,11 @@ const EquipmentDetail = () => {
                       className="text-sm min-h-[80px]"
                     />
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={handleMarkCalibrated} disabled={isSaving || !form.equipment_name.trim()} className="h-9 gap-1.5 px-4 text-xs">
+                      <CheckCircle className="h-4 w-4" />
+                      Mark calibrated today
+                    </Button>
                     <Button onClick={handleSave} disabled={isSaving || !form.equipment_name.trim()} className="h-9 gap-1.5 px-4 text-xs">
                       {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                       Save changes

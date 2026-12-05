@@ -106,6 +106,16 @@ const Equipment = () => {
   }, [equipment, searchQuery, statusFilter, calFilter]);
 
 
+  const daysUntil = (dueDate: string | null): number | null => {
+    if (!dueDate) return null;
+    const due = new Date(dueDate);
+    if (Number.isNaN(due.getTime())) return null;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    due.setHours(0,0,0,0);
+    return Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  };
+
   const handleRefresh = async () => {
     try {
       const response = await listRecords<EquipmentItem>("equipment", { limit: 100 });
@@ -310,7 +320,7 @@ const Equipment = () => {
                                       className={`font-medium ${overdue ? "text-destructive" : dueSoon ? "text-amber-600" : "text-muted-foreground"}`}
                                     >
                                       {new Date(eq.calibration_due).toLocaleDateString()}
-                                      {overdue ? " (overdue)" : dueSoon ? " (due soon)" : ""}
+                                      {(() => { const d = daysUntil(eq.calibration_due); if (d === null) return ""; if (d < 0) return ` (overdue by ${Math.abs(d)}d)`; if (d === 0) return " (due today)"; return ` (in ${d}d)`; })()}
                                     </span>
                                   ) : (
                                     <span className="text-[10px] text-muted-foreground">—</span>

@@ -48,6 +48,8 @@ const Storage = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [utilFilter, setUtilFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("name");
   const [locations, setLocations] = useState<StorageLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -72,18 +74,6 @@ const Storage = () => {
     loadLocations();
   }, []);
 
-  const filteredLocations = useMemo(() => {
-    return locations.filter((loc) => {
-      const searchMatch =
-        searchQuery === "" ||
-        loc.location_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        loc.location_type?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (loc.description && loc.description.toLowerCase().includes(searchQuery.toLowerCase()));
-      const typeMatch = typeFilter === "all" || loc.location_type === typeFilter;
-      return searchMatch && typeMatch;
-    });
-  }, [locations, searchQuery, typeFilter]);
-
   const utilization = (loc: StorageLocation): number => {
     if (!loc.capacity || loc.capacity <= 0) return 0;
     return Math.round((loc.current_count / loc.capacity) * 100);
@@ -94,6 +84,33 @@ const Storage = () => {
     if (pct >= 75) return "text-amber-600";
     return "text-emerald-600";
   };
+
+  const filteredLocations = useMemo(() => {
+    const utilState = (loc: StorageLocation) => {
+      const pct = utilization(loc);
+      if (loc.capacity && loc.capacity > 0 && loc.current_count > loc.capacity) return "over";
+      if (pct >= 90) return "full";
+      if (pct >= 75) return "near";
+      if (loc.capacity && loc.capacity > 0) return "ok";
+      return "none";
+    };
+    return locations.filter((loc) => {
+      const searchMatch =
+        searchQuery === "" ||
+        loc.location_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        loc.location_type?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (loc.description && loc.description.toLowerCase().includes(searchQuery.toLowerCase()));
+      const typeMatch = typeFilter === "all" || loc.location_type === typeFilter;
+      const u = utilState(loc);
+      const utilMatch = utilFilter === "all" || u === utilFilter || (utilFilter === "full" && u === "over");
+      return searchMatch && typeMatch && utilMatch;
+    }).sort((a,b) => {
+      if (sortBy === "util_desc") return utilization(b) - utilization(a);
+      if (sortBy === "count_desc") return (b.current_count||0) - (a.current_count||0);
+      if (sortBy === "name") return (a.location_name||"").localeCompare(b.location_name||"");
+      return 0;
+    });
+  }, [locations, searchQuery, typeFilter, utilFilter, sortBy]);
 
   const summary = useMemo(() => {
     const total = locations.length;
@@ -183,6 +200,7 @@ const Storage = () => {
                         {loc.capacity ? (
                           <div className="text-xs text-muted-foreground mt-1">
                             {loc.current_count} / {loc.capacity} ({pct}%)
+                            {loc.current_count > loc.capacity && <span className="ml-1 text-destructive font-medium">Over capacity</span>}
                           </div>
                         ) : (
                           <div className="text-xs text-muted-foreground mt-1">
@@ -228,6 +246,24 @@ const Storage = () => {
                       <SelectContent>
                         <SelectItem value="all">All types</SelectItem>
                         {Object.entries(STORAGE_TYPE_LABELS).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={utilFilter} onValueChange={setUtilFilter}>
+                      <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Utilization" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All utilization</SelectItem>
+                        <SelectItem value="ok">OK (&lt;75%)</SelectItem>
+                        <SelectItem value="near">Near full (75-89%)</SelectItem>
+                        <SelectItem value="full">Full / Over (90%+)</SelectItem>
+                        <SelectItem value="none">No capacity</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={sortBy} onValueChange={setSortBy}>
+                      <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Sort" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="name">Sort: Name</SelectItem>
+                        <SelectItem value="util_desc">Sort: Utilization</SelectItem>
+                        <SelectItem value="count_desc">Sort: Count</SelectItem>
                       </SelectContent>
                     </Select>
                     <Button onClick={handleRefresh} variant="outline" className="h-8 gap-1.5 px-3 text-xs sm:w-auto">
@@ -280,9 +316,13 @@ const Storage = () => {
                                   {loc.current_count}
                                 </TableCell>
                                 <TableCell className="px-2 py-1.5 text-center text-xs">
-                                  <span className={`font-medium ${utilizationColor(pct)}`}>
-                                    {loc.capacity ? `${pct}%` : "N/A"}
-                                  </span>
+                                  {loc.capacity && loc.current_count > loc.capacity ? (
+                                    <span className="font-medium text-destructive">Over ({loc.current_count - loc.capacity})</span>
+                                  ) : (
+                                    <span className={`font-medium ${utilizationColor(pct)}`}>
+                                      {loc.capacity ? `${pct}%` : "N/A"}
+                                    </span>
+                                  )}
                                 </TableCell>
                                 <TableCell className="px-2 py-1.5 text-right">
                                   <div className="flex items-center justify-end gap-2">
