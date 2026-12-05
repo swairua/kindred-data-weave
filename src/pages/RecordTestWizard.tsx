@@ -1493,7 +1493,7 @@ const RecordTestWizard = () => {
                       <p className="text-xs uppercase tracking-wired text-muted-foreground mb-2">Auto-generated IDs</p>
                       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                         <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
-                        <dd className="font-medium text-foreground">{finalProjectId || "—"}</dd>
+                        <dd className="font-medium text-foreground">{state.projectId ?? "—"}</dd>
                         <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
                         <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
                         <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
@@ -1698,7 +1698,7 @@ const RecordTestWizard = () => {
                     <p className="text-xs uppercase tracking-wired text-muted-foreground mb-2">Auto-generated IDs</p>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                       <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Project ID</dt>
-                      <dd className="font-medium text-foreground">{finalProjectId || "—"}</dd>
+                      <dd className="font-medium text-foreground">{state.projectId ?? "—"}</dd>
                       <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Client Ref</dt>
                       <dd className="font-medium text-foreground">{state.clientRef || "—"}</dd>
                       <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Lab ID</dt>
