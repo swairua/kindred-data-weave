@@ -18,7 +18,7 @@ import UCSTest from "@/components/rock/UCSTest";
 import PointLoadTest from "@/components/rock/PointLoadTest";
 import PorosityTest from "@/components/rock/PorosityTest";
 
-import SPTTest from "@/components/special/SPTTest";
+import SPTTest from "@/components/soil/SPTTest";
 import DCPTest from "@/components/special/DCPTest";
 
 import { registry } from "@/lib/testRegistry";

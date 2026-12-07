@@ -112,12 +112,12 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
     const depthRange = depths.length ? `${Math.min(...depths).toFixed(1)} - ${Math.max(...depths).toFixed(1)} m` : "";
 
     const fields = [
-      { label: "Max Cone Resistance", value: cptResults[0].value || "—" },
-      { label: "Avg Friction Ratio", value: cptResults[1].value || "—" },
-      { label: "Dominant Soil Class", value: cptResults[2].value || "—" },
+      { label: "Max Cone Resistance", value: cptResults[0].value || "-" },
+      { label: "Avg Friction Ratio", value: cptResults[1].value || "-" },
+      { label: "Dominant Soil Class", value: cptResults[2].value || "-" },
       { label: "Points", value: `${filledCPT}` },
-      { label: "Max depth", value: maxDepth ? `${maxDepth} m` : "—" },
-      { label: "Depth range", value: depthRange || "—" },
+      { label: "Max depth", value: maxDepth ? `${maxDepth} m` : "-" },
+      { label: "Depth range", value: depthRange || "-" },
     ];
     return generateTestPDF({
       title: "CPT (Cone Penetration Test)",
@@ -130,7 +130,7 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
       skipDownload,
       tables: [{
         headers: ["Depth (m)", "Cone Resistance qc (MPa)", "Sleeve Friction fs (kPa)", "Friction Ratio Rf (%)", "Soil Classification"],
-        rows: rows.map(r => [r.depth || "—", r.coneResistance || "—", r.sleeveFriction || "—", r.frictionRatio || "—", r.soilClass || "—"])
+        rows: rows.map(r => [r.depth || "-", r.coneResistance || "-", r.sleeveFriction || "-", r.frictionRatio || "-", r.soilClass || "-"])
       }]
     });
   };
@@ -144,7 +144,7 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
   const canExport = !!projectId || isSaved;
 
   return (
-    <TestSection title="CPT (Cone Penetration Test)" testKey={testKey} onSave={save} onClear={() => { setRows([{ depth: "", coneResistance: "", sleeveFriction: "", frictionRatio: "", soilClass: "" }]); setTestedBy(""); setDateTested(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+    <TestSection title="CPT (Cone Penetration Test)" testKey={testKey} onSave={save} onClear={() => { setRows([{ depth: "", coneResistance: "", sleeveFriction: "", frictionRatio: "", soilClass: "" }]); setTestedBy(""); setDateTested(""); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
 
       {/* Summary line */}
       <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
@@ -179,7 +179,7 @@ const CPTTest = ({ testKey }: { testKey?: string }) => {
           <Input type="date" value={dateTested} onChange={(e) => setDateTested(e.target.value)} className="h-8" />
         </div>
       </div>
-      <Button variant="outline" size="sm" className="mt-3" onClick={() => setRows([...rows, { depth: "", coneResistance: "", sleeveFriction: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Row</Button>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => setRows([...rows, { depth: "", coneResistance: "", sleeveFriction: "", frictionRatio: "", soilClass: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Row</Button>
     </TestSection>
   );
 };

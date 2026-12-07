@@ -1,5 +1,5 @@
 /**
- * Point Load Test component — ISRM SM (2007) / ASTM D5731-14.
+ * Point Load Test component - ISRM SM (2007) / ASTM D5731-14.
  */
 import { useState, useMemo, useEffect } from "react";
 import TestSection from "@/components/TestSection";
@@ -11,11 +11,11 @@ import { useProject } from "@/context/ProjectContext";
 import { generateTestPDF, printPDFDocument } from "@/lib/pdfGenerator";
 import { useTestReport } from "@/hooks/useTestReport";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
+import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import {
   MIN_SPECIMENS,
   calculatePointLoadIndex,
   assessConformity,
-  calculatePointLoadRows,
   type PointLoadRow,
 } from "@/lib/pointLoadCalculations";
 
@@ -52,6 +52,7 @@ const normalizePayloadRows = (value: unknown): PointLoadRow[] => {
 const PointLoadTest = ({ testKey }: { testKey?: string }) => {
   const project = useProject();
   const key = testKey ?? "pointload";
+  const gridNav = useGridArrowNavigation<HTMLTableElement>();
   const [rows, setRows] = useState<PointLoadRow[]>([emptyRow("P1")]);
   const [orientationToBedding, setOrientationToBedding] = useState("");
   const [remarks, setRemarks] = useState("");
@@ -138,10 +139,10 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
     testedBy,
     compactSummary: true,
     fields: [
-      { label: "Is(50)", value: stats ? `${stats.mean.toFixed(3)} MPa` : "—" },
-      { label: "Is", value: stats ? `${stats.meanIs.toFixed(3)} MPa` : "—" },
-      { label: "Std. dev.", value: stats ? `${stats.standardDeviation.toFixed(3)} MPa` : "—" },
-      { label: "COV", value: stats ? `${stats.coefficientOfVariation.toFixed(1)}%` : "—" },
+      { label: "Is(50)", value: stats ? `${stats.mean.toFixed(3)} MPa` : "-" },
+      { label: "Is", value: stats ? `${stats.meanIs.toFixed(3)} MPa` : "-" },
+      { label: "Std. dev.", value: stats ? `${stats.standardDeviation.toFixed(3)} MPa` : "-" },
+      { label: "COV", value: stats ? `${stats.coefficientOfVariation.toFixed(1)}%` : "-" },
       { label: "Specimens", value: `${specimenCalculations.length}` },
       { label: "Orientation to bedding", value: orientationToBedding || "Not recorded" },
       { label: "Specimen type", value: rows.length > 0 ? rows[0].specimenType : "Not recorded" },
@@ -180,7 +181,7 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
   const canExport = !!projectId || isSaved;
 
   return (
-    <TestSection title="Point Load Test" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("P1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setRemarks(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport} actionsPlacement="footer">
+    <TestSection title="Point Load Test" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("P1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setRemarks(""); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport} actionsPlacement="footer">
 
       {/* Summary line - key method fields */}
       <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
@@ -199,7 +200,7 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
           <div className="space-y-1.5">
             <label className="text-xs text-muted-foreground" htmlFor="pl-orientation">Orientation to bedding</label>
             <select id="pl-orientation" value={orientationToBedding} onChange={(event) => setOrientationToBedding(event.target.value)} className="record-input h-9 w-full rounded-md border bg-background px-2 text-sm">
-              <option value="">Select…</option>
+              <option value="">Select...</option>
               {ORIENTATIONS.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>
@@ -211,11 +212,10 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table ref={gridNav.ref} onKeyDown={gridNav.onKeyDown} className="w-full text-sm">
           <thead><tr className="border-b"><th className="text-left py-2 px-2 font-medium text-muted-foreground">Sample ID</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Type</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">P (kN)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">De (mm)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Is (MPa)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Is(50) (MPa)</th><th className="w-10"></th></tr></thead>
           <tbody>
             {rows.map((row, i) => {
-              const specimen = specimenCalculations.find((s) => s.sampleId === (row.sampleId.trim() || `Spec`));
               const result = calculatePointLoadIndex(row.failureLoad, row.de);
               return (
                 <tr key={i} className="border-b border-border/50">

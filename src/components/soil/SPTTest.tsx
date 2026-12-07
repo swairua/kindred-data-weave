@@ -9,6 +9,7 @@ import { generateTestPDF, printPDFDocument } from "@/lib/pdfGenerator";
 import { useTestReport } from "@/hooks/useTestReport";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
 import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
+import { rederiveSptRow, type SptFactors, type SptRow } from "@/lib/sptCalculations";
 
 interface Row { 
   depth: string; 
@@ -26,7 +27,7 @@ interface SavedPayload {
   boreholeDiameter?: string; // mm
   rodLength?: string;      // m
   samplingMethod?: string; // "standard" | "liners"
-  unitWeight?: string;     // kN/m³ — σ'v = γ·z per row
+  unitWeight?: string;     // kN/m³ - σ'v = γ·z per row
 }
 
 // All editable correction factors, as a bundle so every recalculation uses a
@@ -55,99 +56,31 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
   const [boreholeDiameter, setBoreholeDiameter] = useState("100"); // mm
   const [rodLength, setRodLength] = useState("10");         // m
   const [samplingMethod, setSamplingMethod] = useState("standard"); // "standard" | "liners"
-  const [unitWeight, setUnitWeight] = useState("18");      // kN/m³ — σ'v = γ·z per row
+  const [unitWeight, setUnitWeight] = useState("18");      // kN/m³ - σ'v = γ·z per row
   
   const currentFactors = (): Factors => ({ energyRatio, boreholeDiameter, rodLength, samplingMethod, unitWeight });
 
-  const update = (i: number, field: keyof Row, val: string) => { 
-    const next = [...rows]; 
-    next[i] = { ...next[i], [field]: val }; 
-    // Auto-calculate N60 and N1,60
-    if ((field === "blowCount" || field === "depth") && next[i].blowCount) {
+  const update = (i: number, field: keyof Row, val: string) => {
+    const next = [...rows];
+    next[i] = { ...next[i], [field]: val };
+    // Auto-calculate N60 and N1,60; clear derived values when input is incomplete/invalid.
+    if (field === "blowCount" || field === "depth") {
       const n = parseFloat(next[i].blowCount);
-      if (n && !isNaN(n)) {
+      if (next[i].blowCount && n && !isNaN(n)) {
         const n60 = calculateN60(n, currentFactors());
         next[i].n60 = n60.toFixed(1);
         const n1_60 = calculateN1_60(n60, next[i].depth, unitWeight);
         next[i].n1_60 = n1_60.toFixed(1);
+      } else {
+        next[i].n60 = "";
+        next[i].n1_60 = "";
       }
     }
-    setRows(next); 
+    setRows(next);
   };
 
-  // SPT Correction factors
-  // N60 = N * (ER/60) * CB * CS * CR
-  // CB = Borehole diameter correction
-  // CS = Sampling method correction  
-  // CR = Rod length correction
-  // N1,60 = N60 * (Pa/σ'v)^0.5 (overburden correction)
-  
-  const getBoreholeCorrection = (diameter: string): number => {
-    const d = parseFloat(diameter);
-    if (!d) return 1.0;
-    if (d <= 65) return 1.0;
-    if (d <= 80) return 1.05;
-    if (d <= 100) return 1.15;
-    if (d <= 150) return 1.15;
-    return 1.15;
-  };
-  
-  const getSamplingCorrection = (method: string): number => {
-    return method === "liners" ? 0.85 : 1.0;
-  };
-  
-  // CR (rod length) per Skempton (1986): >10 m → 1.0, 6–10 m → 0.95,
-  // 4–6 m → 0.85, 3–4 m → 0.75. Below 3 m lies outside the standard range
-  // and takes the same 0.75 factor. CR never exceeds 1.0 — the previous
-  // ladder returned 1.15 for rods ≥ 10 m, inflating every N60 by ~15%.
-  const getRodCorrection = (length: string): number => {
-    const l = parseFloat(length);
-    if (!l) return 1.0;
-    if (l <= 4) return 0.75;
-    if (l <= 6) return 0.85;
-    if (l <= 10) return 0.95;
-    return 1.0;
-  };
-  
-  const calculateN60 = (n: number, factors: Factors): number => {
-    const er = parseFloat(factors.energyRatio) || 60;
-    const cb = getBoreholeCorrection(factors.boreholeDiameter);
-    const cs = getSamplingCorrection(factors.samplingMethod);
-    const cr = getRodCorrection(factors.rodLength);
-    return n * (er / 60) * cb * cs * cr;
-  };
-  
-  // Overburden correction must vary with depth: σ'v is estimated per row from
-  // depth using a bulk unit weight (σ'v ≈ γ·z, editable in the UI). A single
-  // global pressure equal to the reference pressure Pa would make CN = 1.0 in
-  // every row, so N1,60 would just duplicate N60.
-  const calculateN1_60 = (n60: number, depth: string, gamma: string): number => {
-    const pa = 100; // reference pressure kPa
-    const z = parseFloat(depth);
-    if (!z || isNaN(z) || z <= 0) return n60;
-    const g = parseFloat(gamma) || 18;
-    if (g <= 0) return n60;
-    const sigmaV = g * z;
-    return n60 * Math.sqrt(pa / sigmaV);
-  };
-
-  const filledSPT = rows.filter(r => r.depth && r.blowCount).length;
-  const sptResults = useMemo(() => {
-    const blows = rows.map(r => parseFloat(r.blowCount)).filter(Boolean);
-    const avg = blows.length ? (blows.reduce((a, b) => a + b, 0) / blows.length).toFixed(0) : "";
-    return [{ label: "Avg N-value", value: avg }];
-  }, [rows]);
-  useTestReport("spt", filledSPT, sptResults);
-
-  // Recompute the derived N60 / N1,60 columns for one row. Used when loading a
-  // saved result whose payload predates the auto-calculation (or was seeded
-  // without derived values), and when any correction factor changes.
-  const recalcDerived = (row: Row, factors: Factors): Row => {
-    const n = parseFloat(row.blowCount);
-    if (!n || isNaN(n)) return { ...row, n60: "", n1_60: "" };
-    const n60 = calculateN60(n, factors);
-    return { ...row, n60: n60.toFixed(1), n1_60: calculateN1_60(n60, row.depth, factors.unitWeight).toFixed(1) };
-  };
+  // Correction formulas are shared in src/lib/sptCalculations.ts for testing/reuse.
+  const recalcDerived = (row: Row, factors: Factors): Row => rederiveSptRow(row, factors);
 
   // Editing any correction factor re-derives N60/N1,60 for every row
   // immediately, so saved/typed rows always reflect the factors in use.
@@ -179,7 +112,7 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
         };
         if (Array.isArray(payload.rows) && payload.rows.length > 0) {
           // Rows saved before the N60/N1,60 auto-calculation (or seeded from a
-          // dump) only carry depth/blowCount — recompute the derived columns
+          // dump) only carry depth/blowCount - recompute the derived columns
           // with the saved correction factors so they are never blank.
           setRows(payload.rows.map((row) => recalcDerived(row, factors)));
         }
@@ -224,12 +157,12 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
     const avgN1_60 = n1_60Values.length ? (n1_60Values.reduce((a, b) => a + b, 0) / n1_60Values.length).toFixed(1) : "";
 
     const depths = rows.map(r => parseFloat(r.depth)).filter((v) => Number.isFinite(v) && v > 0);
-    const depthRange = depths.length ? `${Math.min(...depths)} - ${Math.max(...depths)} m` : "—";
+    const depthRange = depths.length ? `${Math.min(...depths)} - ${Math.max(...depths)} m` : "-";
     
     const fields = [
-      { label: "Avg N-value", value: avg || "—" },
-      { label: "Avg N60", value: avgN60 ? `${avgN60}` : "—" },
-      { label: "Avg N1,60", value: avgN1_60 ? `${avgN1_60}` : "—" },
+      { label: "Avg N-value", value: avg || "-" },
+      { label: "Avg N60", value: avgN60 ? `${avgN60}` : "-" },
+      { label: "Avg N1,60", value: avgN1_60 ? `${avgN1_60}` : "-" },
       { label: "Energy Ratio", value: `${energyRatio}%` },
       { label: "Borehole Diameter", value: `${boreholeDiameter} mm` },
       { label: "Rod Length", value: `${rodLength} m` },
@@ -249,7 +182,7 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
       skipDownload,
       tables: [{ 
         headers: ["Depth (m)", "Blow Count (N)", "N60", "N1,60"], 
-        rows: rows.map(r => [r.depth || "—", r.blowCount || "—", r.n60 || "—", r.n1_60 || "—"]) 
+        rows: rows.map(r => [r.depth || "-", r.blowCount || "-", r.n60 || "-", r.n1_60 || "-"]) 
       }]
     });
   };
@@ -263,7 +196,7 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
   const canExport = !!projectId || isSaved;
 
   return (
-    <TestSection title="SPT (Standard Penetration Test)" testKey={testKey} onSave={save} onClear={() => { setRows([{ depth: "", blowCount: "", n60: "", n1_60: "" }]); setTestedBy(""); setDateTested(""); setEnergyRatio("60"); setBoreholeDiameter("100"); setRodLength("10"); setSamplingMethod("standard"); setUnitWeight("18"); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+    <TestSection title="SPT (Standard Penetration Test)" testKey={testKey} onSave={save} onClear={() => { setRows([{ depth: "", blowCount: "", n60: "", n1_60: "" }]); setTestedBy(""); setDateTested(""); setEnergyRatio("60"); setBoreholeDiameter("100"); setRodLength("10"); setSamplingMethod("standard"); setUnitWeight("18"); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
 
       {/* Summary line - correction factors */}
       <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
@@ -271,7 +204,7 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
         <span>Borehole: {boreholeDiameter} mm</span>
         <span>Rod: {rodLength} m</span>
         <span>Sampler: {samplingMethod}</span>
-        <span>γ: {unitWeight} kN/m³</span>
+        <span>UW: {unitWeight} kN/m3</span>
         {testedBy && <span>By: {testedBy}</span>}
         {dateTested && <span>Date: {dateTested}</span>}
       </div>
@@ -318,7 +251,7 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs text-muted-foreground">Unit Weight γ (kN/m³)</label>
+            <label className="text-xs text-muted-foreground">Unit Weight (kN/m3)</label>
             <Input type="number" value={unitWeight} onChange={(e) => applyFactors({ unitWeight: e.target.value })} className="h-8" placeholder="18" />
           </div>
         </div>
@@ -333,7 +266,7 @@ const SPTTest = ({ testKey }: { testKey?: string }) => {
           <Input type="date" value={dateTested} onChange={(e) => setDateTested(e.target.value)} className="h-8" />
         </div>
       </div>
-      <Button variant="outline" size="sm" className="mt-3" onClick={() => setRows([...rows, { depth: "", blowCount: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Row</Button>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => setRows([...rows, { depth: "", blowCount: "", n60: "", n1_60: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Row</Button>
     </TestSection>
   );
 };

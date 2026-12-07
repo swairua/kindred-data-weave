@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Layers, Plus, Loader2, ChevronLeft, ChevronRight, Search, FlaskConical, Trash2 } from "lucide-react";
 import { type ApiProjectRow } from "@/types/api";
-import { createRecord, deleteRecord, listAllRecords, listRecords } from "@/lib/api";
+import { createRecord, deleteRecord, listAllRecords, listRecords, restoreRecord } from "@/lib/api";
 import { type TestDefinition } from "@/context/TestDataContext";
 import { disabledTestKeys, enabledTestKeys } from "@/lib/testDefinitions";
 import { useSession } from "@/context/SessionContext";
@@ -86,6 +86,8 @@ const Projects = () => {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [isRestoringId, setIsRestoringId] = useState<number | null>(null);
 
   // Load everything, gradually: each 500-row page is appended to state as it
   // lands, so the table fills in progressively and no server-side row cap
@@ -141,7 +143,7 @@ const Projects = () => {
       setLoadProgress("Loading projects…");
       await listAllRecords<ApiProjectRow>(
         "projects",
-        { orderBy: "created_at", direction: "DESC" },
+        { orderBy: "created_at", direction: "DESC", ...(showDeleted ? { deletedOnly: 1 } : {}) },
         {
           pageSize: 500,
           onPage: (rows, total) => {
@@ -158,7 +160,7 @@ const Projects = () => {
       setIsLoading(false);
       setLoadProgress(null);
     }
-  }, []);
+  }, [showDeleted]);
 
   useEffect(() => {
     loadProjects();
@@ -286,13 +288,27 @@ const Projects = () => {
 
       await deleteRecord("projects", Number(deleteTarget.id));
       setApiProjects((prev) => prev.filter((p) => Number(p.id) !== Number(deleteTarget.id)));
-      toast.success(`Deleted project "${deleteTarget.name}"`);
+      toast.success(`Moved project "${deleteTarget.name}" to trash`);
       setDeleteTarget(null);
     } catch (error) {
       console.error("Failed to delete project:", error);
       toast.error(error instanceof Error ? error.message : "Failed to delete project");
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleRestoreProject = async (project: any) => {
+    try {
+      setIsRestoringId(Number(project.id));
+      await restoreRecord("projects", Number(project.id));
+      setApiProjects((prev) => prev.filter((p) => Number(p.id) !== Number(project.id)));
+      toast.success(`Restored project "${project.name}"`);
+    } catch (error) {
+      console.error("Failed to restore project:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to restore project");
+    } finally {
+      setIsRestoringId(null);
     }
   };
 
@@ -374,6 +390,15 @@ const Projects = () => {
                     <option value="name">Sort: Name</option>
                     <option value="records">Sort: Most records</option>
                   </select>
+                  <Button
+                    type="button"
+                    variant={showDeleted ? "secondary" : "outline"}
+                    size="sm"
+                    className="h-9 text-xs"
+                    onClick={() => { setShowDeleted((v) => !v); setCurrentPage(1); }}
+                  >
+                    {showDeleted ? "Showing trash" : "Show trash"}
+                  </Button>
                 </div>
               </div>
             </CardHeader>
@@ -387,7 +412,7 @@ const Projects = () => {
               ) : filteredProjects.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-3"><Layers className="h-6 w-6 text-muted-foreground" /></div>
-                  <p className="text-lg font-medium text-foreground mb-1">{projects.length === 0 ? "No projects yet" : "No projects found"}</p>
+                  <p className="text-lg font-medium text-foreground mb-1">{showDeleted ? "No deleted projects" : (projects.length === 0 ? "No projects yet" : "No projects found")}</p>
                   <p className="text-sm text-muted-foreground mb-4">{projects.length === 0 ? "Create a new project to get started." : "Try adjusting your search or filters."}</p>
                   {projects.length === 0 && <Button onClick={handleNewProject} className="gap-2" size="sm"><Plus className="h-4 w-4" />Create First Project</Button>}
                 </div>
@@ -408,7 +433,7 @@ const Projects = () => {
                         {paginatedProjects.map((project) => {
                           const canResume = project.test_type === "grading";
                           return (
-                            <TableRow key={project.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer" onClick={() => handleOpenProject(project.id)}>
+                            <TableRow key={project.id} className={`border-b last:border-0 hover:bg-muted/50 ${showDeleted ? "" : "cursor-pointer"}`} onClick={() => { if (!showDeleted) handleOpenProject(project.id); }}>
                               <TableCell className="px-2 py-1.5">
                                 <div>
                                   <p className="text-xs font-medium leading-4">{project.name}</p>
@@ -427,22 +452,37 @@ const Projects = () => {
                               </TableCell>
                               <TableCell className="px-2 py-1.5 text-right">
                                 <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                  {canResume && (
-                                    <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] hidden md:inline-flex" onClick={() => handleResumeLatestTest(project.id)} title="Open latest grading test">
-                                      <FlaskConical className="h-3.5 w-3.5 mr-1" /> Resume
+                                  {showDeleted ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 px-2.5 text-[11px]"
+                                      onClick={() => void handleRestoreProject(project)}
+                                      disabled={isRestoringId === Number(project.id)}
+                                    >
+                                      {isRestoringId === Number(project.id) ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+                                      Restore
                                     </Button>
+                                  ) : (
+                                    <>
+                                      {canResume && (
+                                        <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] hidden md:inline-flex" onClick={() => handleResumeLatestTest(project.id)} title="Open latest grading test">
+                                          <FlaskConical className="h-3.5 w-3.5 mr-1" /> Resume
+                                        </Button>
+                                      )}
+                                      <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => handleOpenProject(project.id)}>Open →</Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                                        title={project.records > 0 ? "Delete test results first" : "Move to trash"}
+                                        onClick={() => requestDeleteProject(project)}
+                                        disabled={project.records > 0}
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </>
                                   )}
-                                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => handleOpenProject(project.id)}>Open →</Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                                    title={project.records > 0 ? "Delete test results first" : "Delete project"}
-                                    onClick={() => requestDeleteProject(project)}
-                                    disabled={project.records > 0}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -480,16 +520,16 @@ const Projects = () => {
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete project?</AlertDialogTitle>
+            <AlertDialogTitle>Move project to trash?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete project <span className="font-semibold">"{deleteTarget?.name}"</span> (#{deleteTarget?.id}).
-              Projects with test results cannot be deleted — delete test results first. The full project details will be saved in the audit log before deletion.
+              This will move project <span className="font-semibold">"{deleteTarget?.name}"</span> (#{deleteTarget?.id}) to trash.
+              Projects with test results cannot be moved to trash until their test results are removed. You can restore it later from the Trash view.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleDeleteProject(); }} disabled={isDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Deleting...</> : "Delete project"}
+              {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Moving...</> : "Move to trash"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

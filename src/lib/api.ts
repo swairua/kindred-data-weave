@@ -1204,6 +1204,9 @@ export const setProjectStandard = async (projectId: number | string, standard: s
 export const deleteRecord = async <T>(table: string, id: string | number) =>
   apiRequest<ApiWriteResponse<T>>({ method: "DELETE", body: JSON.stringify({ table, id }) }, { action: "delete" });
 
+export const restoreRecord = async <T>(table: string, id: string | number) =>
+  apiRequest<ApiWriteResponse<T>>({ method: "POST", body: JSON.stringify({ table, id }) }, { action: "restore" });
+
 export const updateTestDefinitions = async (definitions: Partial<ApiTestDefinitionRow>[]): Promise<ApiTestDefinitionRow[] | null> => {
   try {
     const response = await apiRequest<ApiWriteResponse<ApiTestDefinitionRow[]>>(

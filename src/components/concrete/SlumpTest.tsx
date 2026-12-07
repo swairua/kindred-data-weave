@@ -42,9 +42,10 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
     remarks,
     testedBy,
     dateTested,
-  }), [entry, remarks, testedBy, dateTested]);
+    projectId,
+  }), [entry, remarks, testedBy, dateTested, projectId]);
 
-  const { clearDraft: clearSlumpDraft, setSkipPersist } = useDraftPersistence({
+  const { clearDraft: clearSlumpDraft } = useDraftPersistence({
     draftKey: "slump",
     state: draftState,
     onRestore: (draft) => {
@@ -55,7 +56,8 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
     },
     isValidForContext: (draft) => {
       // Only restore draft if it matches current project or no project selected
-      return !projectId || (draft as { projectId?: string | number })?.projectId === projectId;
+      const savedProjectId = (draft as { projectId?: string | number | null }).projectId;
+      return !projectId || savedProjectId === projectId;
     },
     enabled: true,
   });
@@ -139,17 +141,17 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
     compactSummary: true,
     fields: [
       { label: "Cone Height", value: `${derived.entry.mouldHeight} mm` },
-      { label: "Height After Subsidence", value: derived.entry.measuredHeight ? `${derived.entry.measuredHeight} mm` : "—" },
-      { label: "Target Slump", value: derived.entry.targetSlump ? `${derived.entry.targetSlump} mm` : "—" },
-      { label: "Target Compliance", value: derived.compliance || "—" },
+      { label: "Height After Subsidence", value: derived.entry.measuredHeight ? `${derived.entry.measuredHeight} mm` : "-" },
+      { label: "Target Slump", value: derived.entry.targetSlump ? `${derived.entry.targetSlump} mm` : "-" },
+      { label: "Target Compliance", value: derived.compliance || "-" },
     ],
     skipDownload,
     tables: [{ headers: ["Property", "Value"], rows: [
-      ["Slump Value (mm)", derived.slump || "—"],
-      ["Slump Class (EN 206)", derived.slumpClass || "—"],
-      ["Workability", derived.workability || "—"],
+      ["Slump Value (mm)", derived.slump || "-"],
+      ["Slump Class (EN 206)", derived.slumpClass || "-"],
+      ["Workability", derived.workability || "-"],
       ["Validity Notes", derived.notes || "Valid true slump"],
-      ["Remarks", remarks || "—"],
+      ["Remarks", remarks || "-"],
     ] }]
   });
 
@@ -169,7 +171,7 @@ const SlumpTest = ({ testKey }: SlumpTestProps) => {
   );
 
   return (
-    <TestSection title="Slump Test" testKey={testKey} onSave={save} onClear={() => { setEntry({ mouldHeight: "300", measuredHeight: "", targetSlump: "", slump: "" }); setRemarks(""); setTestedBy(""); setDateTested(""); clearSlumpDraft(); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+    <TestSection title="Slump Test" testKey={testKey} onSave={save} onClear={() => { setEntry({ mouldHeight: "300", measuredHeight: "", targetSlump: "", slump: "" }); setRemarks(""); setTestedBy(""); setDateTested(""); setRecordId(null); setIsSaved(false); clearSlumpDraft(); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
       {!hasProjectSelected && !derived.slump ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center">

@@ -5,7 +5,7 @@
 --
 --  WHAT THIS CHANGES
 --  -----------------
---  The lab offers exactly eleven tests, grouped under three materials:
+--  The lab offers exactly twelve tests, grouped under three materials:
 --
 --    Soil      Atterberg Limits
 --              Particle Size Distribution
@@ -22,7 +22,7 @@
 --              UCS Test
 --              Point Load Test
 --
---  Every other test stays disabled. A disabled test is not offered by the
+--  Every other known test stays disabled. A disabled test is not offered by the
 --  record wizard and is not listed in the test register or the projects list.
 --
 --  `sort_order` gives the order the tests appear in within their material.
@@ -30,45 +30,92 @@
 --  RUN ORDER
 --  ---------
 --  This is idempotent: running it twice leaves the catalogue unchanged.
+--  Uses INSERT ... ON DUPLICATE KEY UPDATE so missing rows (e.g. `cpt`) are
+--  created, while existing rows are normalized.
 --
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
---  Soil
+--  Soil (enabled)
 -- -----------------------------------------------------------------------------
-UPDATE `test_definitions` SET `name` = 'Atterberg Limits', `category` = 'soil',     `sort_order` = 1, `enabled` = 1 WHERE `test_key` = 'atterberg';
-UPDATE `test_definitions` SET `name` = 'Particle Size Distribution', `category` = 'soil', `sort_order` = 2, `enabled` = 1 WHERE `test_key` = 'grading';
-UPDATE `test_definitions` SET `name` = 'Density/Moisture Content Relationship', `category` = 'soil', `sort_order` = 3, `enabled` = 1 WHERE `test_key` = 'proctor';
-UPDATE `test_definitions` SET `name` = 'SPT Test', `category` = 'soil',     `sort_order` = 4, `enabled` = 1 WHERE `test_key` = 'spt';
-UPDATE `test_definitions` SET `name` = 'Cone Penetration Test (CPT)', `category` = 'soil', `sort_order` = 5, `enabled` = 1 WHERE `test_key` = 'cpt';
+INSERT INTO `test_definitions` (`test_key`, `name`, `category`, `sort_order`, `enabled`)
+VALUES
+  ('atterberg', 'Atterberg Limits', 'soil', 1, 1),
+  ('grading', 'Particle Size Distribution', 'soil', 2, 1),
+  ('proctor', 'Density/Moisture Content Relationship', 'soil', 3, 1),
+  ('spt', 'SPT Test', 'soil', 4, 1),
+  ('cpt', 'Cone Penetration Test (CPT)', 'soil', 5, 1)
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `category` = VALUES(`category`),
+  `sort_order` = VALUES(`sort_order`),
+  `enabled` = VALUES(`enabled`);
 
 -- -----------------------------------------------------------------------------
---  Concrete
+--  Concrete (enabled)
 -- -----------------------------------------------------------------------------
-UPDATE `test_definitions` SET `name` = 'Compressive Strength Test', `category` = 'concrete', `sort_order` = 1, `enabled` = 1 WHERE `test_key` = 'compressive';
-UPDATE `test_definitions` SET `name` = 'Slump Test', `category` = 'concrete', `sort_order` = 2, `enabled` = 1 WHERE `test_key` = 'slump';
-UPDATE `test_definitions` SET `name` = 'NDT (Rebound Hammer)', `category` = 'concrete', `sort_order` = 3, `enabled` = 1 WHERE `test_key` = 'ndt';
-UPDATE `test_definitions` SET `name` = 'Compressive Strength of Concrete Cores (BS EN 12504-1)', `category` = 'concrete', `sort_order` = 4, `enabled` = 1 WHERE `test_key` = 'coring';
+INSERT INTO `test_definitions` (`test_key`, `name`, `category`, `sort_order`, `enabled`)
+VALUES
+  ('compressive', 'Compressive Strength Test', 'concrete', 1, 1),
+  ('slump', 'Slump Test', 'concrete', 2, 1),
+  ('ndt', 'NDT (Rebound Hammer)', 'concrete', 3, 1),
+  ('coring', 'Compressive Strength of Concrete Cores (BS EN 12504-1)', 'concrete', 4, 1)
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `category` = VALUES(`category`),
+  `sort_order` = VALUES(`sort_order`),
+  `enabled` = VALUES(`enabled`);
 
 -- -----------------------------------------------------------------------------
---  Rock
+--  Rock (enabled)
 -- -----------------------------------------------------------------------------
-UPDATE `test_definitions` SET `name` = 'Schmidt Hammer Test', `category` = 'rock', `sort_order` = 1, `enabled` = 1 WHERE `test_key` = 'schmidt_rock';
-UPDATE `test_definitions` SET `name` = 'UCS Test', `category` = 'rock', `sort_order` = 2, `enabled` = 1 WHERE `test_key` = 'ucs';
-UPDATE `test_definitions` SET `name` = 'Point Load Test', `category` = 'rock', `sort_order` = 3, `enabled` = 1 WHERE `test_key` = 'pointload';
+INSERT INTO `test_definitions` (`test_key`, `name`, `category`, `sort_order`, `enabled`)
+VALUES
+  ('schmidt_rock', 'Schmidt Hammer Test', 'rock', 1, 1),
+  ('ucs', 'UCS Test', 'rock', 2, 1),
+  ('pointload', 'Point Load Test', 'rock', 3, 1)
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `category` = VALUES(`category`),
+  `sort_order` = VALUES(`sort_order`),
+  `enabled` = VALUES(`enabled`);
 
 -- -----------------------------------------------------------------------------
---  Everything else stays disabled
+--  Known legacy/disabled tests
 -- -----------------------------------------------------------------------------
-UPDATE `test_definitions` SET `sort_order` = 99, `enabled` = 0 WHERE `test_key` IN (
-  'cbr', 'shear', 'consolidation', 'upvt', 'cubes', 'porosity', 'dcp', 'schmidt'
+INSERT INTO `test_definitions` (`test_key`, `name`, `category`, `sort_order`, `enabled`)
+VALUES
+  ('cbr', 'CBR Test', 'soil', 99, 0),
+  ('shear', 'Shear Test', 'soil', 99, 0),
+  ('consolidation', 'Consolidation Test', 'soil', 99, 0),
+  ('upvt', 'UPVT Test', 'concrete', 99, 0),
+  ('cubes', 'Concrete Cubes Test', 'concrete', 99, 0),
+  ('porosity', 'Porosity Test', 'rock', 99, 0),
+  ('dcp', 'DCP Test', 'special', 99, 0),
+  ('schmidt', 'Schmidt Hammer Test', 'concrete', 99, 0)
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `category` = VALUES(`category`),
+  `sort_order` = VALUES(`sort_order`),
+  `enabled` = VALUES(`enabled`);
+
+-- -----------------------------------------------------------------------------
+--  Safety net: disable any other test rows not in the catalogue above.
+--  (Does not create rows; only normalizes unexpected extras.)
+-- -----------------------------------------------------------------------------
+UPDATE `test_definitions`
+SET `sort_order` = 99, `enabled` = 0
+WHERE `test_key` NOT IN (
+  'atterberg', 'grading', 'proctor', 'spt', 'cpt',
+  'compressive', 'slump', 'ndt', 'coring',
+  'schmidt_rock', 'ucs', 'pointload'
 );
 
 -- -----------------------------------------------------------------------------
 --  Expected result
 -- -----------------------------------------------------------------------------
 --  SELECT `test_key`, `name`, `category`, `sort_order`, `enabled`
---  FROM `test_definitions` ORDER BY `category`, `sort_order`;
+--  FROM `test_definitions` ORDER BY `category`, `sort_order`, `test_key`;
 --
 --  12 rows with enabled = 1:
 --    soil      1  atterberg     Atterberg Limits

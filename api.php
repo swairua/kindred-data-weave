@@ -1746,6 +1746,20 @@ try {
         foreach ($listFilter['conditions'] as $condition) {
             $whereClauses[] = $condition;
         }
+
+        // Soft-deleted rows are hidden by default for tables that support trash/restore.
+        $hasDeletedAt = isset($schema['columns']['deleted_at']);
+        $includeDeleted = ($_GET['includeDeleted'] ?? '') === '1';
+        $deletedOnly = ($_GET['deletedOnly'] ?? '') === '1';
+        if ($hasDeletedAt) {
+            $deletedCol = $table === 'test_results' ? 'tr.`deleted_at`' : "`deleted_at`";
+            if ($deletedOnly) {
+                $whereClauses[] = "$deletedCol IS NOT NULL";
+            } elseif (!$includeDeleted) {
+                $whereClauses[] = "$deletedCol IS NULL";
+            }
+        }
+
         $whereClause = $whereClauses === [] ? '' : 'WHERE ' . implode(' AND ', $whereClauses);
 
         // Special handling for test_results: JOIN with projects to get project names
@@ -1797,6 +1811,11 @@ try {
         $whereClause = "`$primaryKey` = ?";
         if (isset($schema['columns']['user_id'])) {
             $whereClause .= " AND `user_id` = $userId";
+        }
+        $hasDeletedAt = isset($schema['columns']['deleted_at']);
+        $includeDeleted = ($_GET['includeDeleted'] ?? ($_GET['include_deleted'] ?? '')) === '1';
+        if ($hasDeletedAt && !$includeDeleted) {
+            $whereClause .= " AND `deleted_at` IS NULL";
         }
 
         $sql = "SELECT * FROM `$table` WHERE $whereClause LIMIT 1";
@@ -2041,6 +2060,57 @@ try {
         ]);
     }
 
+    if ($action === 'restore') {
+        $user = requireAuth($conn);
+        $userId = (int) $_SESSION['user_id'];
+
+        if (!in_array($table, ['users', 'user_allowed_tables'], true) && !hasTablePermission($conn, $userId, $table)) {
+            respond(['error' => 'Access denied: No permission to restore records in this table'], 403);
+        }
+
+        $id = $_GET['id'] ?? $body['id'] ?? null;
+        if ($id === null || $id === '') {
+            respond(['error' => 'Missing id'], 400);
+        }
+
+        if (!isset($schema['columns']['deleted_at'])) {
+            respond(['error' => 'Restore is not supported for this table'], 400);
+        }
+
+        $whereClause = "`$primaryKey` = ?";
+        if (isset($schema['columns']['user_id'])) {
+            $whereClause .= " AND `user_id` = $userId";
+        }
+
+        $beforeStmt = $conn->prepare(sprintf('SELECT * FROM `%s` WHERE %s LIMIT 1', $table, $whereClause));
+        $beforeStmt->bind_param('s', $id);
+        $beforeStmt->execute();
+        $row = $beforeStmt->get_result()->fetch_assoc();
+        $beforeStmt->close();
+
+        if (!$row) {
+            respond(['error' => 'Record not found'], 404);
+        }
+
+        $sql = sprintf('UPDATE `%s` SET `deleted_at` = NULL WHERE %s AND `deleted_at` IS NOT NULL', $table, $whereClause);
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param('s', $id);
+        $stmt->execute();
+
+        logCrudOperation($conn, "Restored {$table} record ID {$id}", $table, (int) $id, $userId, $user['name'] ?? '', [
+            'table' => $table,
+            'restored_id' => $id,
+            'record' => $row ? redactAuditRecord($row) : null,
+            'restored' => true,
+        ]);
+
+        respond([
+            'message' => 'Record restored',
+            'table' => $table,
+            'restored' => $stmt->affected_rows > 0,
+        ]);
+    }
+
     if ($action === 'delete') {
         $user = requireAuth($conn);
         $userId = (int) $_SESSION['user_id'];
@@ -2066,6 +2136,31 @@ try {
         $beforeStmt->execute();
         $deletedRow = $beforeStmt->get_result()->fetch_assoc();
         $beforeStmt->close();
+
+        $hasDeletedAt = isset($schema['columns']['deleted_at']);
+        $forceHardDelete = ($_GET['hard'] ?? $body['hard'] ?? '') === '1';
+
+        if ($hasDeletedAt && !$forceHardDelete) {
+            $sql = sprintf('UPDATE `%s` SET `deleted_at` = NOW() WHERE %s AND `deleted_at` IS NULL', $table, $whereClause);
+            $stmt = $conn->prepare($sql);
+            $stmt->bind_param('s', $id);
+            $stmt->execute();
+            $did = $stmt->affected_rows > 0;
+
+            logCrudOperation($conn, "Soft-deleted {$table} record ID {$id}", $table, (int) $id, $userId, $user['name'] ?? '', [
+                'table' => $table,
+                'deleted_id' => $id,
+                'record' => $deletedRow ? redactAuditRecord($deletedRow) : null,
+                'soft_delete' => true,
+            ]);
+
+            respond([
+                'message' => 'Record moved to trash',
+                'table' => $table,
+                'deleted' => $did,
+                'softDeleted' => true,
+            ]);
+        }
 
         $sql = sprintf('DELETE FROM `%s` WHERE %s', $table, $whereClause);
         $stmt = $conn->prepare($sql);

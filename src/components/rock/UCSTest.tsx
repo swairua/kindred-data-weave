@@ -8,6 +8,7 @@ import { useProject } from "@/context/ProjectContext";
 import { generateTestPDF, printPDFDocument } from "@/lib/pdfGenerator";
 import { useTestReport } from "@/hooks/useTestReport";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
+import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import {
   MIN_SPECIMENS,
   MAX_SPECIMENS,
@@ -55,6 +56,7 @@ const normalizePayloadRows = (value: unknown): UCSSpecimenRow[] => {
 const UCSTest = ({ testKey }: { testKey?: string }) => {
   const project = useProject();
   const key = testKey ?? "ucs";
+  const gridNav = useGridArrowNavigation<HTMLTableElement>();
   const [rows, setRows] = useState<UCSSpecimenRow[]>([emptyRow("R1")]);
   const [testedBy, setTestedBy] = useState("");
   const [dateTested, setDateTested] = useState("");
@@ -142,9 +144,9 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
     testedBy,
     compactSummary: true,
     fields: [
-      { label: "Avg UCS", value: stats ? `${stats.mean.toFixed(2)} MPa` : "—" },
-      { label: "Std. dev.", value: stats ? `${stats.standardDeviation.toFixed(2)} MPa` : "—" },
-      { label: "COV", value: stats ? `${stats.coefficientOfVariation.toFixed(1)}%` : "—" },
+      { label: "Avg UCS", value: stats ? `${stats.mean.toFixed(2)} MPa` : "-" },
+      { label: "Std. dev.", value: stats ? `${stats.standardDeviation.toFixed(2)} MPa` : "-" },
+      { label: "COV", value: stats ? `${stats.coefficientOfVariation.toFixed(1)}%` : "-" },
       { label: "Specimens", value: `${specimens.length}` },
       { label: "Orientation to bedding", value: orientationToBedding || "Not recorded" },
       { label: "Stress rate", value: stressRate ? `${stressRate} MPa/s` : "Not recorded" },
@@ -186,7 +188,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
   const canExport = !!projectId || isSaved;
 
   return (
-    <TestSection title="UCS (Unconfined Compressive Strength)" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("R1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setStressRate(""); setFailureMode(""); setFlatEnds("not recorded yet"); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+    <TestSection title="UCS (Unconfined Compressive Strength)" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("R1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setStressRate(""); setFailureMode(""); setFlatEnds("not recorded yet"); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
       {!hasProjectSelected && rows.length === 0 ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
@@ -216,7 +218,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground" htmlFor="ucs-orientation">Orientation to bedding</label>
                 <select id="ucs-orientation" value={orientationToBedding} onChange={(event) => setOrientationToBedding(event.target.value)} className="record-input h-9 w-full rounded-md border bg-background px-2 text-sm">
-                  <option value="">Select…</option>
+                  <option value="">Select...</option>
                   {ORIENTATIONS.map((value) => <option key={value} value={value}>{value}</option>)}
                 </select>
               </div>
@@ -227,7 +229,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground" htmlFor="ucs-failure-mode">Failure mode</label>
                 <select id="ucs-failure-mode" value={failureMode} onChange={(event) => setFailureMode(event.target.value)} className="record-input h-9 w-full rounded-md border bg-background px-2 text-sm">
-                  <option value="">Select…</option>
+                  <option value="">Select...</option>
                   {FAILURE_MODES.map((value) => <option key={value} value={value}>{value}</option>)}
                 </select>
               </div>
@@ -241,7 +243,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table ref={gridNav.ref} onKeyDown={gridNav.onKeyDown} className="w-full text-sm">
               <thead><tr className="border-b"><th className="text-left py-2 px-2 font-medium text-muted-foreground">Sample ID</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">d (mm)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">L (mm)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">L/D</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Load (kN)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Area (mm²)</th><th className="text-left py-2 px-2 font-medium text-muted-foreground">Strength (MPa)</th><th className="w-10"></th></tr></thead>
               <tbody>
                 {rows.map((row, i) => {

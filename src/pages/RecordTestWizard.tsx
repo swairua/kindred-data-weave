@@ -1347,8 +1347,8 @@ const RecordTestWizard = () => {
                     <div className="space-y-2">
                       {(!isReceptionHandoff || receptionHandoff) && tests.map((t) => {
                         const selected = state.testKey === t.key;
-                        // Disable specific tests only when not processing from reception
-                        const isDisabled = !t.isRegistered || !t.isAllowed || (!isReceptionHandoff && ['slump', 'ndt', 'spt', 'cpt', 'schmidt_rock', 'ucs', 'pointload'].includes(t.key));
+                        // Disable tests that are not registered or not allowed for this material
+                        const isDisabled = !t.isRegistered || !t.isAllowed;
                         return (
                           <button
                             key={t.key}

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useTestReport } from "@/hooks/useTestReport";
 import { captureChartAsBase64 } from "@/lib/chartCapture";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
+import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import {
   REQUIRED_READINGS,
   calculateSchmidtRows,
@@ -59,6 +60,7 @@ const normalizePayloadRows = (value: unknown): SchmidtRow[] => {
 
 const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
   const project = useProject();
+  const gridNav = useGridArrowNavigation<HTMLTableElement>();
   const isRock = testKey === "schmidt_rock";
   const testName = isRock ? "Schmidt Hammer" : "NDT (Rebound Hammer)";
   // ISRM SM: Suggested Methods for the determination of rebound (Schmidt) hardness of rocks,1978 rev.
@@ -108,7 +110,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
 
   const chartData = useMemo(() =>
     rows
-      .map((row, index) => ({ name: row.location || "—", calc: rowStates[index], index }))
+      .map((row, index) => ({ name: row.location || "-", calc: rowStates[index], index }))
       .filter((item) => item.calc !== null)
       .map((item) => {
         const base = {
@@ -208,7 +210,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
       : `NOT REPORTABLE - test is not complete or conforms to neither ${standard} nor house procedure (missing: ${missingForCompletion.join("; ")}). Results are indicative only and must be verified${isRock ? " by laboratory UCS tests" : " by core/cube test"}.`;
 
     const fields = [
-      { label: "Avg Rebound", value: avgRebound || "—" },
+      { label: "Avg Rebound", value: avgRebound || "-" },
       ...(!isRock ? [
         { label: "Est. Strength", value: calibration && avgEstimated ? `${avgEstimated} MPa` : "Not estimated" },
         { label: "Strength correlation", value: calibration ? `fc = ${calibration.slope}·R ${calibration.intercept >= 0 ? "+" : "−"} ${Math.abs(calibration.intercept)} MPa` : "Not used" },
@@ -226,13 +228,13 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
       rows: rows.map((row, index) => {
         const state = rowStates[index];
         const avg = state?.avgRebound.toFixed(1) ?? "";
-        const discarded = state && state.discardedIndexes.length > 0 ? state.discardedIndexes.map((i) => `R${i + 1}`).join(", ") : "—";
-        const est = state?.estimatedStrength !== null && state?.estimatedStrength !== undefined ? state.estimatedStrength.toFixed(1) : "—";
+        const discarded = state && state.discardedIndexes.length > 0 ? state.discardedIndexes.map((i) => `R${i + 1}`).join(", ") : "-";
+        const est = state?.estimatedStrength !== null && state?.estimatedStrength !== undefined ? state.estimatedStrength.toFixed(1) : "-";
         return [
           row.location,
-          ...row.readings.map((value) => value || "—"),
+          ...row.readings.map((value) => value || "-"),
           state ? `${state.conformity.retainedCount}/${REQUIRED_READINGS}` : "0/10",
-          avg || "—",
+          avg || "-",
           discarded,
           ...(!isRock ? [est] : []),
         ];
@@ -268,7 +270,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
   const canExport = !!projectId || isSaved;
 
   return (
-    <TestSection title={testName} testKey={testKey} onSave={save} onClear={() => { setRows([emptyRow("L1")]); setTestedBy(""); setDateTested(""); setOrientation(""); setSurfaceCondition(""); setAnvilCalibration(""); setCarbonationDepth(""); setCalibrationSlope(""); setCalibrationIntercept(""); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+    <TestSection title={testName} testKey={testKey} onSave={save} onClear={() => { setRows([emptyRow("L1")]); setTestedBy(""); setDateTested(""); setOrientation(""); setSurfaceCondition(""); setAnvilCalibration(""); setCarbonationDepth(""); setCalibrationSlope(""); setCalibrationIntercept(""); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
 
       {/* Summary line - key equipment/method fields */}
       <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
@@ -285,7 +287,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
       <div className="mb-4 rounded-md border p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Equipment &amp; method</span>
-          <span className="text-[10px] text-muted-foreground">all three required to complete the test</span>
+          <span className="text-[10px] text-muted-foreground">orientation, surface and anvil required to complete</span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           <div className="space-y-1.5">
@@ -296,7 +298,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
               onChange={(event) => setOrientation(event.target.value)}
               className="record-input h-9 w-full rounded-md border bg-background px-2 text-sm"
             >
-              <option value="">Select…</option>
+              <option value="">Select...</option>
               {ORIENTATIONS.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>
@@ -308,7 +310,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
               onChange={(event) => setSurfaceCondition(event.target.value)}
               className="record-input h-9 w-full rounded-md border bg-background px-2 text-sm"
             >
-              <option value="">Select…</option>
+              <option value="">Select...</option>
               {SURFACES.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>
@@ -363,7 +365,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
 
       {/* Readings */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table ref={gridNav.ref} onKeyDown={gridNav.onKeyDown} className="w-full text-sm">
           <thead><tr className="border-b"><th className="text-left py-2 px-2 font-medium text-muted-foreground">Location</th>{Array.from({ length: REQUIRED_READINGS }, (_value, i) => <th key={i} className="w-14 text-left py-2 px-2 font-medium text-muted-foreground">R{i + 1}</th>)}<th className="w-16 text-left py-2 px-2 font-medium text-muted-foreground">Avg R</th><th className="w-20 text-left py-2 px-2 font-medium text-muted-foreground">Discarded</th>{!isRock && <th className="w-20 text-left py-2 px-2 font-medium text-muted-foreground">Est. MPa</th>}<th className="w-10"></th></tr></thead>
           <tbody>
             {rows.map((row, i) => {
@@ -388,7 +390,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
                     </td>
                   ))}
                   <td className="py-1.5 px-2"><CalculatedInput value={avg} /></td>
-                  <td className="py-1.5 px-2 text-xs">{state && state.discardedIndexes.length > 0 ? state.discardedIndexes.map((index) => `R${index + 1}`).join(", ") : "—"}</td>
+                  <td className="py-1.5 px-2 text-xs">{state && state.discardedIndexes.length > 0 ? state.discardedIndexes.map((index) => `R${index + 1}`).join(", ") : "-"}</td>
                   {!isRock && <td className="py-1.5 px-2"><CalculatedInput value={est} /></td>}
                   <td className="py-1.5 px-1"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setRows(rows.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></Button></td>
                 </tr>

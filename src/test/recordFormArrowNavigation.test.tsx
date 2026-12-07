@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import CBRTest from "@/components/soil/CBRTest";
 import SlumpTest from "@/components/concrete/SlumpTest";
-import SPTTest from "@/components/special/SPTTest";
+import SPTTest from "@/components/soil/SPTTest";
 import { ProjectContext } from "@/context/ProjectContext";
 import { TestAccordionProvider } from "@/context/TestAccordionContext";
 import { TooltipProvider } from "@/components/ui/tooltip";

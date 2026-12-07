@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Layers, Loader2, ChevronLeft, ChevronRight, Search, Download, Trash2 } from "lucide-react";
 import { useTestData, type AtterbergRecord, type TestDefinition } from "@/context/TestDataContext";
-import { createRecord, deleteRecord, listAllRecords } from "@/lib/api";
+import { createRecord, deleteRecord, listAllRecords, restoreRecord } from "@/lib/api";
 import { collectSamples, readSampleRecords, recordField, selectSampleRows } from "@/lib/testResultSamples";
 import { isTestEnabled } from "@/lib/testDefinitions";
 import { useSession } from "@/context/SessionContext";
@@ -90,15 +90,17 @@ const TestResults = () => {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [isRestoringId, setIsRestoringId] = useState<number | null>(null);
 
   const loadTestResults = useCallback(async () => {
     try {
       setIsLoading(true);
       setLoadError(null);
-      setLoadProgress("Loading test results…");
-      const response = await listAllRecords<ApiTestResult>("test_results", { limit: 5000, orderBy: "updated_at", direction: "DESC" }, {
+      setLoadProgress("Loading test results...");
+      const response = await listAllRecords<ApiTestResult>("test_results", { limit: 5000, orderBy: "updated_at", direction: "DESC", ...(showDeleted ? { deletedOnly: 1 } : {}) }, {
         pageSize: 500,
-        onPage: (_rows, total) => setLoadProgress(`Loading test results… (${total})`),
+        onPage: (_rows, total) => setLoadProgress(`Loading test results... (${total})`),
       });
       setApiTestResults(response.data || []);
     } catch (error) {
@@ -108,7 +110,7 @@ const TestResults = () => {
       setIsLoading(false);
       setLoadProgress(null);
     }
-  }, []);
+  }, [showDeleted]);
 
   useEffect(() => { void loadTestResults(); }, [loadTestResults]);
 
@@ -312,13 +314,27 @@ const TestResults = () => {
 
       await deleteRecord("test_results", Number(deleteTarget.resultId));
       setApiTestResults((prev) => prev.filter((r) => Number(r.id) !== Number(deleteTarget.resultId)));
-      toast.success(`Deleted test result #${deleteTarget.resultId}`);
+      toast.success(`Moved test result #${deleteTarget.resultId} to trash`);
       setDeleteTarget(null);
     } catch (error) {
       console.error("Failed to delete test result:", error);
       toast.error(error instanceof Error ? error.message : "Failed to delete test result");
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleRestoreTestResult = async (row: any) => {
+    try {
+      setIsRestoringId(Number(row.resultId));
+      await restoreRecord("test_results", Number(row.resultId));
+      setApiTestResults((prev) => prev.filter((r) => Number(r.id) !== Number(row.resultId)));
+      toast.success(`Restored test result #${row.resultId}`);
+    } catch (error) {
+      console.error("Failed to restore test result:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to restore test result");
+    } finally {
+      setIsRestoringId(null);
     }
   };
 
@@ -387,7 +403,8 @@ const TestResults = () => {
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button onClick={exportCsv} variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs" disabled={filteredTests.length === 0}><Download className="h-3.5 w-3.5" />Export CSV</Button>
+                    <Button type="button" variant={showDeleted ? "secondary" : "outline"} size="sm" className="h-8 gap-1 px-2 text-xs" onClick={() => { setShowDeleted((v) => !v); setCurrentPage(1); }}>{showDeleted ? "Showing trash" : "Show trash"}</Button>
+                  <Button onClick={exportCsv} variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs" disabled={filteredTests.length === 0}><Download className="h-3.5 w-3.5" />Export CSV</Button>
                     <Button onClick={loadTestResults} variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs"><Loader2 className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />Refresh</Button>
                   </div>
                 </div>
@@ -568,7 +585,7 @@ const TestResults = () => {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleDeleteTestResult(); }} disabled={isDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Deleting...</> : "Delete test result"}
+              {isDeleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Moving...</> : "Move to trash"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
