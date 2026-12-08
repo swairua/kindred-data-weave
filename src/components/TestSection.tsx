@@ -1,4 +1,4 @@
-import { ReactNode, useState, isValidElement } from "react";
+﻿import { ReactNode, useState, isValidElement, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, FileDown, FlaskConical, Loader2, Plus, Printer, Save, Sheet, Trash2 } from "lucide-react";
@@ -44,6 +44,24 @@ interface TestSectionProps {
 const TestSection = ({ title, testKey, tooltip, children, onSave, onFinalSave, onClear, onExportPDF, onPrint, onExportXLSX, onExportSmokeCheck, exportSmokeCheckDisabled, smokeCheckStatus, saveStatus = "idle", lastSavedAt, lastSaveError, recordButtonLabel, onRecordClick, actionsPlacement = "footer", canExport = true, exportIndicator = "Document available after saving" }: TestSectionProps) => {
   const [localOpen, setLocalOpen] = useState(false);
   const [pendingExport, setPendingExport] = useState<"pdf" | "print" | null>(null);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  // The workflow bar above the test dispatches these events so saving can be
+  // triggered without prop drilling through every test component.
+  useEffect(() => {
+    const save = () => { void onSaveRef.current?.(); };
+    const saveAndNext = () => {
+      void onSaveRef.current?.();
+      toast.success("Saved. Record the next sample when ready.");
+    };
+    window.addEventListener("kindred:save-test", save);
+    window.addEventListener("kindred:save-and-next", saveAndNext);
+    return () => {
+      window.removeEventListener("kindred:save-test", save);
+      window.removeEventListener("kindred:save-and-next", saveAndNext);
+    };
+  }, []);
   const accordion = useTestAccordion();
 
   const runExport = async (action: "pdf" | "print") => {
@@ -66,6 +84,7 @@ const TestSection = ({ title, testKey, tooltip, children, onSave, onFinalSave, o
 
   // Use accordion context if testKey is provided, otherwise use local state
   const isOpen = testKey ? accordion.openTestKey === testKey : localOpen;
+  if (title && /core|coring/i.test(title)) console.log("[TestSection] coring open?", {testKey, isOpen, open: accordion.openTestKey});
   const setOpen = testKey ? (value: boolean) => accordion.setOpenTestKey(value ? testKey : null) : setLocalOpen;
 
   // Safety check: ensure children is a valid React node to prevent "Objects are not valid as a React child" errors
@@ -398,3 +417,4 @@ const TestSection = ({ title, testKey, tooltip, children, onSave, onFinalSave, o
 };
 
 export default TestSection;
+

@@ -106,17 +106,26 @@ export const assessConformity = (rows: UCSSpecimenRow[], method: UCSMethodInput)
       warnings.push(`Specimen ${specimen.sampleId} has L/D ${specimen.ldRatio.toFixed(2)} outside ${L_D_MIN}-${L_D_MAX}.`);
     }
   }
-  const rate = Number(method.stressRate);
-  if (method.stressRate.trim() !== "" && Number.isFinite(rate) && (rate < STRESS_RATE_MIN || rate > STRESS_RATE_MAX)) {
-    warnings.push(`Stress rate ${rate} MPa/s is outside ${STRESS_RATE_MIN}-${STRESS_RATE_MAX} MPa/s (ISRM SM 2007).`);
+  if (!method.orientationToBedding.trim()) {
+    warnings.push("Orientation to bedding has not been recorded.");
   }
-  if (/end/i.test(method.failureMode)) {
+  const rate = Number(method.stressRate);
+  if (method.stressRate.trim() === "") {
+    warnings.push("Stress rate has not been recorded (ISRM SM 2007 requires 0.5-1.0 MPa/s).");
+  } else if (!Number.isFinite(rate) || rate < STRESS_RATE_MIN || rate > STRESS_RATE_MAX) {
+    warnings.push(`Stress rate ${method.stressRate} MPa/s is outside ${STRESS_RATE_MIN}-${STRESS_RATE_MAX} MPa/s (ISRM SM 2007).`);
+  }
+  if (!method.failureMode.trim()) {
+    warnings.push("Failure mode has not been recorded.");
+  } else if (/end/i.test(method.failureMode)) {
     warnings.push("Some specimens failed through the ends; those results are rejected per ISRM SM and must be re-taken.");
   }
   if (specimens.length > 0 && specimens.length < MIN_SPECIMENS) {
     warnings.push(`Only ${specimens.length} valid specimens; at least ${MIN_SPECIMENS} are required by ISRM SM.`);
   }
-  if (method.flatEnds !== "pass") {
+  if (method.flatEnds === "fail") {
+    warnings.push("Specimen end flatness/parallelism failed; ends must be re-prepared before reporting.");
+  } else if (method.flatEnds !== "pass") {
     warnings.push("End flatness and parallelism have not been confirmed; verify before reporting.");
   }
   const strengths = specimens.map((s) => s.strength);

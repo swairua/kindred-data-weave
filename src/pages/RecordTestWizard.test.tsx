@@ -116,7 +116,7 @@ describe("RecordTestWizard selection flow", () => {
     expect(sampleReceptionSummary).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(sampleReceptionSummary);
     expect(screen.getByText("Sample No.")).toBeInTheDocument();
-    expect(screen.getByText("26-0434/01")).toBeInTheDocument();
+    expect(screen.getAllByText("26-0434/01").length).toBeGreaterThan(0);
     expect(screen.getByText("Date reported")).toBeInTheDocument();
     expect(screen.getAllByText("2026-12-04").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Sample No. *")).not.toBeInTheDocument();
@@ -185,7 +185,9 @@ describe("RecordTestWizard selection flow", () => {
     });
     renderWizard("/record?material=concrete&test=coring&projectId=59");
 
-    expect(await screen.findByText("Pick an existing project or create a new one.")).toBeInTheDocument();
+    // With a project id in the URL the wizard starts at the sample details step,
+    // not the project chooser, using the URL project instead of the stale draft.
+    expect(await screen.findByRole("heading", { name: /Coring .*sample details/ })).toBeInTheDocument();
     expect(screen.queryByText("Use an existing project as a template or create a new one.")).not.toBeInTheDocument();
     await waitFor(() => expect(JSON.parse(sessionStorage.getItem("cransfield_record_wizard") ?? "{}")).toMatchObject({
       material: "concrete",

@@ -284,9 +284,22 @@ const UserManagement = () => {
         for (const row of rows) await deleteRecord("user_allowed_tables", row.id);
       }
 
-      const newPermSet = new Set<string>(Array.from(permissionChanges.entries()).filter(([, v]) => v).map(([k]) => k));
-      const newPermMap = new Map(userPermissions); newPermMap.set(selectedUser.id, newPermSet); setUserPermissions(newPermMap);
-      try { await createRecord("audit_log", { action: `Updated access permissions for ${selectedUser.name} (ID: ${selectedUser.id})`, entity_type: "user_allowed_tables", entity_id: selectedUser.id, changes: { added: tablesToAdd, removed: tablesToRemove, total: newPermSet.size } }); } catch {}
+      // Reload from server so the UI reflects what actually persisted (no false positive).
+      const reloaded = await listRecords<UserAllowedTable>("user_allowed_tables", { limit: 2000 });
+      const nextPermMap = new Map<number, Set<string>>();
+      (reloaded.data || []).forEach((perm) => {
+        if (!nextPermMap.has(perm.user_id)) nextPermMap.set(perm.user_id, new Set());
+        nextPermMap.get(perm.user_id)!.add(perm.table_name);
+      });
+      setUserPermissions(nextPermMap);
+      const savedSet = nextPermMap.get(selectedUser.id) || new Set<string>();
+      const missing = tablesToAdd.filter((t) => !savedSet.has(t));
+      const stillThere = tablesToRemove.filter((t) => savedSet.has(t));
+      if (missing.length || stillThere.length) {
+        toast.error(`Some permission changes did not persist. Missing: ${missing.join(", ") || "none"}. Still present: ${stillThere.join(", ") || "none"}.`);
+        return;
+      }
+      try { await createRecord("audit_log", { action: `Updated access permissions for ${selectedUser.name} (ID: ${selectedUser.id})`, entity_type: "user_allowed_tables", entity_id: selectedUser.id, changes: { added: tablesToAdd, removed: tablesToRemove, total: savedSet.size } }); } catch {}
       toast.success(`Permissions updated for ${selectedUser.name}`);
       setIsPermissionDialogOpen(false);
     } catch (error) {

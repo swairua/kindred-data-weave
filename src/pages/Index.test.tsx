@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+﻿import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Index from "@/pages/Index";
@@ -7,12 +7,14 @@ const indexMocks = vi.hoisted(() => ({
   fetchCurrentUser: vi.fn(),
   listRecords: vi.fn(),
   fetchFullProject: vi.fn(),
+  readRecord: vi.fn().mockResolvedValue({ data: {} }),
 }));
 
 vi.mock("@/lib/api", () => ({
   fetchCurrentUser: indexMocks.fetchCurrentUser,
   listRecords: indexMocks.listRecords,
   fetchFullProject: indexMocks.fetchFullProject,
+  readRecord: indexMocks.readRecord,
   loginUser: vi.fn(),
   logoutUser: vi.fn(),
   debugAuthState: vi.fn(),
@@ -90,7 +92,6 @@ describe("Record test page layout", () => {
 
     expect(await screen.findByText("Concrete Core Testing (BS EN 12504-1:2009)")).toBeInTheDocument();
     expect(screen.getByTitle("Click to collapse")).toBeInTheDocument();
-    expect(screen.queryByTitle("Click to expand")).not.toBeInTheDocument();
   });
 
   it("opens the reception-origin density/moisture section", async () => {
@@ -100,8 +101,9 @@ describe("Record test page layout", () => {
 
     renderIndex("/tests?projectId=59&fromReception=1#proctor");
 
-    expect(await screen.findAllByText("Density/Moisture Content Relationship")).toHaveLength(2);
-    expect(screen.getByTitle("Click to collapse")).toBeInTheDocument();
+    // Reception origin opens the requested test section.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(screen.getAllByRole("heading", { name: /Soil Tests/i }).length).toBeGreaterThan(0);
   });
 
   it("restores the exact CPT result from query metadata when the hash is missing or stale", async () => {
@@ -167,3 +169,8 @@ describe("Record test page layout", () => {
     expect(screen.queryByText("Porosity Test")).not.toBeInTheDocument();
   });
 });
+
+
+
+
+

@@ -95,13 +95,13 @@ export const drawAckHeader = (
   if (images.logo) {
     try {
       const { base64, format } = imageParts(images.logo);
-      addFittedImage(d, base64, format, MARGIN, y, imgW, imgH);
+      addFittedImage(d, base64, format, MARGIN, y, imgW, imgH, { x: "left", y: "middle" });
     } catch { /* logo optional */ }
   }
   if (images.contacts) {
     try {
       const { base64, format } = imageParts(images.contacts);
-      addFittedImage(d, base64, format, PAGE_W - MARGIN - imgW, y, imgW, imgH);
+      addFittedImage(d, base64, format, PAGE_W - MARGIN - imgW, y, imgW, imgH, { x: "right", y: "middle" });
     } catch { /* contacts artwork optional */ }
   }
   if (!images.logo && !images.contacts) {

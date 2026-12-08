@@ -1841,14 +1841,20 @@ try {
         $userId = (int) $_SESSION['user_id'];
 
         // Check if user has permission to access this table
-        if (!in_array($table, ['users', 'user_allowed_tables'], true) && !hasTablePermission($conn, $userId, $table)) {
+        if ($table === 'user_allowed_tables') {
+            if ($userId !== 1 && !hasTablePermission($conn, $userId, 'users')) {
+                respond(['error' => 'Access denied: No permission to manage user permissions'], 403);
+            }
+        } elseif ($table !== 'users' && !hasTablePermission($conn, $userId, $table)) {
             respond(['error' => 'Access denied: No permission to create records in this table'], 403);
         }
 
         $payload = filteredPayload($body);
 
-        // Automatically add user_id if table has it
-        if (isset($schema['columns']['user_id'])) {
+        // Automatically add user_id if table has it.
+        // Exception: user_allowed_tables is an admin-managed mapping where the
+        // target user_id is intentionally provided by the caller.
+        if (isset($schema['columns']['user_id']) && $table !== 'user_allowed_tables') {
             $payload['user_id'] = $userId;
         }
 
@@ -2064,7 +2070,11 @@ try {
         $user = requireAuth($conn);
         $userId = (int) $_SESSION['user_id'];
 
-        if (!in_array($table, ['users', 'user_allowed_tables'], true) && !hasTablePermission($conn, $userId, $table)) {
+        if ($table === 'user_allowed_tables') {
+            if ($userId !== 1 && !hasTablePermission($conn, $userId, 'users')) {
+                respond(['error' => 'Access denied: No permission to manage user permissions'], 403);
+            }
+        } elseif ($table !== 'users' && !hasTablePermission($conn, $userId, $table)) {
             respond(['error' => 'Access denied: No permission to restore records in this table'], 403);
         }
 
@@ -2078,7 +2088,7 @@ try {
         }
 
         $whereClause = "`$primaryKey` = ?";
-        if (isset($schema['columns']['user_id'])) {
+        if (isset($schema['columns']['user_id']) && $table !== 'user_allowed_tables') {
             $whereClause .= " AND `user_id` = $userId";
         }
 
@@ -2116,7 +2126,11 @@ try {
         $userId = (int) $_SESSION['user_id'];
 
         // Check if user has permission to access this table
-        if (!in_array($table, ['users', 'user_allowed_tables'], true) && !hasTablePermission($conn, $userId, $table)) {
+        if ($table === 'user_allowed_tables') {
+            if ($userId !== 1 && !hasTablePermission($conn, $userId, 'users')) {
+                respond(['error' => 'Access denied: No permission to manage user permissions'], 403);
+            }
+        } elseif ($table !== 'users' && !hasTablePermission($conn, $userId, $table)) {
             respond(['error' => 'Access denied: No permission to delete records from this table'], 403);
         }
 
@@ -2127,7 +2141,7 @@ try {
 
         // Check ownership if table has user_id
         $whereClause = "`$primaryKey` = ?";
-        if (isset($schema['columns']['user_id'])) {
+        if (isset($schema['columns']['user_id']) && $table !== 'user_allowed_tables') {
             $whereClause .= " AND `user_id` = $userId";
         }
 

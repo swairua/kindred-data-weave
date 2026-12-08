@@ -1,6 +1,6 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useContext, useState } from "react";
-import { LayoutDashboard, FlaskConical, FileText, LogOut, Layers, ChevronRight, Sigma, Users, Settings as SettingsIcon, PackageOpen, Package, Wrench, User, ScrollText } from "lucide-react";
+import { LayoutDashboard, FlaskConical, FileText, LogOut, Layers, ChevronRight, Sigma, Users, Settings as SettingsIcon, PackageOpen, Package, Wrench, User, ScrollText, Receipt } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -27,7 +27,7 @@ import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 import { useDemoMode } from "@/hooks/useDemoMode";
 import type { ApiUser } from "@/lib/api";
 
-export type NavigationView = "dashboard" | "tests" | "reports" | "results" | "projects" | "admin" | "users" | "settings" | "logs" | "reception" | "storage" | "equipment" | "profile";
+export type NavigationView = "dashboard" | "tests" | "reports" | "results" | "projects" | "admin" | "users" | "settings" | "logs" | "reception" | "storage" | "equipment" | "quotations" | "profile";
 
 interface NavigationProps {
   currentView: NavigationView;
@@ -48,7 +48,7 @@ const Navigation = ({
 }: NavigationProps) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setOpenMobile, isMobile, state } = useSidebar();
+  const { setOpenMobile, isMobile, state, toggleSidebar: useSidebarToggle } = useSidebar();
   const project = useProject();
   const { isNavigating, navigationProgress, startNavigation, completeNavigation } = useNavigationLoading();
   
@@ -59,6 +59,15 @@ const Navigation = ({
   const company = useCompanyDetails();
   const demoMode = useDemoMode();
   const [operationsOpen, setOperationsOpen] = useState(false);
+
+  useEffect(() => {
+    const openMenu = () => {
+      if (isMobile) setOpenMobile(true);
+      else if (state === "collapsed") useSidebarToggle();
+    };
+    window.addEventListener("kindred:open-menu", openMenu);
+    return () => window.removeEventListener("kindred:open-menu", openMenu);
+  }, [isMobile, setOpenMobile, state]);
 
   useEffect(() => {
     if (["reception", "storage", "equipment"].includes(currentView)) {
@@ -87,6 +96,8 @@ const Navigation = ({
         return "settings";
       case "logs":
         return "audit_log";
+      case "quotations":
+        return "quotations";
       case "admin":
         return "users"; // admin page requires user management permission
       case "profile":
@@ -156,6 +167,10 @@ const Navigation = ({
     { id: "equipment", label: "Equipment", icon: Wrench, path: "/equipment" },
   ];
 
+  const officeItems: NavItem[] = [
+    { id: "quotations", label: "Quotations & invoices", icon: Receipt, path: "/quotations" },
+  ];
+
   const systemItems: NavItem[] = [
     { id: "users", label: "Users", icon: Users, path: "/users" },
     { id: "settings", label: "Settings", icon: SettingsIcon, path: "/settings" },
@@ -165,6 +180,7 @@ const Navigation = ({
   // Filter items based on permissions
   const filteredLabItems = filterNavItems(labItems);
   const filteredOperationsItems = filterNavItems(operationsItems);
+  const filteredOfficeItems = filterNavItems(officeItems);
   const filteredSystemItems = filterNavItems(systemItems);
 
   const initials = (userName || userEmail || "?")
@@ -320,6 +336,15 @@ const Navigation = ({
               </SidebarMenuItem>
             </SidebarMenu>
           </div>
+
+          {filteredOfficeItems.length > 0 && (
+            <div>
+              <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground group-data-[collapsible=icon]:hidden">
+                Office
+              </div>
+              {renderItems(filteredOfficeItems)}
+            </div>
+          )}
 
           {filteredSystemItems.length > 0 && (
             <div>

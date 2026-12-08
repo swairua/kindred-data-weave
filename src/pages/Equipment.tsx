@@ -15,8 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Wrench, CheckCircle, AlertTriangle, Clock, Plus, RefreshCw } from "lucide-react";
-import { createRecord, listRecords } from "@/lib/api";
+import { Wrench, CheckCircle, AlertTriangle, Clock, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { createRecord, deleteRecord, listRecords } from "@/lib/api";
 import { toast } from "sonner";
 
 interface EquipmentItem {
@@ -123,6 +123,18 @@ const Equipment = () => {
       toast.success("Equipment refreshed");
     } catch (error) {
       toast.error("Failed to refresh equipment");
+    }
+  };
+
+  const handleDelete = async (eq: EquipmentItem) => {
+    if (!window.confirm(`Delete equipment "${eq.equipment_name}"? This cannot be undone.`)) return;
+    try {
+      await deleteRecord("equipment", eq.id);
+      setEquipment((prev) => prev.filter((x) => x.id !== eq.id));
+      toast.success("Equipment deleted");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to delete equipment");
     }
   };
 
@@ -335,6 +347,15 @@ const Equipment = () => {
                                       onClick={() => navigate(`/equipment/${eq.id}`)}
                                     >
                                       Open →
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 px-2 text-destructive hover:text-destructive"
+                                      onClick={() => handleDelete(eq)}
+                                      title="Delete equipment"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
                                   </div>
                                 </TableCell>

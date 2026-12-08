@@ -26,6 +26,7 @@ interface SavedPayload {
   stressRate?: string;
   failureMode?: string;
   flatEnds?: string;
+  remarks?: string;
 }
 
 const ORIENTATIONS = ["Parallel to bedding plane", "Perpendicular to bedding plane", "Not specified"] as const;
@@ -64,6 +65,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
   const [stressRate, setStressRate] = useState("");
   const [failureMode, setFailureMode] = useState("");
   const [flatEnds, setFlatEnds] = useState("not recorded yet");
+  const [remarks, setRemarks] = useState("");
   const [recordId, setRecordId] = useState<number | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const hasProjectSelected = !!project.currentProjectId;
@@ -105,6 +107,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
         if (payload.stressRate) setStressRate(payload.stressRate);
         if (payload.failureMode) setFailureMode(payload.failureMode);
         if (payload.flatEnds) setFlatEnds(payload.flatEnds);
+        if (payload.remarks) setRemarks(payload.remarks);
       })
       .catch((error) => console.error("Failed to load UCS result", error));
     return () => { active = false; };
@@ -119,7 +122,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
       status,
       data_points: specimens.length,
       key_results_json: results.filter((result) => result.value && result.value !== ""),
-      payload_json: { rows, testedBy, dateTested, orientationToBedding, stressRate, failureMode, flatEnds },
+      payload_json: { rows, testedBy, dateTested, orientationToBedding, stressRate, failureMode, flatEnds, remarks },
     });
     setRecordId(savedId);
     setIsSaved(true);
@@ -152,6 +155,7 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
       { label: "Stress rate", value: stressRate ? `${stressRate} MPa/s` : "Not recorded" },
       { label: "Failure mode", value: failureMode || "Not recorded" },
       { label: "Specimen ends", value: method.flatEnds || "Not recorded" },
+      { label: "Remarks / moisture", value: remarks || "-" },
       { label: "Conformance", value: assessment.conformityValid ? "Conforms (ISRM SM 2007)" : "Non-conforming" },
     ],
     tables: [
@@ -188,8 +192,8 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
   const canExport = !!projectId || isSaved;
 
   return (
-    <TestSection title="UCS (Unconfined Compressive Strength)" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("R1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setStressRate(""); setFailureMode(""); setFlatEnds("not recorded yet"); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
-      {!hasProjectSelected && rows.length === 0 ? (
+    <TestSection title="UCS (Unconfined Compressive Strength)" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("R1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setStressRate(""); setFailureMode(""); setFlatEnds("not recorded yet"); setRemarks(""); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport}>
+      {!hasProjectSelected && !hasStartedRow ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
             <p className="text-sm text-muted-foreground mb-2">No project selected</p>
@@ -288,6 +292,10 @@ const UCSTest = ({ testKey }: { testKey?: string }) => {
             <div className="space-y-1.5">
               <label className="text-xs text-muted-foreground">Date Tested</label>
               <Input type="date" value={dateTested} onChange={(event) => setDateTested(event.target.value)} className="h-8" />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-xs text-muted-foreground">Remarks / moisture condition</label>
+              <Input value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="e.g. As-received, saturated, oven-dried..." className="h-8" />
             </div>
           </div>
         </>

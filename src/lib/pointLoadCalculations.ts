@@ -60,6 +60,7 @@ export interface PointLoadConformity {
 }
 
 export const MIN_SPECIMENS = 10;
+export const MAX_SPECIMENS = 40;
 export const DE_MIN_MM = 25;
 export const DE_MAX_MM = 75;
 export const COV_MAX = 40;
@@ -110,6 +111,7 @@ export const sampleStandardDeviation = (values: ReadonlyArray<number>): number =
 export const assessConformity = (rows: PointLoadRow[], method: PointLoadMethodInput): PointLoadConformity => {
   const specimenCalculations = calculatePointLoadRows(rows);
   const warnings: string[] = [];
+  const blocking: string[] = [];
   if (rows.length > 0 && specimenCalculations.length !== rows.length) {
     warnings.push("One or more rows are invalid (blank or non-positive failure load or equivalent diameter) and are excluded.");
   }
@@ -119,7 +121,9 @@ export const assessConformity = (rows: PointLoadRow[], method: PointLoadMethodIn
     }
   }
   if (specimenCalculations.length > 0 && specimenCalculations.length < MIN_SPECIMENS) {
-    warnings.push(`Only ${specimenCalculations.length} valid tests; at least ${MIN_SPECIMENS} are recommended per ISRM SM.`);
+    const msg = `Only ${specimenCalculations.length} valid tests; at least ${MIN_SPECIMENS} are recommended per ISRM SM.`;
+    warnings.push(msg);
+    blocking.push(msg);
   }
   const stats = specimenCalculations.length > 0 ? (() => {
     const isValues = specimenCalculations.map((s) => s.is);
@@ -135,15 +139,19 @@ export const assessConformity = (rows: PointLoadRow[], method: PointLoadMethodIn
     };
   })() : null;
   if (stats && specimenCalculations.length >= 2 && stats.coefficientOfVariation > COV_MAX) {
-    warnings.push(`Coefficient of variation ${stats.coefficientOfVariation.toFixed(1)}% exceeds ${COV_MAX}%; repeat the tests.`);
+    const msg = `Coefficient of variation ${stats.coefficientOfVariation.toFixed(1)}% exceeds ${COV_MAX}%; repeat the tests.`;
+    warnings.push(msg);
+    blocking.push(msg);
   }
   if (method.orientationToBedding === "") {
-    warnings.push("Orientation relative to bedding has not been recorded.");
+    const msg = "Orientation relative to bedding has not been recorded.";
+    warnings.push(msg);
+    blocking.push(msg);
   }
   return {
     stats,
     warnings,
-    conformityValid: warnings.length === 0 && specimenCalculations.length >= MIN_SPECIMENS && method.orientationToBedding !== "",
+    conformityValid: blocking.length === 0 && specimenCalculations.length >= MIN_SPECIMENS && method.orientationToBedding !== "",
     specimenCalculations,
   };
 };

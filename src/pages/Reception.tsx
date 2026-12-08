@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import StatusTabs from "@/components/ui/StatusTabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
+import { deleteRecord, listRecords, listReceptionConsignments, processReceptionToProject } from "@/lib/api";
 import type { ApiProjectRow } from "@/types/api";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Loader2, FlaskConical, ListChecks } from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Search, ArrowRight, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Loader2, FlaskConical, ListChecks, Trash2 } from "lucide-react";
 import {
   RECEPTION_STATUS_LABELS,
   consignmentIsOnHold,
@@ -106,6 +107,18 @@ const ReceptionPage: React.FC = () => {
       toast.error(`Failed to prepare ${TEST_TYPE_LABELS[testType] || testType}: ${error.message || "Unknown error"}`);
     } finally {
       setProcessingTestType(null);
+    }
+  };
+
+  const handleDeleteConsignment = async (consignment: ReceptionConsignmentInput) => {
+    if (!window.confirm(`Delete consignment ${consignment.rcNo}? This cannot be undone.`)) return;
+    try {
+      await deleteRecord("reception_consignments", consignment.id);
+      setConsignments((prev) => prev.filter((c) => c.id !== consignment.id));
+      toast.success(`Consignment ${consignment.rcNo} deleted`);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to delete consignment");
     }
   };
 
@@ -249,6 +262,19 @@ const ReceptionPage: React.FC = () => {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Consignments ({visibleConsignments.length}{showProcessed || statusFilter !== 'all' || searchQuery || materialFilter !== 'all' ? ` of ${consignments.length}` : ""})</h2>
+        <StatusTabs
+          values={["open", "on-hold", "complete", "all"] as const}
+          current={
+            statusFilter === "on-hold" ? "on-hold"
+              : statusFilter === "processed" ? "complete"
+                : statusFilter === "all" ? "all" : "open"
+          }
+          onChange={(value) => setStatusFilter(
+            value === "on-hold" ? "on-hold"
+              : value === "complete" ? "processed"
+                : value === "all" ? "all" : "logged"
+          )}
+        />
         <div className="flex flex-wrap items-center gap-2 ml-auto">
           <Input
             value={searchQuery}
@@ -374,6 +400,16 @@ const ReceptionPage: React.FC = () => {
                   }`}>
                     {RECEPTION_STATUS_LABELS[consignment.status] || 'Unknown'}
                   </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-destructive hover:text-destructive"
+                    title="Delete consignment"
+                    onClick={(e) => { e.stopPropagation(); handleDeleteConsignment(consignment); }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
                   <ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                 </div>
               </CardHeader>

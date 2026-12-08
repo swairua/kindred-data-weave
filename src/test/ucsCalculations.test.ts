@@ -86,4 +86,13 @@ describe("UCS specimen calculations", () => {
     expect(result.warnings.some((w) => w.includes("flatness"))).toBe(true);
     expect(result.conformityValid).toBe(false);
   });
+
+  it("requires method documentation for a conforming test", () => {
+    const rows = [row({ sampleId: "A" }), row({ sampleId: "B" }), row({ sampleId: "C" })];
+    const result = assessConformity(rows, { orientationToBedding: "", stressRate: "", failureMode: "", flatEnds: "pass" });
+    expect(result.warnings.some((w) => w.includes("Orientation"))).toBe(true);
+    expect(result.warnings.some((w) => w.includes("Stress rate"))).toBe(true);
+    expect(result.warnings.some((w) => w.includes("Failure mode"))).toBe(true);
+    expect(result.conformityValid).toBe(false);
+  });
 });

@@ -308,12 +308,12 @@ function drawRecordPage(
     const imgW = 62;
     if (images.logo) {
       try {
-        addFittedImage(doc, extractBase64FromDataUrl(images.logo), "PNG", margin, y, imgW, headerH);
+        addFittedImage(doc, extractBase64FromDataUrl(images.logo), "PNG", margin, y, imgW, headerH, { x: "left", y: "middle" });
       } catch { /* optional */ }
     }
     if (images.contacts) {
       try {
-        addFittedImage(doc, extractBase64FromDataUrl(images.contacts), "PNG", pw - margin - imgW, y, imgW, headerH);
+        addFittedImage(doc, extractBase64FromDataUrl(images.contacts), "PNG", pw - margin - imgW, y, imgW, headerH, { x: "right", y: "middle" });
       } catch { /* optional */ }
     }
     y += headerH + 2;

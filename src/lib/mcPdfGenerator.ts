@@ -473,13 +473,13 @@ const drawTitleBlock = (
   if (images.logo) {
     try {
       const { base64, format } = imageParts(images.logo);
-      addFittedImage(d, base64, format, x, y + 1, imgW, imgH);
+      addFittedImage(d, base64, format, x, y + 1, imgW, imgH, { x: "left", y: "middle" });
     } catch { /* the logo is optional */ }
   }
   if (images.contacts) {
     try {
       const { base64, format } = imageParts(images.contacts);
-      addFittedImage(d, base64, format, x + w - imgW, y + 1, imgW, imgH);
+      addFittedImage(d, base64, format, x + w - imgW, y + 1, imgW, imgH, { x: "right", y: "middle" });
     } catch { /* the contacts block is optional */ }
   }
 

@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
+﻿import { type FormEvent, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { ProjectContext } from "@/context/ProjectContext";
@@ -47,6 +47,7 @@ import { registry } from "@/lib/testRegistry";
 import { isTestEnabled } from "@/lib/testDefinitions";
 import { useNavigationLoading } from "@/context/NavigationLoadingContext";
 import { TestErrorBoundary } from "@/components/ui/TestErrorBoundary";
+import RecordWorkflowBar from "@/components/RecordWorkflowBar";
 import { useCompanyDetails } from "@/hooks/useCompanyDetails";
 
 
@@ -85,6 +86,7 @@ const TestsViewContent = ({
   const queryTestKey = new URLSearchParams(location.search).get("testKey") || "";
   const routeTestKey = queryTestKey || hashTestKey;
   const isReceptionOrigin = new URLSearchParams(location.search).get("fromReception") === "1";
+  const resultIdParam = new URLSearchParams(location.search).get("resultId") || new URLSearchParams(location.hash.split("?")[1] || "").get("resultId");
   if (routeTestKey && !registry.hasTest(routeTestKey)) {
     registerAllTests();
   }
@@ -96,7 +98,7 @@ const TestsViewContent = ({
     || Object.prototype.hasOwnProperty.call(testData.tests, routeTestKey)
   );
 
-  const isFocusedMode = !!routeTestKey && (isTestKey || !/^\d+$/.test(routeTestKey));
+  const isFocusedMode = !isReceptionOrigin && !!routeTestKey && (isTestKey || !/^\d+$/.test(routeTestKey));
 
   console.log(`[Index] ============ ROUTING LOGIC DEBUG ============`);
   console.log(`[Index] location.hash: "${location.hash}"`);
@@ -105,10 +107,11 @@ const TestsViewContent = ({
   console.log(`[Index] routeTestKey: "${routeTestKey}"`);
   console.log(`[Index] isTestKey: ${isTestKey} (testData.tests has ${Object.keys(testData.tests).length} tests)`);
   console.log(`[Index] isFocusedMode: ${isFocusedMode}`);
-  console.log(`[Index] ============ DECISION: ${isFocusedMode ? '🔶 FOCUSED MODE' : '🔲 NORMAL TEST VIEW'} ============`);
+  console.log(`[Index] ============ DECISION: ${isFocusedMode ? 'ðŸ”¶ FOCUSED MODE' : 'ðŸ”² NORMAL TEST VIEW'} ============`);
 
   // Open the selected test route, including reception-origin records.
   useEffect(() => {
+    console.log("[Index] accordion effect", {routeTestKey, isTestKey, isReceptionOrigin});
     if (isTestKey && routeTestKey) {
       setOpenTestKey(routeTestKey);
     } else if (isReceptionOrigin) {
@@ -206,9 +209,15 @@ const TestsViewContent = ({
       );
     }
     return (
-      <TestErrorBoundary testKey={testKey} onError={(err) => toast.error(`Test error: ${err.message}`)}>
-        <TestComponent testKey={testKey} />
-      </TestErrorBoundary>
+      <div className="space-y-3">
+        <RecordWorkflowBar
+          resultId={resultIdParam}
+          currentUserName=""
+        />
+        <TestErrorBoundary testKey={testKey} onError={(err) => toast.error(`Test error: ${err.message}`)}>
+          <TestComponent testKey={testKey} />
+        </TestErrorBoundary>
+      </div>
     );
   }
 
@@ -229,11 +238,13 @@ const TestsView = ({
 }) => {
   const location = useLocation();
   const isReceptionOrigin = new URLSearchParams(location.search).get("fromReception") === "1";
+  const hashTestKey = location.hash.slice(1).split("&", 1)[0];
+  const resultIdParam = new URLSearchParams(location.search).get("resultId") || new URLSearchParams(location.hash.split("?")[1] || "").get("resultId");
 
   return (
     <TestAccordionProvider
       key={isReceptionOrigin ? "reception" : "standard"}
-      initialOpenTestKey={isReceptionOrigin ? null : "proctor"}
+      initialOpenTestKey={isReceptionOrigin ? (hashTestKey || "proctor") : "proctor"}
     >
       <TestsViewContent
         initialTab={initialTab}
@@ -596,7 +607,7 @@ const Index = ({ initialTab }: IndexProps) => {
         // If it's an authentication error, log additional context
         // Note: Don't auto-logout on 401 from project loading - it's a non-critical background task
         if (errorMsg.includes("401") || errorMsg.includes("Unauthorized")) {
-          warn("[Index] ⚠️ Project loading returned 401 - possible session expiration on backend");
+          warn("[Index] âš ï¸ Project loading returned 401 - possible session expiration on backend");
           warn("[Index] Keeping user logged in locally - will retry on next action");
           // Don't auto-logout on background task failures - let the user trigger actions that will refresh the session
         }
@@ -690,7 +701,7 @@ const Index = ({ initialTab }: IndexProps) => {
       "enhancedAtterbergTests",
       "lab_draft:AtterbergProject",
     ].forEach((key) => localStorage.removeItem(key));
-    // ✓ FIXED: Do NOT clear session token when starting a new project
+    // âœ“ FIXED: Do NOT clear session token when starting a new project
     // The user should remain logged in with a fresh project state
 
     // Reset all test data context
@@ -797,8 +808,8 @@ const Index = ({ initialTab }: IndexProps) => {
     [projectName, clientName, today, currentProjectId, projectDate, testData.projectMetadata, projectHistory, isLoadingProjects, handleProjectNameChange, handleClientNameChange, handleMetadataChange, handleLoadProject, handleStartNewProject],
   );
 
-  // Silent splash while session is being restored — avoids the login-form flash
-  // when navigating between protected routes (e.g. wizard → dashboard).
+  // Silent splash while session is being restored â€” avoids the login-form flash
+  // when navigating between protected routes (e.g. wizard â†’ dashboard).
   if (isCheckingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -906,7 +917,7 @@ const Index = ({ initialTab }: IndexProps) => {
             </Card>
 
             <p className="text-center text-xs text-muted-foreground mt-6">
-              {company.name} · {company.industry || "Geotechnical Laboratory System"}
+              {company.name} Â· {company.industry || "Geotechnical Laboratory System"}
             </p>
           </div>
         </div>
@@ -993,3 +1004,6 @@ const Index = ({ initialTab }: IndexProps) => {
 };
 
 export default Index;
+
+
+

@@ -13,6 +13,7 @@ import { useTestReport } from "@/hooks/useTestReport";
 import { loadTestResult, saveTestResult } from "@/lib/testResultPersistence";
 import { useGridArrowNavigation } from "@/hooks/useGridArrowNavigation";
 import {
+  MAX_SPECIMENS,
   MIN_SPECIMENS,
   calculatePointLoadIndex,
   assessConformity,
@@ -59,6 +60,7 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
   const [testedBy, setTestedBy] = useState("");
   const [dateTested, setDateTested] = useState("");
   const projectId = project.currentProjectId ?? null;
+  const hasProjectSelected = !!project.currentProjectId;
   const [recordId, setRecordId] = useState<number | null>(null);
   const [isSaved, setIsSaved] = useState(false);
 
@@ -91,14 +93,17 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
         setIsSaved(true);
         const payload: Partial<SavedPayload> = (result.payload_json as SavedPayload | null) ?? {};
         const normalized = payload.rows ? normalizePayloadRows(payload.rows) : [];
-        if (normalized.length > 0) setRows(normalized);
+        const legacySpecimenType = typeof payload.specimenType === "string" ? payload.specimenType : "";
+        if (normalized.length > 0) {
+          setRows(
+            legacySpecimenType
+              ? normalized.map((row) => ({ ...row, specimenType: row.specimenType || legacySpecimenType }))
+              : normalized,
+          );
+        }
         if (payload.testedBy) setTestedBy(payload.testedBy);
         if (payload.dateTested) setDateTested(payload.dateTested);
         if (payload.orientationToBedding) setOrientationToBedding(payload.orientationToBedding);
-        if (payload.specimenType) {
-          const specimenType = payload.specimenType;
-          setRows((current) => current.map((row) => ({ ...row, specimenType: row.specimenType || specimenType })));
-        }
         if (payload.remarks) setRemarks(payload.remarks);
       })
       .catch((error) => console.error("Failed to load point load result", error));
@@ -131,7 +136,10 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
     assessment.warnings.length > 0 ? "see warnings" : null,
   ].filter((item) => item !== null);
 
-  const buildPDF = (skipDownload: boolean) => generateTestPDF({
+  const buildPDF = (skipDownload: boolean) => {
+    const specimenTypes = Array.from(new Set(rows.map((row) => row.specimenType).filter(Boolean)));
+    const specimenTypeSummary = specimenTypes.length === 0 ? "Not recorded" : (specimenTypes.length === 1 ? specimenTypes[0] : `Mixed (${specimenTypes.join(", ")})`);
+    return generateTestPDF({
     title: "Point Load Test",
     standard: "ISRM SM (2007) / ASTM D5731-14",
     ...project,
@@ -145,7 +153,7 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
       { label: "COV", value: stats ? `${stats.coefficientOfVariation.toFixed(1)}%` : "-" },
       { label: "Specimens", value: `${specimenCalculations.length}` },
       { label: "Orientation to bedding", value: orientationToBedding || "Not recorded" },
-      { label: "Specimen type", value: rows.length > 0 ? rows[0].specimenType : "Not recorded" },
+      { label: "Specimen type", value: specimenTypeSummary },
       { label: "Conformance", value: assessment.conformityValid ? "Conforms (ISRM SM 2007)" : "Non-conforming" },
     ],
     tables: [
@@ -171,6 +179,7 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
     ],
     skipDownload,
   });
+  };
 
   const exportPDF = async () => {
     await buildPDF(false);
@@ -182,6 +191,15 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
 
   return (
     <TestSection title="Point Load Test" testKey={key} onSave={save} onClear={() => { setRows([emptyRow("P1")]); setTestedBy(""); setDateTested(""); setOrientationToBedding(""); setRemarks(""); setRecordId(null); setIsSaved(false); }} onExportPDF={exportPDF} onPrint={printPDF} canExport={canExport} actionsPlacement="footer">
+      {!hasProjectSelected && !hasStartedRow ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <p className="text-sm text-muted-foreground mb-2">No project selected</p>
+            <p className="text-xs text-muted-foreground">Select an existing project or create a new one to begin testing</p>
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* Summary line - key method fields */}
       <div className="summary-above-form mb-4 text-sm font-medium text-foreground flex flex-wrap gap-4">
@@ -232,7 +250,9 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
           </tbody>
         </table>
       </div>
-      <Button variant="outline" size="sm" className="mt-2" onClick={() => setRows([...rows, emptyRow(`P${rows.length + 1}`)])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Specimen</Button>
+      {rows.length < MAX_SPECIMENS && (
+        <Button variant="outline" size="sm" className="mt-2" onClick={() => setRows([...rows, emptyRow(`P${rows.length + 1}`)])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Specimen</Button>
+      )}
 
       {statsText && <p className="mt-2 text-xs text-muted-foreground font-mono">{statsText}</p>}
 
@@ -255,6 +275,8 @@ const PointLoadTest = ({ testKey }: { testKey?: string }) => {
           <Input type="date" value={dateTested} onChange={(e) => setDateTested(e.target.value)} className="h-8" />
         </div>
       </div>
+        </>
+      )}
     </TestSection>
   );
 };

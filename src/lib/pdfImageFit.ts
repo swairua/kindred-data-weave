@@ -3,10 +3,13 @@
  *
  * Reports reserve a fixed header band (e.g. 62 x 20 mm). Stretching whatever
  * aspect ratio was uploaded into that band squashes logos and stamps. The box
- * stays the same size — so every layout/test stays valid — but the image is
- * centred and scaled to its natural proportions inside it.
+ * stays the same size so every layout/test stays valid, but the image is
+ * scaled to its natural proportions inside it.
  */
 import type { jsPDF } from "jspdf";
+
+type ImageAlignX = "left" | "center" | "right";
+type ImageAlignY = "top" | "middle" | "bottom";
 
 export const addFittedImage = (
   doc: jsPDF,
@@ -16,6 +19,7 @@ export const addFittedImage = (
   y: number,
   boxW: number,
   boxH: number,
+  align: { x?: ImageAlignX; y?: ImageAlignY } = {},
 ): boolean => {
   try {
     const props = doc.getImageProperties(dataUrl);
@@ -23,7 +27,11 @@ export const addFittedImage = (
     const scale = Math.min(boxW / props.width, boxH / props.height);
     const width = props.width * scale;
     const height = props.height * scale;
-    doc.addImage(dataUrl, format, x + (boxW - width) / 2, y + (boxH - height) / 2, width, height, undefined, "FAST");
+    const alignX = align.x ?? "center";
+    const alignY = align.y ?? "middle";
+    const dx = alignX === "left" ? 0 : alignX === "right" ? boxW - width : (boxW - width) / 2;
+    const dy = alignY === "top" ? 0 : alignY === "bottom" ? boxH - height : (boxH - height) / 2;
+    doc.addImage(dataUrl, format, x + dx, y + dy, width, height, undefined, "FAST");
     return true;
   } catch {
     // A corrupt/unsupported image must never stop a report.

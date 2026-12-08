@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+﻿import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
@@ -25,6 +25,7 @@ const Storage = lazy(() => import("./pages/Storage.tsx"));
 const StorageDetail = lazy(() => import("./pages/StorageDetail.tsx"));
 const Equipment = lazy(() => import("./pages/Equipment.tsx"));
 const EquipmentDetail = lazy(() => import("./pages/EquipmentDetail.tsx"));
+const Quotations = lazy(() => import("./pages/Quotations.tsx"));
 const Profile = lazy(() => import("./pages/Profile.tsx"));
 
 const queryClient = new QueryClient();
@@ -40,7 +41,7 @@ const App = () => {
                 <NavigationLoadingProvider>
                   <Toaster />
                   <Sonner />
-                  <Suspense fallback={<div className="min-h-svh flex items-center justify-center bg-background" role="status"><p className="text-sm text-muted-foreground">Loading application…</p></div>}>
+                  <Suspense fallback={<div className="min-h-svh flex items-center justify-center bg-background" role="status"><p className="text-sm text-muted-foreground">Loading applicationâ€¦</p></div>}>
                   <Routes>
                     <Route path="/login" element={<Login />} />
                     <Route element={<SessionGuard />}>
@@ -57,6 +58,7 @@ const App = () => {
                         <Route path="/storage/:id" element={<StorageDetail />} />
                         <Route path="/equipment" element={<Equipment />} />
                         <Route path="/equipment/:id" element={<EquipmentDetail />} />
+            <Route path="/quotations" element={<Quotations />} />
                         <Route path="/tests" element={<Index initialTab="soil" />} />
                         <Route path="/tests/:projectId" element={<Index initialTab="soil" />} />
                         <Route path="/reports" element={<Index />} />
@@ -82,3 +84,5 @@ const App = () => {
 };
 
 export default App;
+
+

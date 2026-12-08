@@ -96,7 +96,9 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
   const conformingRows = useMemo(() => rowStates.filter((state) => state?.conformity.valid).length, [rowStates]);
   const startedRows = useMemo(() => rowStates.filter((state) => state !== null).length, [rowStates]);
   const rowsPlanned = rows.length;
-  const documentationComplete = orientation !== "" && surfaceCondition !== "" && anvilCalibration.trim() !== "";
+  const anvilCalibrationValue = Number(anvilCalibration);
+  const anvilCalibrationInvalid = anvilCalibration.trim() !== "" && (!Number.isFinite(anvilCalibrationValue) || anvilCalibrationValue <= 0);
+  const documentationComplete = orientation !== "" && surfaceCondition !== "" && anvilCalibration.trim() !== "" && !anvilCalibrationInvalid;
   const hasStartedRow = rows.some((row) => row.readings.some((value) => value.trim() !== "") || row.location.trim() !== "");
   const allConforming = rowsPlanned > 0 && conformingRows === rowsPlanned;
   const status: "not-started" | "in-progress" | "completed" = !hasStartedRow ? "not-started" : (allConforming && documentationComplete ? "completed" : "in-progress");
@@ -323,6 +325,7 @@ const SchmidtHammerTest = ({ testKey = "schmidt" }: { testKey?: string }) => {
               placeholder="e.g. 58 (hammer against anvil)"
               className="h-9"
             />
+            {anvilCalibrationInvalid && <p className="text-[11px] text-amber-700">Enter a positive numeric anvil calibration value.</p>}
           </div>
           {!isRock && (
             <div className="space-y-1.5">

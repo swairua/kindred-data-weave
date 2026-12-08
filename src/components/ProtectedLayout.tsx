@@ -1,6 +1,7 @@
-import { Outlet, useLocation } from "react-router-dom";
+﻿import { Outlet, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import Navigation, { type NavigationView } from "@/components/Navigation";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSession } from "@/context/SessionContext";
 
@@ -8,6 +9,7 @@ const viewForPath = (pathname: string, hash: string): NavigationView => {
   if (pathname.startsWith("/reception")) return "reception";
   if (pathname.startsWith("/storage")) return "storage";
   if (pathname.startsWith("/equipment")) return "equipment";
+  if (pathname.startsWith("/quotations")) return "quotations";
   if (pathname.startsWith("/projects")) return "projects";
   if (pathname.startsWith("/results")) return "results";
   if (pathname.startsWith("/users")) return "users";
@@ -39,12 +41,14 @@ const ProtectedLayout = () => {
         userEmail={user.email}
       />
       <SidebarInset>
-        <div key={pathname} className="animate-page-in">
+        <div key={pathname} className="animate-page-in pb-14 md:pb-0">
           <Outlet />
         </div>
       </SidebarInset>
+      <MobileBottomNav currentView={viewForPath(pathname, hash)} />
     </SidebarProvider>
   );
 };
 
 export default ProtectedLayout;
+

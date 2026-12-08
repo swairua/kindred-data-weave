@@ -6,9 +6,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import PageHeader from "@/components/ui/PageHeader";
+import StatCard from "@/components/ui/StatCard";
+import StatusTabs from "@/components/ui/StatusTabs";
 import { Layers, Loader2, ChevronLeft, ChevronRight, Search, Download, Trash2 } from "lucide-react";
 import { useTestData, type AtterbergRecord, type TestDefinition } from "@/context/TestDataContext";
+import { normaliseWorkflowStage, workflowStageLabel } from "@/lib/testWorkflow";
 import { createRecord, deleteRecord, listAllRecords, restoreRecord } from "@/lib/api";
 import { collectSamples, readSampleRecords, recordField, selectSampleRows } from "@/lib/testResultSamples";
 import { isTestEnabled } from "@/lib/testDefinitions";
@@ -60,6 +63,17 @@ const formatTestType = (testKey: string): string => {
     dcp: "DCP Test",
   };
   return testTypeMap[testKey] || testKey.charAt(0).toUpperCase() + testKey.slice(1);
+};
+
+const workflowStatusOf = (row: { status?: string; payload_json?: unknown }): string => {
+  const payload = row.payload_json && typeof row.payload_json === "object" && !Array.isArray(row.payload_json)
+    ? row.payload_json as Record<string, unknown>
+    : {};
+  const staged = payload.workflowStage ?? payload.workflow_stage;
+  if (staged !== undefined && staged !== null && staged !== "") {
+    return workflowStageLabel(normaliseWorkflowStage(staged));
+  }
+  return row.status || "-";
 };
 
 const statusBadgeClass = (status: string) => {
@@ -155,7 +169,7 @@ const TestResults = () => {
         date_created: dateCreated,
         created_by: testedBy,
         material_type: result.category || "Soil",
-        status: result.status || "-",
+        status: workflowStatusOf(result as unknown as { status?: string; payload_json?: unknown }),
         sort_stamp: Date.parse(dateCreated) || 0,
       };
     });
@@ -180,7 +194,7 @@ const TestResults = () => {
         date_created: dateCreated,
         created_by: createdBy,
         material_type: result.category || "Soil",
-        status: result.status || "-",
+        status: workflowStatusOf(result as unknown as { status?: string; payload_json?: unknown }),
         sort_stamp: Date.parse(dateCreated) || 0,
       };
     });
@@ -210,7 +224,7 @@ const TestResults = () => {
           date_created: dateCreated,
           created_by: createdBy,
           material_type: row.category || "Concrete",
-          status: row.status || "-",
+          status: workflowStatusOf(row as unknown as { status?: string; payload_json?: unknown }),
           sort_stamp: Date.parse(dateCreated) || 0,
         };
       });
@@ -369,25 +383,15 @@ const TestResults = () => {
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-10">
-        <div className="flex items-center justify-between h-11 px-3 sm:px-4 gap-2">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger />
-            <div>
-              <h1 className="text-sm font-semibold leading-4">Test Results</h1>
-              <p className="text-[10px] leading-3 text-muted-foreground">All recorded test records and samples</p>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader title="Test Results" subtitle="All recorded test records and samples" />
 
       <main className="flex-1 overflow-auto">
         <div className="p-3 sm:p-4 space-y-3">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total records</p><p className="text-2xl font-bold">{stats.total}</p></CardContent></Card>
-            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Soil records</p><p className="text-2xl font-bold text-emerald-700">{stats.soil}</p></CardContent></Card>
-            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Concrete records</p><p className="text-2xl font-bold text-blue-700">{stats.concrete}</p></CardContent></Card>
-            <Card className="border shadow-none"><CardContent className="p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Updated this week</p><p className="text-2xl font-bold">{stats.updatedThisWeek}</p></CardContent></Card>
+            <StatCard label="Total records" value={stats.total} />
+            <StatCard label="Soil records" value={stats.soil} tone="success" />
+            <StatCard label="Concrete records" value={stats.concrete} tone="info" />
+            <StatCard label="Updated this week" value={stats.updatedThisWeek} />
           </div>
 
           <Card className="rounded-md border border-border shadow-none">
@@ -408,6 +412,12 @@ const TestResults = () => {
                     <Button onClick={loadTestResults} variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs"><Loader2 className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />Refresh</Button>
                   </div>
                 </div>
+
+                <StatusTabs
+                  values={["all", "Received", "Tested", "Checked", "Approved", "completed"] as const}
+                  current={statusFilter === "all" ? "all" as const : statusFilter as "Received" | "Tested" | "Checked" | "Approved" | "completed"}
+                  onChange={(value) => setStatusFilter(value)}
+                />
 
                 <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-6">
                   <div className="xl:col-span-2 space-y-1">

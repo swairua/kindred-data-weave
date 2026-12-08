@@ -81,10 +81,10 @@ describe("Point load calculations", () => {
     expect(is50).not.toBeCloseTo(is * (54 / 50) ** 2, 2);
   });
 
-  it("warns on De outside the preferred range", () => {
+  it("warns on De outside the preferred range but does not block conformance by itself", () => {
     const rows = Array.from({ length: MIN_SPECIMENS }, () => row({ de: "15" }));
     const result = assessConformity(rows, { orientationToBedding: "parallel" });
     expect(result.warnings.some((w) => w.includes("15"))).toBe(true);
-    expect(result.conformityValid).toBe(false);
+    expect(result.conformityValid).toBe(true);
   });
 });

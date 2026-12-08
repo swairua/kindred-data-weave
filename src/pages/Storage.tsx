@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Package, Thermometer, Flame, Trash2, Plus, RefreshCw, AlertTriangle } from "lucide-react";
-import { createRecord, listRecords } from "@/lib/api";
+import { createRecord, deleteRecord, listRecords } from "@/lib/api";
 import { toast } from "sonner";
 
 interface StorageLocation {
@@ -127,6 +127,18 @@ const Storage = () => {
       toast.success("Storage refreshed");
     } catch (error) {
       toast.error("Failed to refresh storage");
+    }
+  };
+
+  const handleDelete = async (loc: StorageLocation) => {
+    if (!window.confirm(`Delete storage location "${loc.location_name}"? This cannot be undone.`)) return;
+    try {
+      await deleteRecord("storage_locations", loc.id);
+      setLocations((prev) => prev.filter((x) => x.id !== loc.id));
+      toast.success("Storage location deleted");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to delete storage location");
     }
   };
 
@@ -333,6 +345,15 @@ const Storage = () => {
                                       onClick={() => navigate(`/storage/${loc.id}`)}
                                     >
                                       Open →
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 px-2 text-destructive hover:text-destructive"
+                                      onClick={() => handleDelete(loc)}
+                                      title="Delete location"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
                                   </div>
                                 </TableCell>

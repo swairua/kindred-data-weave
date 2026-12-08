@@ -864,11 +864,19 @@ const Settings = ({ initialTab = "company" }: { initialTab?: string }) => {
                     <Textarea name="notification_emails" value={String(automationFormData.notification_emails || "")} onChange={handleNestedChange(setAutomationFormData)} />
                   </div>
                   <div className="space-y-2">
-                    <Label>Data Retention (days)</Label>
+                    <Label>Keep samples for (days)</Label>
                     <Input name="data_retention_days" type="number" value={String(automationFormData.data_retention_days || "")} onChange={handleNestedChange(setAutomationFormData)} />
                   </div>
+                  <div className="space-y-2">
+                    <Label>Target turnaround per test (days)</Label>
+                    <Input name="target_turnaround_days" type="number" value={String(automationFormData.target_turnaround_days || "")} onChange={handleNestedChange(setAutomationFormData)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Cube test ages (days, comma separated)</Label>
+                    <Input name="cube_test_ages" value={String(automationFormData.cube_test_ages || "")} onChange={handleNestedChange(setAutomationFormData)} placeholder="7, 28" />
+                  </div>
                   <div className="flex justify-end">
-                    <Button onClick={() => handleSaveSetting("automation_settings", automation?.id, automationFormData, setAutomation, "Automation settings updated: auto-save interval, auto-export reports, scheduled report time, email notifications, data retention")} disabled={isSaving}>
+                    <Button onClick={() => handleSaveSetting("automation_settings", automation?.id, automationFormData, setAutomation, "Automation settings updated: auto-save interval, notifications, sample retention, turnaround and cube ages")} disabled={isSaving}>
                       {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Save Automation
                     </Button>
                   </div>

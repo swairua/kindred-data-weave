@@ -86,13 +86,13 @@ function addProfessionalHeader(doc: jsPDF, data: PDFData, images: AdminImages, c
     if (images.logo) {
       try {
         const { base64, format } = imageParts(images.logo);
-        addFittedImage(doc, base64, format, PAGE_MARGIN, y, imgW, headerH);
+        addFittedImage(doc, base64, format, PAGE_MARGIN, y, imgW, headerH, { x: "left", y: "middle" });
       } catch { /* logo is optional */ }
     }
     if (images.contacts) {
       try {
         const { base64, format } = imageParts(images.contacts);
-        addFittedImage(doc, base64, format, pageWidth - PAGE_MARGIN - imgW, y, imgW, headerH);
+        addFittedImage(doc, base64, format, pageWidth - PAGE_MARGIN - imgW, y, imgW, headerH, { x: "right", y: "middle" });
       } catch { /* contacts artwork is optional */ }
     }
     y += headerH + 2;

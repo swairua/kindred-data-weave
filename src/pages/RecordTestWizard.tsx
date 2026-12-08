@@ -270,7 +270,7 @@ const RecordTestWizard = () => {
     return defaults;
   });
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [isIdCardOpen, setIsIdCardOpen] = useState(false);
   const [isIdCardOpenSample, setIsIdCardOpenSample] = useState(false);
   const [receptionHandoff, setReceptionHandoff] = useState<Record<string, any> | null>(null);
@@ -352,7 +352,10 @@ const RecordTestWizard = () => {
     }
   }, [step]);
 
-  // Preload project from URL parameter when component mounts
+  // Preload project from URL parameter when component mounts.
+  // depend on the updateProjectMetadata function only: the context value changes identity
+  // on every render in some consumers, which would re-run this effect forever.
+  const updateProjectMetadata = testData.updateProjectMetadata;
   useEffect(() => {
     if (!projectIdFromParam) return;
     let active = true;
@@ -380,7 +383,7 @@ const RecordTestWizard = () => {
         }));
 
         // Update context with complete metadata
-        testData.updateProjectMetadata({
+        updateProjectMetadata({
           projectName: fullProject.name,
           clientName: fullProject.client_name || "",
           projectDate: fullProject.project_date || "",
@@ -395,7 +398,7 @@ const RecordTestWizard = () => {
           customFields: Array.isArray(fullProject.custom_fields) ? fullProject.custom_fields : [],
         });
 
-        console.log(`[RecordTestWizard] ✓ Project preloaded from URL param`);
+        console.log(`[RecordTestWizard] Project preloaded from URL param`);
       } catch (error) {
         if (!active) return;
         const errorMsg = error instanceof Error ? error.message : String(error);
@@ -405,7 +408,7 @@ const RecordTestWizard = () => {
     };
     preloadProjectFromParam();
     return () => { active = false; };
-  }, [projectIdFromParam, testData]);
+  }, [projectIdFromParam, updateProjectMetadata]);
 
   // Load compressive tests when selecting compressive strength test
   useEffect(() => {
