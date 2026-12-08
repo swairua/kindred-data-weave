@@ -34,10 +34,10 @@ interface TestOption {
   isAllowed: boolean;
 }
 
-const MATERIAL_PRESENTATION: Record<Material, { label: string; Icon: LucideIcon }> = {
-  soil: { label: "Soil", Icon: Square },
-  concrete: { label: "Concrete", Icon: Building2 },
-  rock: { label: "Rock", Icon: Mountain },
+const MATERIAL_PRESENTATION: Record<Material, { label: string; Icon: LucideIcon; image?: string }> = {
+  soil: { label: "Soil", Icon: Square, image: "/images/materials/soil.svg" },
+  concrete: { label: "Concrete", Icon: Building2, image: "/images/materials/concrete.svg" },
+  rock: { label: "Rock", Icon: Mountain, image: "/images/materials/rock.svg" },
   special: { label: "Special", Icon: FlaskConical },
 };
 
@@ -1262,10 +1262,10 @@ const RecordTestWizard = () => {
           <div className="w-full md:max-w-6xl md:mx-auto md:px-4">
             <div className="px-4 md:px-0">
               {steps[step]?.id === "material" && (
-                <section className="mx-auto max-w-md space-y-4 animate-fade-in">
+                <section className="mx-auto max-w-3xl space-y-5 animate-fade-in">
                   <div className="text-center">
-                    <h2 className="text-lg font-semibold tracking-tight">What are you testing today?</h2>
-                    <p className="mt-1 text-xs text-muted-foreground">Choose a material to see its available tests.</p>
+                    <h2 className="text-xl font-semibold tracking-tight">What are you testing today?</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Choose a material to see its available tests.</p>
                   </div>
                   <div className="space-y-2">
                     {testData.testDefinitionsLoading ? (
@@ -1286,39 +1286,59 @@ const RecordTestWizard = () => {
                       </div>
                     ) : materialOptions.length === 0 ? (
                       <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">No enabled tests are currently available.</div>
-                    ) : materialOptions.map((mat) => {
-                      const selected = state.material === mat.id;
-                      const MaterialIcon = mat.Icon;
-                      return (
-                        <button
-                          key={mat.id}
-                          type="button"
-                          onClick={() => {
-                            setState((prev) => ({
-                              ...prev,
-                              material: mat.id,
-                              testKey: null,
-                              projectId: null,
-                              templateProjectId: null,
-                            }));
-                            setSelectedExistingTestId(null);
-                            setShowTestDetails(false);
-                            setTimeout(() => setStep(1), 0);
-                          }}
-                          className={cn(
-                            "flex min-h-14 w-full items-center gap-3 rounded-lg border bg-card px-4 py-2.5 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            selected ? "border-primary ring-1 ring-primary/20" : "border-border",
-                          )}
-                        >
-                          <MaterialIcon className="h-5 w-5 shrink-0 text-foreground" strokeWidth={1.8} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium leading-5 text-foreground">{mat.label}</span>
-                            <span className="line-clamp-2 block text-xs leading-4 text-muted-foreground" title={mat.summary}>{mat.summary}</span>
-                          </span>
-                          <ArrowRight className={cn("h-4 w-4 shrink-0 transition-colors", selected ? "text-primary" : "text-muted-foreground")} />
-                        </button>
-                      );
-                    })}
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {materialOptions.map((mat) => {
+                          const selected = state.material === mat.id;
+                          const MaterialIcon = mat.Icon;
+                          return (
+                            <button
+                              key={mat.id}
+                              type="button"
+                              onClick={() => {
+                                setState((prev) => ({
+                                  ...prev,
+                                  material: mat.id,
+                                  testKey: null,
+                                  projectId: null,
+                                  templateProjectId: null,
+                                }));
+                                setSelectedExistingTestId(null);
+                                setShowTestDetails(false);
+                                setTimeout(() => setStep(1), 0);
+                              }}
+                              className={cn(
+                                "group overflow-hidden rounded-xl border bg-card text-left transition-all hover:border-primary/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                selected ? "border-primary ring-2 ring-primary/20" : "border-border",
+                              )}
+                            >
+                              <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+                                {mat.image ? (
+                                  <img
+                                    src={mat.image}
+                                    alt={`${mat.label} testing`}
+                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center bg-muted">
+                                    <MaterialIcon className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex items-start gap-3 px-4 py-3">
+                                <MaterialIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold leading-5 text-foreground">{mat.label}</span>
+                                  <span className="mt-0.5 line-clamp-2 block text-xs leading-4 text-muted-foreground" title={mat.summary}>{mat.summary}</span>
+                                </span>
+                                <ArrowRight className={cn("mt-0.5 h-4 w-4 shrink-0 transition-colors", selected ? "text-primary" : "text-muted-foreground")} />
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </section>
               )}

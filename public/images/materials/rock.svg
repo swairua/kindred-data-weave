@@ -1,0 +1,22 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#57534e"/><stop offset="100%" stop-color="#292524"/></linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  <g fill="#a8a29e" opacity=".7">
+    <polygon points="140,360 260,180 360,300 280,390"/>
+    <polygon points="320,380 430,160 560,260 500,400"/>
+    <polygon points="520,370 620,200 740,320 660,410"/>
+    <polygon points="220,390 340,280 420,390"/>
+  </g>
+  <g fill="#d6d3d1" opacity=".18">
+    <polygon points="260,180 320,250 220,280"/>
+    <polygon points="430,160 500,230 390,260"/>
+    <polygon points="620,200 700,280 580,280"/>
+  </g>
+  <g stroke="#78716c" stroke-width="2" fill="none" opacity=".5">
+    <path d="M360 300 L430 260 L390 360"/><path d="M560 260 L580 320 L500 340"/>
+  </g>
+  <text x="48" y="430" font-family="Arial, sans-serif" font-size="52" font-weight="700" fill="#fafaf9">Rock</text>
+  <text x="48" y="468" font-family="Arial, sans-serif" font-size="22" fill="#d6d3d1">Strength &amp; classification tests</text>
+</svg>

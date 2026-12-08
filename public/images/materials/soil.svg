@@ -1,0 +1,19 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a16207"/><stop offset="100%" stop-color="#713f12"/></linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  <circle cx="120" cy="120" r="90" fill="#d6a35a" opacity=".35"/>
+  <circle cx="680" cy="380" r="140" fill="#fde68a" opacity=".18"/>
+  <g fill="#f5deb3" opacity=".9">
+    <ellipse cx="180" cy="320" rx="70" ry="38"/><ellipse cx="320" cy="360" rx="55" ry="30"/><ellipse cx="430" cy="300" rx="80" ry="42"/>
+    <ellipse cx="580" cy="350" rx="62" ry="34"/><ellipse cx="650" cy="270" rx="48" ry="28"/><ellipse cx="260" cy="250" rx="45" ry="26"/>
+    <ellipse cx="520" cy="240" rx="38" ry="22"/><ellipse cx="380" cy="210" rx="52" ry="28"/><ellipse cx="700" cy="200" rx="44" ry="24"/>
+  </g>
+  <g fill="#92400e" opacity=".35">
+    <ellipse cx="180" cy="330" rx="70" ry="14"/><ellipse cx="320" cy="368" rx="55" ry="11"/><ellipse cx="430" cy="310" rx="80" ry="15"/>
+    <ellipse cx="580" cy="358" rx="62" ry="12"/><ellipse cx="650" cy="278" rx="48" ry="10"/>
+  </g>
+  <text x="48" y="430" font-family="Arial, sans-serif" font-size="52" font-weight="700" fill="#fff7ed">Soil</text>
+  <text x="48" y="468" font-family="Arial, sans-serif" font-size="22" fill="#fde68a">Field &amp; laboratory testing</text>
+</svg>
