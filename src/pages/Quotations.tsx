@@ -466,6 +466,7 @@ const Quotations = () => {
     setViewingInvoiceId(null);
     setInvoiceDraft(invoice);
     setNewInvoiceOpen(false);
+    setTab("invoices");
   };
 
   const patchInvoice = (patch: Partial<Invoice>) =>
@@ -981,9 +982,9 @@ const Quotations = () => {
               </Button>
             )}
             {quotation.status === "accepted" && (
-              <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Ready to invoice
-              </Badge>
+              <Button variant="outline" onClick={() => { setPickQuotationId(quotation.id); setPickStage("0"); setNewInvoiceOpen(true); }}>
+                <Receipt className="mr-1 h-4 w-4" /> Create invoice
+              </Button>
             )}
             <Button variant="outline" onClick={() => duplicateQuotation(quotation)}><Copy className="mr-1 h-4 w-4" /> Duplicate</Button>
             <Button onClick={() => void downloadQuotation(quotation)}><Download className="mr-1 h-4 w-4" /> Download PDF</Button>
