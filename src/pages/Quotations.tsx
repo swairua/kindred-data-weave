@@ -1071,7 +1071,7 @@ const Quotations = () => {
               <button
                 key={quotation.id}
                 type="button"
-                onClick={() => setViewingId(quotation.id)}
+                onClick={() => { setEditingId(null); setDraft(null); setViewingId(quotation.id); }}
                 className="flex w-full flex-wrap items-center gap-3 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted/50"
               >
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -1323,7 +1323,7 @@ const Quotations = () => {
               </TableHeader>
               <TableBody>
                 {store.invoices.map((invoice) => (
-                  <TableRow key={invoice.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setViewingInvoiceId(invoice.id)}>
+                  <TableRow key={invoice.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setEditingInvoiceId(null); setInvoiceDraft(null); setViewingInvoiceId(invoice.id); }}>
                     <TableCell className="font-medium">{invoice.ref}</TableCell>
                     <TableCell>{invoice.invoiceTo}</TableCell>
                     <TableCell>{invoice.invoiceDate}</TableCell>
