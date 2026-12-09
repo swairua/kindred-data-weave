@@ -1,11 +1,12 @@
 import { createContext, useContext, ReactNode, useState } from "react";
 
 interface TestAccordionContextType {
-  openTestKey: string | null;
+  /** undefined only from the no-provider fallback: every section is open. */
+  openTestKey: string | null | undefined;
   setOpenTestKey: (key: string | null) => void;
 }
 
-const TestAccordionContext = createContext<TestAccordionContextType | undefined>(undefined);
+export const TestAccordionContext = createContext<TestAccordionContextType | undefined>(undefined);
 
 export const TestAccordionProvider = ({
   children,
@@ -23,10 +24,8 @@ export const TestAccordionProvider = ({
   );
 };
 
-export const useTestAccordion = () => {
-  const context = useContext(TestAccordionContext);
-  if (!context) {
-    throw new Error("useTestAccordion must be used within TestAccordionProvider");
-  }
-  return context;
-};
+// Never throws: without a provider, openTestKey is undefined so standalone
+// renders (tests, embedded views) treat every section as open. Test files that
+// mock this module and only stub `useTestAccordion` are unaffected.
+export const useTestAccordion = (): TestAccordionContextType =>
+  useContext(TestAccordionContext) ?? { openTestKey: undefined, setOpenTestKey: () => {} };

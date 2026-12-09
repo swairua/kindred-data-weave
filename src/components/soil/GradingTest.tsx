@@ -868,7 +868,6 @@ const GradingTest = ({ testKey }: GradingTestProps) => {
           ["Sample ID", record.label],
           ["Depth From", record.sampleDepthFrom && `${record.sampleDepthFrom} m`],
           ["Depth To", record.sampleDepthTo && `${record.sampleDepthTo} m`],
-          ["Submitted By", record.sampledSubmittedBy],
           ["Tested By", record.testedBy],
           ["Date Tested", record.dateTested],
         ].filter(([, value]) => value).map(([label, value]) => (

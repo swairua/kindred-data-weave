@@ -21,6 +21,7 @@ import {
   getPrimaryTestTypeFromConsignment,
   getTestTypesFromConsignment,
   isReceptionFullyProcessed,
+  isSampleOnHold,
   intakeTestWarning,
   pendingReceptionPairs,
   receptionSummary,
@@ -53,7 +54,7 @@ const ReceptionPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "logged" | "on-hold" | "draft" | "processed">("all");
+  const [statusFilter, setStatusFilter] = useState<"open" | "all" | "logged" | "on-hold" | "draft" | "processed">("open");
   const [materialFilter, setMaterialFilter] = useState<"all" | "soil" | "concrete" | "other">("all");
 
   useEffect(() => {
@@ -127,6 +128,7 @@ const ReceptionPage: React.FC = () => {
     const allSamples = consignments.flatMap((c) => c.samples || []);
     return receptionSummary(allSamples);
   }, [consignments]);
+
   const dueTodayJobs = useMemo(() => {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -150,12 +152,19 @@ const ReceptionPage: React.FC = () => {
   );
   const visibleConsignments = sortedConsignments.filter((consignment) => {
     const isProcessed = consignment.status === "processed" || isReceptionFullyProcessed(consignment);
-    const matchesProcessed = statusFilter === "all" ? (showProcessed || !isProcessed) : (statusFilter === "processed" ? isProcessed : (!isProcessed && consignment.status === statusFilter));
+    const matchesProcessed =
+      statusFilter === "all" ? (showProcessed || !isProcessed)
+      : statusFilter === "open" ? ((showProcessed || !isProcessed) && consignment.status !== "draft")
+      : statusFilter === "processed" ? isProcessed
+      : (!isProcessed && consignment.status === statusFilter);
     if (!matchesProcessed) return false;
 
     const q = searchQuery.trim().toLowerCase();
     if (q) {
-      const hay = [consignment.rcNo, consignment.client, consignment.project, consignment.jobNo, consignment.clientRef].join(" ").toLowerCase();
+      const hay = [
+        consignment.rcNo, consignment.client, consignment.project, consignment.jobNo, consignment.clientRef,
+        ...(consignment.samples || []).flatMap((s) => [s.labId, s.clientMark]),
+      ].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
     }
 
@@ -172,6 +181,16 @@ const ReceptionPage: React.FC = () => {
   const pageCount = Math.ceil(visibleConsignments.length / pageSize);
   const pageStart = (currentPage - 1) * pageSize;
   const pagedConsignments = visibleConsignments.slice(pageStart, pageStart + pageSize);
+  // The on-hold rail follows the active filters so a filtered-out consignment
+  // disappears from it too.
+  const heldSamples = useMemo(
+    () => visibleConsignments.flatMap((c) =>
+      (c.samples || [])
+        .filter((s) => isSampleOnHold(s.condition))
+        .map((s) => ({ ...s, rcNo: c.rcNo })),
+    ),
+    [visibleConsignments],
+  );
 
   if (loading) {
     return <div className="p-8 text-center">Loading reception data...</div>;
@@ -249,7 +268,27 @@ const ReceptionPage: React.FC = () => {
           </div>
         </CardContent>
       </Card>
-       
+
+      {heldSamples.length > 0 && (
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50/60 p-4" data-testid="on-hold-rail">
+          <div className="mb-2 flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-red-600" />
+            <h2 className="text-sm font-semibold text-red-700">On-hold samples ({heldSamples.length})</h2>
+          </div>
+          <ul className="flex flex-wrap gap-2 text-xs">
+            {heldSamples.map((sample) => (
+              <li key={`${sample.rcNo}-${sample.labId}`} className="rounded-md border border-red-200 bg-white px-2 py-1">
+                <span className="font-medium">{sample.labId}</span>
+                <span className="text-muted-foreground">
+                  {" "}· {sample.rcNo} · {sample.condition}
+                  {sample.onHoldReason ? ` — ${sample.onHoldReason}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="mb-6 p-4 border-l-4 border-yellow-500 bg-yellow-50 text-yellow-800">
         <div className="flex items-center">
           <AlertTriangle className="w-5 h-5 mr-3 flex-shrink-0" />
@@ -263,24 +302,33 @@ const ReceptionPage: React.FC = () => {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Consignments ({visibleConsignments.length}{showProcessed || statusFilter !== 'all' || searchQuery || materialFilter !== 'all' ? ` of ${consignments.length}` : ""})</h2>
         <StatusTabs
-          values={["open", "on-hold", "complete", "all"] as const}
+          values={["open", "draft", "on-hold", "complete", "all"] as const}
           current={
-            statusFilter === "on-hold" ? "on-hold"
-              : statusFilter === "processed" ? "complete"
-                : statusFilter === "all" ? "all" : "open"
+            statusFilter === "draft" ? "draft"
+              : statusFilter === "on-hold" ? "on-hold"
+                : statusFilter === "processed" ? "complete"
+                  : statusFilter === "all" ? "all" : "open"
+          }
+          labelOf={(value) =>
+            value === "open" ? "Open"
+              : value === "draft" ? "To log"
+                : value === "on-hold" ? "On hold"
+                  : value === "complete" ? "Complete"
+                    : "All"
           }
           onChange={(value) => setStatusFilter(
-            value === "on-hold" ? "on-hold"
-              : value === "complete" ? "processed"
-                : value === "all" ? "all" : "logged"
+            value === "draft" ? "draft"
+              : value === "on-hold" ? "on-hold"
+                : value === "complete" ? "processed"
+                  : value === "all" ? "all" : "open"
           )}
         />
         <div className="flex flex-wrap items-center gap-2 ml-auto">
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search RC, client, project..."
-            className="h-9 w-[220px]"
+            placeholder="Scan label or search RC, client, project..."
+            className="h-9 w-[260px]"
           />
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
             <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Status" /></SelectTrigger>

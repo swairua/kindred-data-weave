@@ -32,6 +32,14 @@ vi.mock("@/context/ProjectContext", () => ({
   useProject: () => ({ projectName: "", clientName: "", date: "2026-06-12", currentProjectId: 10 }),
 }));
 
+vi.mock("@/context/SessionContext", () => ({
+  useSession: () => ({
+    user: { id: 1, name: "Lab Admin", email: "admin@example.com" },
+    logout: vi.fn(),
+    refreshUser: vi.fn(),
+  }),
+}));
+
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));

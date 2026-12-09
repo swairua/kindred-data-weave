@@ -266,7 +266,8 @@ describe("GradingTest selected record", () => {
     expect(screen.getByText("Passing (%)")).toBeInTheDocument();
     expect(screen.getByText("Particle size (mm)")).toBeInTheDocument();
     expect(screen.getByText("PARTICLE SIZE DISTRIBUTION GRAPH")).toBeInTheDocument();
-    expect(screen.getByText("Lab technician")).toBeInTheDocument();
+    // testedBy appears both in the printable sheet table and the TESTED BY card.
+    expect(screen.getAllByText("Lab technician").length).toBeGreaterThan(0);
     expect(screen.queryByText("Sample submitter")).not.toBeInTheDocument();
     expect(screen.getByText("2026-06-18")).toBeInTheDocument();
     expect(screen.getByText("Scroll →")).toBeInTheDocument();

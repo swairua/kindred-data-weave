@@ -227,7 +227,9 @@ const Projects = () => {
   };
 
   const handleOpenProject = (projectId: number) => {
-    navigate(`/projects/${projectId}`);
+    // Opening a grading project resumes its latest resumable grading result
+    // (or starts a new record); other projects open their overview page.
+    handleResumeLatestTest(projectId);
   };
 
   const handleResumeLatestTest = (projectId: number) => {

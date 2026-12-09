@@ -3,17 +3,17 @@ interface StatusTabsProps<T extends string> {
   current: T;
   onChange: (value: T) => void;
   countOf?: (value: T) => number;
+  labelOf?: (value: T) => string;
 }
 
 /** Simple pill tabs for status filters (e.g. workflow stages). */
-const StatusTabs = <T extends string>({ values, current, onChange, countOf }: StatusTabsProps<T>) => (
-  <div className="flex flex-wrap gap-1.5" role="tablist">
+const StatusTabs = <T extends string>({ values, current, onChange, countOf, labelOf }: StatusTabsProps<T>) => (
+  <div className="flex flex-wrap gap-1.5">
     {values.map((value) => (
       <button
         key={value}
         type="button"
-        role="tab"
-        aria-selected={current === value}
+        aria-pressed={current === value}
         onClick={() => onChange(value)}
         className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
           current === value
@@ -21,7 +21,7 @@ const StatusTabs = <T extends string>({ values, current, onChange, countOf }: St
             : "bg-muted text-muted-foreground hover:bg-accent"
         }`}
       >
-        {value}
+        {labelOf ? labelOf(value) : value}
         {countOf && <span className="ml-1 opacity-70">{countOf(value)}</span>}
       </button>
     ))}

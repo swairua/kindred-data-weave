@@ -62,7 +62,10 @@ const TestSection = ({ title, testKey, tooltip, children, onSave, onFinalSave, o
       window.removeEventListener("kindred:save-and-next", saveAndNext);
     };
   }, []);
+  // Accordion is optional: without a provider (openTestKey undefined) standalone
+  // renders treat the section as open instead of throwing.
   const accordion = useTestAccordion();
+  const hasAccordion = accordion.openTestKey !== undefined;
 
   const runExport = async (action: "pdf" | "print") => {
     if (pendingExport) return;
@@ -82,10 +85,11 @@ const TestSection = ({ title, testKey, tooltip, children, onSave, onFinalSave, o
     }
   };
 
-  // Use accordion context if testKey is provided, otherwise use local state
-  const isOpen = testKey ? accordion.openTestKey === testKey : localOpen;
-  if (title && /core|coring/i.test(title)) console.log("[TestSection] coring open?", {testKey, isOpen, open: accordion.openTestKey});
-  const setOpen = testKey ? (value: boolean) => accordion.setOpenTestKey(value ? testKey : null) : setLocalOpen;
+  // Use the accordion when a provider is mounted; standalone sections open by default.
+  const isOpen = testKey ? (hasAccordion ? accordion.openTestKey === testKey : true) : localOpen;
+  const setOpen = testKey && hasAccordion
+    ? (value: boolean) => accordion.setOpenTestKey(value ? testKey : null)
+    : setLocalOpen;
 
   // Safety check: ensure children is a valid React node to prevent "Objects are not valid as a React child" errors
   const safeChildren = (() => {

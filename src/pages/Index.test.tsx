@@ -69,6 +69,16 @@ const renderIndex = (initialEntry = "/tests") =>
 
 afterEach(cleanup);
 
+beforeEach(() => {
+  // Test components persist drafts to localStorage; isolate each test (and
+  // each test file) so a stale draft cannot change which section opens.
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+  // clearAllMocks removes the hoisted default implementation; restore it.
+  indexMocks.readRecord.mockResolvedValue({ data: {} });
+});
+
 describe("Record test page layout", () => {
   it("opens only Coring from its test hash even when the result ID is stale", async () => {
     indexMocks.fetchCurrentUser.mockResolvedValue({ id: 1, name: "Tester", email: "t@e.com" });
@@ -78,7 +88,7 @@ describe("Record test page layout", () => {
     renderIndex("/tests?projectId=59&resultId=418#coring&reload=1794402157314");
 
     expect(await screen.findByText("Concrete Core Testing (BS EN 12504-1:2009)")).toBeInTheDocument();
-    expect(screen.getByTitle("Click to collapse")).toBeInTheDocument();
+    expect(await screen.findByTitle("Click to collapse")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Soil Tests" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Result 418 was not found for this project/)).not.toBeInTheDocument();
   });

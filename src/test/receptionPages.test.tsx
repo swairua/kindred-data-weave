@@ -144,13 +144,13 @@ describe("Reception dashboard", () => {
 
     const dueTodayCard = (await screen.findByText("Cubes due today")).closest(".rounded-lg");
     expect(dueTodayCard).toHaveTextContent("1");
-    expect(dueTodayCard).toHaveTextContent("across 1 jobs");
+    expect(dueTodayCard).toHaveTextContent("across 1 job");
   });
 
   it("lists the consignment with its client, samples and status", async () => {
     renderReception();
 
-    expect(await screen.findByText(/RC-26-0418/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/RC-26-0418/)).length).toBeGreaterThan(0);
     expect(screen.getByText("Kenya Railways")).toBeInTheDocument();
     // The status pill for the RC-26-0418 row says "On hold"
     expect(screen.getAllByText("On hold").length).toBeGreaterThan(0);
@@ -196,13 +196,13 @@ describe("Reception dashboard", () => {
     ]);
     renderReception();
 
-    await screen.findByText(/RC-26-0418/);
-    expect(screen.queryByText(/RC-26-0416/)).not.toBeInTheDocument();
+    await screen.findAllByText(/RC-26-0418/);
+    expect(screen.queryAllByText(/RC-26-0416/)).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: /To log/ }));
 
-    expect(await screen.findByText("RC-26-0416")).toBeInTheDocument();
-    expect(screen.queryByText("RC-26-0418")).not.toBeInTheDocument();
+    expect((await screen.findAllByText(/RC-26-0416/)).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/RC-26-0418/)).toHaveLength(0);
   });
   it("narrows the list when searching by Lab ID", async () => {
     receptionMocks.listReceptionConsignments.mockResolvedValue([
@@ -211,11 +211,11 @@ describe("Reception dashboard", () => {
     ]);
     renderReception();
 
-    await screen.findByText(/RC-26-0418/);
+    await screen.findAllByText(/RC-26-0418/);
     fireEvent.change(screen.getByPlaceholderText(/Scan label/), { target: { value: "26-0418/04" } });
 
-    expect(await screen.findByText(/RC-26-0418/)).toBeInTheDocument();
-    expect(screen.queryByText(/RC-26-0416/)).not.toBeInTheDocument();
+    expect((await screen.findAllByText(/RC-26-0418/)).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/RC-26-0416/)).toHaveLength(0);
   });
 });
 describe("Log consignment wizard", () => {

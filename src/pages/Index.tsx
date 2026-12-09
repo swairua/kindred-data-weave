@@ -100,18 +100,8 @@ const TestsViewContent = ({
 
   const isFocusedMode = !isReceptionOrigin && !!routeTestKey && (isTestKey || !/^\d+$/.test(routeTestKey));
 
-  console.log(`[Index] ============ ROUTING LOGIC DEBUG ============`);
-  console.log(`[Index] location.hash: "${location.hash}"`);
-  console.log(`[Index] location.search: "${location.search}"`);
-  console.log(`[Index] location.pathname: "${location.pathname}"`);
-  console.log(`[Index] routeTestKey: "${routeTestKey}"`);
-  console.log(`[Index] isTestKey: ${isTestKey} (testData.tests has ${Object.keys(testData.tests).length} tests)`);
-  console.log(`[Index] isFocusedMode: ${isFocusedMode}`);
-  console.log(`[Index] ============ DECISION: ${isFocusedMode ? 'ðŸ”¶ FOCUSED MODE' : 'ðŸ”² NORMAL TEST VIEW'} ============`);
-
   // Open the selected test route, including reception-origin records.
   useEffect(() => {
-    console.log("[Index] accordion effect", {routeTestKey, isTestKey, isReceptionOrigin});
     if (isTestKey && routeTestKey) {
       setOpenTestKey(routeTestKey);
     } else if (isReceptionOrigin) {
@@ -307,7 +297,6 @@ const Index = ({ initialTab }: IndexProps) => {
   // Enable debug logging via URL param (?debug=1)
   const debugMode = new URLSearchParams(location.search).get("debug") === "1";
   const log = useCallback((msg: string, ...args: unknown[]) => {
-    if (debugMode) console.log(msg, ...args);
   }, [debugMode]);
   const warn = useCallback((msg: string, ...args: unknown[]) => {
     if (debugMode) console.warn(msg, ...args);
