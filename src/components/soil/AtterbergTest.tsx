@@ -109,6 +109,20 @@ const readAtterbergDraft = (): string | null => {
   return legacy;
 };
 
+/** Remote (server) draft preferred; local cache + legacy keys as fallback. */
+const readAtterbergDraftPreferRemote = async (): Promise<string | null> => {
+  try {
+    const { remoteLoadDraft } = await import("@/lib/userDraftsRemote");
+    const remote = await remoteLoadDraft<unknown>(`lab_draft:${DRAFT_NAME}`); // per-user remote draft
+    if (remote !== null && remote !== undefined) {
+      const raw = JSON.stringify(remote);
+      try { window.localStorage.setItem("lab_draft:AtterbergProject", raw); } catch { /* cache only */ }
+      return raw;
+    }
+  } catch { /* local fallback */ }
+  return readAtterbergDraft();
+};
+
 const clearAtterbergDraft = (): void => {
   removeDraft(DRAFT_NAME);
   try { window.localStorage.removeItem("atterbergProjectState"); } catch { /* ignore */ }
@@ -940,7 +954,7 @@ const AtterbergTest = ({ testKey }: AtterbergTestProps) => {
           // Defensive check: verify localStorage data matches current project context
           // If localStorage was cleared by the project identity change detection effect,
           // it will be empty and we skip loading. Otherwise, we only load if it exists.
-          const saved = readAtterbergDraft();
+          const saved = await readAtterbergDraftPreferRemote();
           let localDraftLoaded = false;
           if (saved) {
             try {

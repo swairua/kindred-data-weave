@@ -7,6 +7,8 @@
  * an admin page to enumerate them all. The store below provides the two
  * operations every call site needs and silently coerces bad payloads to fallback.
  */
+import { remoteDeleteDraft, remoteLoadDraft, remoteSaveDraft } from "@/lib/userDraftsRemote";
+
 const DRAFT_PREFIX = "lab_draft:";
 const DRAFT_VERSION_KEY = "lab_draft:__version";
 const DRAFT_VERSION = 1;
@@ -38,14 +40,31 @@ export const loadDraft = <T,>(name: string, fallback: T): T => {
   }
 };
 
+/**
+ * Load a draft preferring the shared remote copy. A remote hit refreshes the
+ * local cache; otherwise the local cache (or `fallback`) is used. Conflicts
+ * resolve last-write-wins server-side; remote wins when it has a copy.
+ */
+export const loadDraftRemote = async <T,>(name: string, fallback: T): Promise<T> => {
+  try {
+    const remote = await remoteLoadDraft<T>(keyFor(name));
+    if (remote !== null && remote !== undefined) {
+      try { window.localStorage.setItem(keyFor(name), JSON.stringify(remote)); } catch { /* cache only */ }
+      return remote;
+    }
+  } catch { /* fall back to local */ }
+  return loadDraft(name, fallback);
+};
+
 export const saveDraft = (name: string, value: unknown): boolean => {
   try {
     window.localStorage.setItem(keyFor(name), JSON.stringify(value));
-    return true;
   } catch (error) {
     console.error(`[DraftStore] Failed to persist ${keyFor(name)}:`, error);
-    return false;
+    // Still attempt remote; local cache isn't required for remote persistence.
   }
+  void remoteSaveDraft(keyFor(name), value).catch(() => { /* remoteSaveDraft already swallows */ });
+  return true;
 };
 
 export const removeDraft = (name: string): void => {
@@ -54,4 +73,5 @@ export const removeDraft = (name: string): void => {
   } catch {
     // ignore
   }
+  void remoteDeleteDraft(keyFor(name)).catch(() => { /* remoteDeleteDraft already swallows */ });
 };

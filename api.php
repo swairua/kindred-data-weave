@@ -25,7 +25,7 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Tok
 header('Access-Control-Expose-Headers: X-Session-Token');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 // Deployment marker: change with each api.php release to confirm what is live.
-header('X-Kindred-API-Version: 2026-12-09-quotations1');
+header('X-Kindred-API-Version: 2026-12-09-drafts1');
 
 // Initialize custom session handler. The handler shares the request's single
 // database connection (see db()): opening a second connection per request
@@ -1742,6 +1742,77 @@ try {
             $stmt->close();
 
             respond(['message' => 'Deleted', 'table' => $table, 'id' => $id, 'deleted' => $deleted]);
+        }
+    }
+
+    // ============= PER-USER DRAFTS (unsaved test-form scratch) =============
+    // `user_drafts` table (migrate_user_drafts_remote.sql). Any signed-in user
+    // reads/writes only their own drafts. Keys are arbitrary strings (the app
+    // uses `lab_draft:*`); payloads are opaque JSON. Conflict policy on the
+    // client is last-write-wins; `updated_at` tracks server receipt time.
+
+    if ($action === 'draftget' || $action === 'draftsave' || $action === 'draftdelete') {
+        requireAuth($conn);
+        $userId = (int) $_SESSION['user_id'];
+
+        $key = trim((string) ($body['key'] ?? $body['id'] ?? $_GET['key'] ?? ''));
+        if ($key === '' || strlen($key) > 191) {
+            respond(['error' => 'Missing or too-long key'], 400);
+        }
+
+        if ($action === 'draftget') {
+            $stmt = $conn->prepare('SELECT `payload_json`, `created_at`, `updated_at` FROM `user_drafts` WHERE `user_id` = ? AND `draft_key` = ? LIMIT 1');
+            $stmt->bind_param('is', $userId, $key);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            $payload = null;
+            if ($row) {
+                $decoded = json_decode((string) $row['payload_json'], true);
+                $payload = json_last_error() === JSON_ERROR_NONE ? $decoded : null;
+            }
+            respond([
+                'key' => $key,
+                'payload' => $payload,
+                'updated_at' => $row['updated_at'] ?? null,
+            ]);
+        }
+
+        if ($action === 'draftsave') {
+            $payload = $body['payload'] ?? $body['data'] ?? null;
+            if (!is_array($payload) && !is_scalar($payload) && $payload !== null) {
+                respond(['error' => 'Invalid payload'], 422);
+            }
+            $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            // Check-then-insert/update (portable across MySQL versions).
+            $check = $conn->prepare('SELECT `id` FROM `user_drafts` WHERE `user_id` = ? AND `draft_key` = ? LIMIT 1');
+            $check->bind_param('is', $userId, $key);
+            $check->execute();
+            $exists = $check->get_result()->fetch_assoc();
+            $check->close();
+
+            if ($exists) {
+                $stmt = $conn->prepare('UPDATE `user_drafts` SET `payload_json` = ?, `updated_at` = NOW() WHERE `user_id` = ? AND `draft_key` = ?');
+                $stmt->bind_param('sis', $json, $userId, $key);
+            } else {
+                $stmt = $conn->prepare('INSERT INTO `user_drafts` (`user_id`, `draft_key`, `payload_json`, `created_at`, `updated_at`) VALUES (?, ?, ?, NOW(), NOW())');
+                $stmt->bind_param('iss', $userId, $key, $json);
+            }
+            if (!$stmt->execute()) {
+                respond(['error' => 'Database error: ' . $stmt->error], 500);
+            }
+            $stmt->close();
+            respond(['message' => 'Draft saved', 'key' => $key]);
+        }
+
+        if ($action === 'draftdelete') {
+            $stmt = $conn->prepare('DELETE FROM `user_drafts` WHERE `user_id` = ? AND `draft_key` = ?');
+            $stmt->bind_param('is', $userId, $key);
+            $stmt->execute();
+            $deleted = $stmt->affected_rows > 0;
+            $stmt->close();
+            respond(['message' => 'Draft deleted', 'key' => $key, 'deleted' => $deleted]);
         }
     }
 

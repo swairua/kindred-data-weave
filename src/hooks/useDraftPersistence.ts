@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from "react";
+import { pickNewerDraft, remoteDeleteDraft, remoteLoadDraft, remoteSaveDraft } from "@/lib/userDraftsRemote";
 
 /**
  * Generic draft persistence hook for test components
@@ -60,6 +61,8 @@ export const useDraftPersistence = <T,>({
         projectId: (state as { projectId?: string | number })?.projectId,
       };
       localStorage.setItem(`lab_draft:${draftKey}`, JSON.stringify(draft));
+      // Mirror to the shared remote draft store (local cache stays for offline).
+      void remoteSaveDraft(`lab_draft:${draftKey}`, draft).catch(() => { /* already swallows */ });
       console.log(`[DraftPersistence:${draftKey}] Draft saved`);
     } catch (error) {
       console.error(`[DraftPersistence:${draftKey}] Failed to save draft:`, error);
@@ -78,6 +81,7 @@ export const useDraftPersistence = <T,>({
   const clearDraft = useCallback(() => {
     try {
       localStorage.removeItem(`lab_draft:${draftKey}`);
+      void remoteDeleteDraft(`lab_draft:${draftKey}`).catch(() => { /* already swallows */ });
       console.log(`[DraftPersistence:${draftKey}] Draft cleared`);
     } catch (error) {
       console.error(`[DraftPersistence:${draftKey}] Failed to clear draft:`, error);
@@ -114,14 +118,46 @@ export const useDraftPersistence = <T,>({
     }
   }, [state, debouncedSave, enabled]);
 
-  // Load draft on mount
+  // Load draft on mount: shared remote copy + local cache, last-write-wins.
   useEffect(() => {
-    const draft = loadDraft();
-    if (draft) {
-      onRestore(draft);
-    }
-    isHydratedRef.current = true;
-  }, [loadDraft, onRestore]);
+    let cancelled = false;
+    const key = `lab_draft:${draftKey}`;
+
+    const readLocalWrapper = (): StoredDraft<T> | null => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as StoredDraft<T>) : null;
+      } catch {
+        return null;
+      }
+    };
+
+    (async () => {
+      const local = readLocalWrapper();
+      let remote: StoredDraft<T> | null = null;
+      try {
+        remote = await remoteLoadDraft<StoredDraft<T>>(key);
+      } catch { /* local fallback */ }
+      if (cancelled) return;
+
+      const chosen = pickNewerDraft(local, remote);
+
+      if (chosen && typeof chosen.data !== "undefined" && chosen.data !== null) {
+        if (isValidForContext && !isValidForContext(chosen.data)) {
+          console.log(`[DraftPersistence:${draftKey}] Draft not valid for current context, clearing`);
+          clearDraft();
+        } else {
+          try { localStorage.setItem(key, JSON.stringify(chosen)); } catch { /* cache only */ }
+          console.log(`[DraftPersistence:${draftKey}] Draft loaded (${remote === chosen ? "remote" : "local"})`);
+          onRestore(chosen.data);
+        }
+      }
+      if (!cancelled) isHydratedRef.current = true;
+    })();
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
 
   // Cleanup on unmount
   useEffect(() => {
