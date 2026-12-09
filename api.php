@@ -24,6 +24,8 @@ if (in_array($origin, $allowed_origins, true)) {
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Token');
 header('Access-Control-Expose-Headers: X-Session-Token');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
+// Deployment marker: change with each api.php release to confirm what is live.
+header('X-Kindred-API-Version: 2026-12-09-workflow');
 
 // Initialize custom session handler. The handler shares the request's single
 // database connection (see db()): opening a second connection per request
