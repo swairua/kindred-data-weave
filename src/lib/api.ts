@@ -1207,6 +1207,13 @@ export const deleteRecord = async <T>(table: string, id: string | number) =>
 export const restoreRecord = async <T>(table: string, id: string | number) =>
   apiRequest<ApiWriteResponse<T>>({ method: "POST", body: JSON.stringify({ table, id }) }, { action: "restore" });
 
+/** Advance a test result through Received → Tested → Checked → Approved. */
+export const advanceWorkflow = async (resultId: string | number): Promise<{ message: string; stage: string; resultId?: string | number }> =>
+  apiRequest<{ message: string; stage: string; resultId?: string | number }>(
+    { method: "POST", body: JSON.stringify({ id: resultId }) },
+    { action: "advanceWorkflow" },
+  );
+
 export const updateTestDefinitions = async (definitions: Partial<ApiTestDefinitionRow>[]): Promise<ApiTestDefinitionRow[] | null> => {
   try {
     const response = await apiRequest<ApiWriteResponse<ApiTestDefinitionRow[]>>(

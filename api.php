@@ -2195,6 +2195,73 @@ try {
         ]);
     }
 
+    if ($action === 'advanceWorkflow') {
+        $user = requireAuth($conn);
+        $userId = (int) $_SESSION['user_id'];
+        $id = $_GET['id'] ?? $body['id'] ?? null;
+        if ($id === null || $id === '') {
+            respond(['error' => 'Missing result id'], 400);
+        }
+
+        $stmt = $conn->prepare('SELECT `id`, `status`, `payload_json`, `tested_by` FROM `test_results` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1');
+        $stmt->bind_param('s', $id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$row) {
+            respond(['error' => 'Result not found'], 404);
+        }
+
+        $stages = ['received', 'tested', 'checked', 'approved'];
+        $stage = (string) ($row['status'] ?? 'received');
+        $payload = json_decode((string) ($row['payload_json'] ?? '{}'), true);
+        if (is_array($payload) && !empty($payload['workflowStage'])) {
+            $stage = (string) $payload['workflowStage'];
+        }
+        if (!in_array($stage, $stages, true)) {
+            $stage = 'received';
+        }
+        $index = array_search($stage, $stages, true);
+        if ($index === false || $index >= count($stages) - 1) {
+            respond(['message' => 'Already at final stage', 'stage' => 'approved'], 200);
+        }
+        $next = $stages[$index + 1];
+
+        // Tester cannot check their own record.
+        if ($next === 'checked' && ($row['tested_by'] ?? '') === ($user['name'] ?? '') && ($user['id'] ?? 0) !== 1) {
+            respond(['error' => 'You cannot check a record you tested yourself'], 403);
+        }
+
+        $payload = is_array($payload) ? $payload : [];
+        $payload['workflowStage'] = $next;
+        $encoded = json_encode($payload);
+        $setSql = 'UPDATE `test_results` SET `status` = ?, `payload_json` = ?';
+        $params = [$next, $encoded];
+        if ($next === 'checked') {
+            $setSql .= ', `checked_by` = ?, `checked_at` = NOW()';
+            $params[] = $user['name'] ?? '';
+        } elseif ($next === 'approved') {
+            $setSql .= ', `approved_by` = ?, `approved_at` = NOW()';
+            $params[] = $user['name'] ?? '';
+        }
+        $setSql .= ' WHERE `id` = ?';
+        $params[] = $id;
+        $update = $conn->prepare($setSql);
+        $types = str_repeat('s', count($params));
+        $update->bind_param($types, ...$params);
+        $update->execute();
+        $update->close();
+
+        logCrudOperation($conn, "Advanced workflow for result ID {$id} to {$next}", 'test_results', (int) $id, $userId, $user['name'] ?? '', [
+            'table' => 'test_results',
+            'result_id' => $id,
+            'from' => $stage,
+            'to' => $next,
+        ]);
+
+        respond(['message' => 'Workflow advanced', 'stage' => $next, 'resultId' => $id]);
+    }
+
     respond(['error' => 'Unsupported action'], 405);
 } catch (Throwable $e) {
     error_log('Unhandled API exception: action=' . apiLogAction() . ', type=' . get_class($e));

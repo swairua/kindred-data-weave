@@ -101,6 +101,8 @@ export interface Invoice {
   phone?: string;
   bankDetails?: string;
   payments: InvoicePayment[];
+  /** Linked test result id, used to advance the lab workflow when fully paid. */
+  resultId?: string | number;
   createdAt: string;
 }
 

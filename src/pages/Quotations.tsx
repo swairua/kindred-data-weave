@@ -35,7 +35,6 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  CheckCircle2,
   Copy,
   Download,
   FileText,
@@ -73,6 +72,7 @@ import {
   type QuotationTemplateId,
 } from "@/lib/quotations";
 import { generateInvoicePDF, generateQuotationPDF } from "@/lib/quotationPdfGenerator";
+import { advanceWorkflow, listRecords } from "@/lib/api";
 
 /* ---------------------------------------------------------------- storage */
 
@@ -183,6 +183,21 @@ const Quotations = () => {
   const [store, setStore] = useState<Store>(loadStore);
   useEffect(() => persist(store), [store]);
 
+  // Load test results for linking invoices to the lab workflow.
+  useEffect(() => {
+    let cancelled = false;
+    listRecords<{ id: number; project_id: number; test_key: string; sample_key?: string }>("test_results", { limit: 2000 })
+      .then((res) => {
+        if (cancelled) return;
+        setLinkedResults((res.data || []).map((r) => ({
+          id: r.id,
+          label: `Result #${r.id} · ${r.test_key}${r.sample_key ? ` · ${r.sample_key}` : ""}`,
+        })));
+      })
+      .catch(() => { /* optional feature; ignore load failures */ });
+    return () => { cancelled = true; };
+  }, []);
+
   const [tab, setTab] = useState("quotations");
   const [search, setSearch] = useState("");
 
@@ -205,6 +220,7 @@ const Quotations = () => {
   const [paymentFor, setPaymentFor] = useState<string | null>(null);
   const [paymentDate, setPaymentDate] = useState(todayISO());
   const [paymentAmount, setPaymentAmount] = useState("");
+  const [linkedResults, setLinkedResults] = useState<{ id: number; label: string }[]>([]);
 
   // Price list flows.
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
@@ -396,7 +412,7 @@ const Quotations = () => {
       priceList: store.priceList,
     });
     if (viewingInvoiceId === invoice.id) setViewingInvoiceId(null);
-    if (editingInvoiceId === invoice.id) { setEditingInvoiceId(null); setInvoiceDraft(null); }
+    setInvoiceDraft(null);
     toast.success("Invoice deleted.");
   };
 
@@ -499,25 +515,37 @@ const Quotations = () => {
     toast.success("Invoice saved.");
   };
 
-  const recordPayment = () => {
+  const recordPayment = async () => {
     if (!paymentFor) return;
     const amount = Number(paymentAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
       toast.error("Enter a payment amount greater than zero.");
       return;
     }
+    let paidInvoice: Invoice | undefined;
     setStore((current) => ({
       ...current,
       invoices: current.invoices.map((invoice) => {
         if (invoice.id !== paymentFor) return invoice;
         const payments = [...(invoice.payments ?? []), { date: paymentDate, amount: roundMoney(amount) }];
         const updated = { ...invoice, payments };
-        return { ...updated, followUp: invoiceBalance(updated) <= 0 ? "Paid" : "Part-paid" };
+        paidInvoice = { ...updated, followUp: invoiceBalance(updated) <= 0 ? "Paid" : "Part-paid" };
+        return paidInvoice;
       }),
     }));
     setPaymentFor(null);
     setPaymentAmount("");
     toast.success("Payment recorded.");
+
+    // When the invoice is fully paid and linked to a test result, advance the lab workflow.
+    if (paidInvoice?.followUp === "Paid" && paidInvoice.resultId != null) {
+      try {
+        const res = await advanceWorkflow(paidInvoice.resultId);
+        toast.success(`Test workflow advanced to ${res.stage}.`);
+      } catch (error) {
+        toast.error(`Payment saved, but workflow advance failed: ${error instanceof Error ? error.message : "unknown error"}`);
+      }
+    }
   };
 
   const downloadInvoice = async (invoice: Invoice) => {
@@ -1071,7 +1099,7 @@ const Quotations = () => {
               <button
                 key={quotation.id}
                 type="button"
-                onClick={() => { setEditingId(null); setDraft(null); setViewingId(quotation.id); }}
+                onClick={() => { setDraft(null); setViewingId(quotation.id); }}
                 className="flex w-full flex-wrap items-center gap-3 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted/50"
               >
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -1134,6 +1162,21 @@ const Quotations = () => {
               <Field label="Attention" value={invoice.attention} onChange={(value) => patchInvoice({ attention: value })} />
               <Field label="Job date" value={invoice.jobDate} onChange={(value) => patchInvoice({ jobDate: value })} placeholder="December 2026" />
               <Field label="REF (the job this invoice is for)" value={invoice.project ?? ""} onChange={(value) => patchInvoice({ project: value })} className="sm:col-span-2" />
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-xs text-muted-foreground">Linked test result (workflow advances when fully paid)</Label>
+                <Select
+                  value={invoice.resultId != null ? String(invoice.resultId) : "none"}
+                  onValueChange={(value) => patchInvoice({ resultId: value === "none" ? undefined : Number(value) })}
+                >
+                  <SelectTrigger><SelectValue placeholder="No linked test result" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No linked test result</SelectItem>
+                    {linkedResults.map((r) => (
+                      <SelectItem key={r.id} value={String(r.id)}>{r.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </CardContent>
           </Card>
           <Card>
@@ -1262,6 +1305,29 @@ const Quotations = () => {
             <Button variant="destructive" onClick={() => deleteInvoice(invoice)}><Trash2 className="mr-1 h-4 w-4" /> Delete</Button>
           </div>
         </div>
+        {invoice.resultId != null && (
+          <Card className="mb-4">
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Linked test workflow</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-3 pt-0">
+              <Badge variant="outline">{linkedResults.find((r) => r.id === invoice.resultId)?.label || `Result #${invoice.resultId}`}</Badge>
+              <span className="text-xs text-muted-foreground">Advances automatically when the invoice is fully paid.</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const res = await advanceWorkflow(invoice.resultId!);
+                    toast.success(`Test workflow advanced to ${res.stage}.`);
+                  } catch (error) {
+                    toast.error(`Could not advance workflow: ${error instanceof Error ? error.message : "unknown error"}`);
+                  }
+                }}
+              >
+                Advance workflow
+              </Button>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardContent className="overflow-x-auto pt-4">
             <Table className="min-w-[560px]">
@@ -1323,7 +1389,7 @@ const Quotations = () => {
               </TableHeader>
               <TableBody>
                 {store.invoices.map((invoice) => (
-                  <TableRow key={invoice.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setEditingInvoiceId(null); setInvoiceDraft(null); setViewingInvoiceId(invoice.id); }}>
+                  <TableRow key={invoice.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setInvoiceDraft(null); setViewingInvoiceId(invoice.id); }}>
                     <TableCell className="font-medium">{invoice.ref}</TableCell>
                     <TableCell>{invoice.invoiceTo}</TableCell>
                     <TableCell>{invoice.invoiceDate}</TableCell>
