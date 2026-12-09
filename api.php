@@ -25,7 +25,7 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Tok
 header('Access-Control-Expose-Headers: X-Session-Token');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 // Deployment marker: change with each api.php release to confirm what is live.
-header('X-Kindred-API-Version: 2026-12-09-workflow2');
+header('X-Kindred-API-Version: 2026-12-09-workflow3');
 
 // Initialize custom session handler. The handler shares the request's single
 // database connection (see db()): opening a second connection per request
@@ -2205,7 +2205,7 @@ try {
             respond(['error' => 'Missing result id'], 400);
         }
 
-        $stmt = $conn->prepare('SELECT `id`, `status`, `payload_json`, `tested_by` FROM `test_results` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1');
+        $stmt = $conn->prepare('SELECT `id`, `status`, `payload_json` FROM `test_results` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1');
         $stmt->bind_param('s', $id);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
@@ -2229,8 +2229,9 @@ try {
         }
         $next = $stages[$index + 1];
 
-        // Tester cannot check their own record.
-        if ($next === 'checked' && ($row['tested_by'] ?? '') === ($user['name'] ?? '') && ($user['id'] ?? 0) !== 1) {
+        // Tester cannot check their own record (tester stored in payload_json.testedBy).
+        $testedBy = is_array($payload) && !empty($payload['testedBy']) ? (string) $payload['testedBy'] : '';
+        if ($next === 'checked' && $testedBy !== '' && strcasecmp($testedBy, (string) ($user['name'] ?? '')) === 0 && ($user['id'] ?? 0) !== 1) {
             respond(['error' => 'You cannot check a record you tested yourself'], 403);
         }
 
