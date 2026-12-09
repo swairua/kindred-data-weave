@@ -10,6 +10,7 @@ import { NavigationLoadingProvider } from "@/context/NavigationLoadingContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SessionGuard } from "@/components/SessionGuard";
 import ProtectedLayout from "@/components/ProtectedLayout";
+import PermissionRoute from "@/components/PermissionRoute";
 import Index from "./pages/Index.tsx";
 import Login from "./pages/Login.tsx";
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
@@ -47,27 +48,27 @@ const App = () => {
                     <Route element={<SessionGuard />}>
                       <Route element={<ProtectedLayout />}>
                         <Route path="/" element={<RecordTestWizard />} />
-                        <Route path="/projects" element={<Projects />} />
-                        <Route path="/projects/:projectId" element={<ProjectOverview />} />
+                        <Route path="/projects" element={<PermissionRoute table="projects"><Projects /></PermissionRoute>} />
+                        <Route path="/projects/:projectId" element={<PermissionRoute table="projects"><ProjectOverview /></PermissionRoute>} />
                         <Route path="/record" element={<RecordTestWizard />} />
                         <Route path="/testing" element={<RecordTestWizard />} />
-                        <Route path="/reception" element={<Reception />} />
-                        <Route path="/reception/new" element={<LogConsignment />} />
-                        <Route path="/reception/:rcNo" element={<LogConsignment />} />
-                        <Route path="/storage" element={<Storage />} />
-                        <Route path="/storage/:id" element={<StorageDetail />} />
-                        <Route path="/equipment" element={<Equipment />} />
-                        <Route path="/equipment/:id" element={<EquipmentDetail />} />
-            <Route path="/quotations" element={<Quotations />} />
+                        <Route path="/reception" element={<PermissionRoute table="reception_consignments"><Reception /></PermissionRoute>} />
+                        <Route path="/reception/new" element={<PermissionRoute table="reception_consignments"><LogConsignment /></PermissionRoute>} />
+                        <Route path="/reception/:rcNo" element={<PermissionRoute table="reception_consignments"><LogConsignment /></PermissionRoute>} />
+                        <Route path="/storage" element={<PermissionRoute table="storage_locations"><Storage /></PermissionRoute>} />
+                        <Route path="/storage/:id" element={<PermissionRoute table="storage_locations"><StorageDetail /></PermissionRoute>} />
+                        <Route path="/equipment" element={<PermissionRoute table="equipment"><Equipment /></PermissionRoute>} />
+                        <Route path="/equipment/:id" element={<PermissionRoute table="equipment"><EquipmentDetail /></PermissionRoute>} />
+                        <Route path="/quotations" element={<PermissionRoute table="quotations"><Quotations /></PermissionRoute>} />
                         <Route path="/tests" element={<Index initialTab="soil" />} />
                         <Route path="/tests/:projectId" element={<Index initialTab="soil" />} />
                         <Route path="/reports" element={<Index />} />
-                        <Route path="/admin" element={<Index />} />
-                        <Route path="/settings" element={<Settings />} />
-                        <Route path="/logs" element={<Settings initialTab="audit" />} />
+                        <Route path="/admin" element={<PermissionRoute table="users"><Index /></PermissionRoute>} />
+                        <Route path="/settings" element={<PermissionRoute table="settings"><Settings /></PermissionRoute>} />
+                        <Route path="/logs" element={<PermissionRoute table="audit_log"><Settings initialTab="audit" /></PermissionRoute>} />
                         <Route path="/profile" element={<Profile />} />
-                        <Route path="/results" element={<TestResults />} />
-                        <Route path="/users" element={<UserManagement />} />
+                        <Route path="/results" element={<PermissionRoute table="test_results"><TestResults /></PermissionRoute>} />
+                        <Route path="/users" element={<PermissionRoute table="users"><UserManagement /></PermissionRoute>} />
                       </Route>
                     </Route>
                     <Route path="*" element={<NotFound />} />

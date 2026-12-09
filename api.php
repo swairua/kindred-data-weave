@@ -25,7 +25,7 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Tok
 header('Access-Control-Expose-Headers: X-Session-Token');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 // Deployment marker: change with each api.php release to confirm what is live.
-header('X-Kindred-API-Version: 2026-12-09-workflow3');
+header('X-Kindred-API-Version: 2026-12-09-roles1');
 
 // Initialize custom session handler. The handler shares the request's single
 // database connection (see db()): opening a second connection per request
@@ -2229,9 +2229,33 @@ try {
         }
         $next = $stages[$index + 1];
 
+        // Staff roles (staff_roles table): checking needs checker/signatory,
+        // approval needs signatory. Admin (id=1) bypasses. When the table is
+        // missing (migration not run) the role is null and no role gate applies.
+        $role = null;
+        try {
+            $roleStmt = $conn->prepare('SELECT `role` FROM `staff_roles` WHERE `user_id` = ? LIMIT 1');
+            $roleStmt->bind_param('i', $userId);
+            $roleStmt->execute();
+            $roleRow = $roleStmt->get_result()->fetch_assoc();
+            $roleStmt->close();
+            $role = $roleRow ? (string) $roleRow['role'] : 'technician';
+        } catch (Throwable $e) {
+            $role = null;
+        }
+        $isAdmin = ($user['id'] ?? 0) === 1;
+        if (!$isAdmin && $role !== null) {
+            if ($next === 'checked' && !in_array($role, ['checker', 'signatory'], true)) {
+                respond(['error' => 'Only a checker or signatory can mark a record as checked'], 403);
+            }
+            if ($next === 'approved' && $role !== 'signatory') {
+                respond(['error' => 'Only a signatory can approve a record'], 403);
+            }
+        }
+
         // Tester cannot check their own record (tester stored in payload_json.testedBy).
         $testedBy = is_array($payload) && !empty($payload['testedBy']) ? (string) $payload['testedBy'] : '';
-        if ($next === 'checked' && $testedBy !== '' && strcasecmp($testedBy, (string) ($user['name'] ?? '')) === 0 && ($user['id'] ?? 0) !== 1) {
+        if ($next === 'checked' && $testedBy !== '' && strcasecmp($testedBy, (string) ($user['name'] ?? '')) === 0 && !$isAdmin) {
             respond(['error' => 'You cannot check a record you tested yourself'], 403);
         }
 
