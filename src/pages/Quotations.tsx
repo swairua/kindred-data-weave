@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -72,11 +72,24 @@ import {
   type QuotationTemplateId,
 } from "@/lib/quotations";
 import { generateInvoicePDF, generateQuotationPDF } from "@/lib/quotationPdfGenerator";
-import { advanceWorkflow, listRecords } from "@/lib/api";
+import { advanceWorkflow, apiRequest, listRecords } from "@/lib/api";
 
 /* ---------------------------------------------------------------- storage */
+/*
+ * Quotations, invoices and the price list live in shared tables on the remote
+ * server (see migrate_quotations_remote.sql). The page keeps an in-memory
+ * copy in React state; every change is synced per record through the api.php
+ * `doclist` / `docsave` / `docdelete` document actions.
+ *
+ * Legacy per-browser localStorage (`kindred.quotations.v1`) is imported once
+ * when the remote tables are empty.
+ */
 
-const STORAGE_KEY = "kindred.quotations.v1";
+const STORAGE_KEY = "kindred.quotations.v1"; // legacy local data, read for one-time migration
+
+const QUOTATIONS_TABLE = "quotations";
+const INVOICES_TABLE = "invoices";
+const PRICE_LIST_TABLE = "quotation_price_list";
 
 interface Store {
   priceList: PriceListItem[];
@@ -86,26 +99,102 @@ interface Store {
 
 const emptyStore = (): Store => ({ priceList: [...PRICE_LIST], quotations: [], invoices: [] });
 
-const loadStore = (): Store => {
+/** apiRequest is imported lazily per call site; keep types minimal here. */
+interface RemoteDoc {
+  id: string;
+  payload_json?: unknown;
+}
+
+const listDocs = async (table: string): Promise<unknown[]> => {
+  const res = await apiRequest<{ data?: RemoteDoc[] }>(undefined, { action: "doclist", table });
+  return (res.data ?? [])
+    .map((row) => (row.payload_json && typeof row.payload_json === "object" ? row.payload_json : row))
+    .filter(Boolean);
+};
+
+const saveDoc = async (table: string, id: string, payload: unknown): Promise<void> => {
+  await apiRequest(
+    { method: "POST", body: JSON.stringify({ table, id, payload }) },
+    { action: "docsave" },
+  );
+};
+
+const deleteDoc = async (table: string, id: string): Promise<void> => {
+  await apiRequest(
+    { method: "POST", body: JSON.stringify({ table, id }) },
+    { action: "docdelete" },
+  );
+};
+
+const readLegacyStore = (): Partial<Store> | null => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyStore();
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<Store>;
-    return {
-      priceList: Array.isArray(parsed.priceList) && parsed.priceList.length ? parsed.priceList : [...PRICE_LIST],
-      quotations: Array.isArray(parsed.quotations) ? parsed.quotations : [],
-      invoices: Array.isArray(parsed.invoices) ? parsed.invoices : [],
-    };
+    return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
-    return emptyStore();
+    return null;
   }
 };
 
-const persist = (store: Store): void => {
+const loadRemoteStore = async (): Promise<Store> => {
+  let quotations: Quotation[] = [];
+  let invoices: Invoice[] = [];
+  let priceList: PriceListItem[] = [];
+
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    toast.error("Could not save to this browser's local storage.");
+    const [remoteQuotations, remoteInvoices, remotePriceList] = await Promise.all([
+      listDocs(QUOTATIONS_TABLE),
+      listDocs(INVOICES_TABLE),
+      listDocs(PRICE_LIST_TABLE),
+    ]);
+    quotations = remoteQuotations as Quotation[];
+    invoices = remoteInvoices as Invoice[];
+    priceList = remotePriceList as PriceListItem[];
+  } catch (error) {
+    toast.error(`Could not load saved quotations & invoices from the server: ${error instanceof Error ? error.message : "unknown error"}`);
+  }
+
+  const legacy = readLegacyStore();
+
+  // One-time migration from per-browser localStorage when remote tables are empty.
+  if (quotations.length === 0 && Array.isArray(legacy?.quotations) && legacy.quotations.length > 0) {
+    quotations = legacy.quotations;
+    await Promise.all(quotations.map((q) => saveDoc(QUOTATIONS_TABLE, q.id, q))).catch(() => { /* keep local copy */ });
+  }
+  if (invoices.length === 0 && Array.isArray(legacy?.invoices) && legacy.invoices.length > 0) {
+    invoices = legacy.invoices;
+    await Promise.all(invoices.map((i) => saveDoc(INVOICES_TABLE, i.id, i))).catch(() => { /* keep local copy */ });
+  }
+  if (priceList.length === 0 && Array.isArray(legacy?.priceList) && legacy.priceList.length > 0) {
+    priceList = legacy.priceList;
+    await Promise.all(priceList.map((p) => saveDoc(PRICE_LIST_TABLE, p.id, p))).catch(() => { /* keep local copy */ });
+  }
+
+  return {
+    priceList: priceList.length ? priceList : [...PRICE_LIST],
+    quotations,
+    invoices,
+  };
+};
+
+/** Per-record diff between two tables: create/update changed, delete removed. */
+const diffTable = <T extends { id: string }>(
+  table: string,
+  prev: T[],
+  next: T[],
+  ops: Promise<unknown>[],
+): void => {
+  for (const item of next) {
+    const before = prev.find((entry) => entry.id === item.id);
+    if (!before || JSON.stringify(before) !== JSON.stringify(item)) {
+      ops.push(saveDoc(table, item.id, item));
+    }
+  }
+  for (const entry of prev) {
+    if (!next.some((item) => item.id === entry.id)) {
+      ops.push(deleteDoc(table, entry.id));
+    }
   }
 };
 
@@ -180,8 +269,43 @@ const SaveBar = ({
 /* ------------------------------------------------------------------ page */
 
 const Quotations = () => {
-  const [store, setStore] = useState<Store>(loadStore);
-  useEffect(() => persist(store), [store]);
+  const [store, setStore] = useState<Store>(emptyStore);
+  const remoteReady = useRef(false);
+  const synced = useRef<Store>(emptyStore());
+
+  // Load shared records from the remote server (migrating legacy localStorage once).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const loaded = await loadRemoteStore();
+      if (cancelled) return;
+      synced.current = loaded;
+      setStore(loaded);
+      remoteReady.current = true;
+    })().catch((error) => {
+      toast.error(`Could not open quotations: ${error instanceof Error ? error.message : "unknown error"}`);
+      remoteReady.current = true; // don't wedge; local edits still diff against empty baseline
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Sync every change to the remote server, per record.
+  useEffect(() => {
+    if (!remoteReady.current) return;
+    const prev = synced.current;
+    const next = store;
+    synced.current = next;
+
+    const ops: Promise<unknown>[] = [];
+    diffTable(QUOTATIONS_TABLE, prev.quotations, next.quotations, ops);
+    diffTable(INVOICES_TABLE, prev.invoices, next.invoices, ops);
+    diffTable(PRICE_LIST_TABLE, prev.priceList, next.priceList, ops);
+    if (ops.length === 0) return;
+
+    void Promise.all(ops).catch((error) => {
+      toast.error(`Could not save to the server: ${error instanceof Error ? error.message : "unknown error"}`);
+    });
+  }, [store]);
 
   // Load test results for linking invoices to the lab workflow.
   useEffect(() => {
@@ -406,11 +530,10 @@ const Quotations = () => {
 
   const deleteInvoice = (invoice: Invoice) => {
     if (!window.confirm(`Delete ${invoice.ref}? This cannot be undone.`)) return;
-    persist({
-      quotations: store.quotations,
-      invoices: store.invoices.filter((i) => i.id !== invoice.id),
-      priceList: store.priceList,
-    });
+    setStore((current) => ({
+      ...current,
+      invoices: current.invoices.filter((i) => i.id !== invoice.id),
+    }));
     if (viewingInvoiceId === invoice.id) setViewingInvoiceId(null);
     setInvoiceDraft(null);
     toast.success("Invoice deleted.");

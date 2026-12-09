@@ -25,7 +25,7 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Tok
 header('Access-Control-Expose-Headers: X-Session-Token');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 // Deployment marker: change with each api.php release to confirm what is live.
-header('X-Kindred-API-Version: 2026-12-09-roles1');
+header('X-Kindred-API-Version: 2026-12-09-quotations1');
 
 // Initialize custom session handler. The handler shares the request's single
 // database connection (see db()): opening a second connection per request
@@ -1641,6 +1641,108 @@ try {
         }
 
         exit;
+    }
+
+    // ============= DOCUMENT TABLES (quotations, invoices, price list) =============
+    // App documents keyed by a client-generated string id with an opaque
+    // `payload_json` body. Table name, not just auth, must match this whitelist.
+
+    $docTables = [
+        'quotations' => true,
+        'invoices' => true,
+        'quotation_price_list' => true,
+    ];
+
+    $docTableName = static function (array $body) use ($docTables): string {
+        $table = strtolower(trim((string) ($body['table'] ?? $_GET['table'] ?? '')));
+        if ($table === '' || !isset($docTables[$table])) {
+            respond(['error' => 'Invalid or unsupported table'], 400);
+        }
+        return $table;
+    };
+
+    if ($action === 'doclist' || $action === 'docsave' || $action === 'docdelete') {
+        $user = requireAuth($conn);
+        $userId = (int) $_SESSION['user_id'];
+        $table = $docTableName($body);
+
+        // Same whitelist permission model as CRUD tables; admin (id=1) bypasses.
+        // A quotations permission covers all quotation documents.
+        $permTable = 'quotations';
+        if (!hasTablePermission($conn, $userId, $permTable) && !hasTablePermission($conn, $userId, $table)) {
+            respond(['error' => 'Access denied: No permission to access this table'], 403);
+        }
+
+        if ($action === 'doclist') {
+            $stmt = $conn->prepare(sprintf(
+                'SELECT `id`, `payload_json`, `created_at`, `updated_at` FROM `%s` ORDER BY `created_at` DESC LIMIT 5000',
+                $table
+            ));
+            if (!$stmt) {
+                respond(['error' => 'Database error: ' . $conn->error], 500);
+            }
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $rows = [];
+            while ($row = $result->fetch_assoc()) {
+                $rows[] = hydrateRow($row);
+            }
+            $stmt->close();
+            respond(['table' => $table, 'data' => $rows]);
+        }
+
+        if ($action === 'docsave') {
+            $id = trim((string) ($body['id'] ?? ''));
+            if ($id === '') {
+                respond(['error' => 'Missing id'], 400);
+            }
+            $payload = $body['payload'] ?? $body['data'] ?? null;
+            if (!is_array($payload)) {
+                respond(['error' => 'Missing payload object'], 422);
+            }
+            $payload['id'] = $id;
+            $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            $check = $conn->prepare(sprintf('SELECT `id` FROM `%s` WHERE `id` = ? LIMIT 1', $table));
+            $check->bind_param('s', $id);
+            $check->execute();
+            $exists = $check->get_result()->fetch_assoc();
+            $check->close();
+
+            if ($exists) {
+                $stmt = $conn->prepare(sprintf(
+                    'UPDATE `%s` SET `payload_json` = ?, `updated_at` = NOW() WHERE `id` = ?',
+                    $table
+                ));
+                $stmt->bind_param('ss', $json, $id);
+            } else {
+                $stmt = $conn->prepare(sprintf(
+                    'INSERT INTO `%s` (`id`, `payload_json`, `created_at`, `updated_at`) VALUES (?, ?, NOW(), NOW())',
+                    $table
+                ));
+                $stmt->bind_param('ss', $id, $json);
+            }
+            if (!$stmt->execute()) {
+                respond(['error' => 'Database error: ' . $stmt->error], 500);
+            }
+            $stmt->close();
+
+            respond(['message' => 'Saved', 'table' => $table, 'id' => $id, 'data' => $payload]);
+        }
+
+        if ($action === 'docdelete') {
+            $id = trim((string) ($body['id'] ?? $_GET['id'] ?? ''));
+            if ($id === '') {
+                respond(['error' => 'Missing id'], 400);
+            }
+            $stmt = $conn->prepare(sprintf('DELETE FROM `%s` WHERE `id` = ?', $table));
+            $stmt->bind_param('s', $id);
+            $stmt->execute();
+            $deleted = $stmt->affected_rows > 0;
+            $stmt->close();
+
+            respond(['message' => 'Deleted', 'table' => $table, 'id' => $id, 'deleted' => $deleted]);
+        }
     }
 
     // ============= CRUD ENDPOINTS (require authentication) =============

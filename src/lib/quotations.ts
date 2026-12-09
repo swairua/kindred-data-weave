@@ -2,9 +2,9 @@
  * Quotations, invoices and the price list that feeds them.
  *
  * Everything in this file is plain data + pure functions so the wizard, the
- * editors and the PDF generators can share exactly the same totals. The app
- * is a browser-only prototype: records are kept in localStorage by the page,
- * never here.
+ * editors and the PDF generators can share exactly the same totals. Page
+ * persistence lives on the remote server (api.php document tables); nothing
+ * in this module touches localStorage.
  */
 
 export type LineKind = "qty-rate" | "lump-sum" | "sub-heading";
