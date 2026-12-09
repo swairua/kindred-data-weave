@@ -1210,7 +1210,7 @@ export const restoreRecord = async <T>(table: string, id: string | number) =>
 /** Advance a test result through Received → Tested → Checked → Approved. */
 export const advanceWorkflow = async (resultId: string | number): Promise<{ message: string; stage: string; resultId?: string | number }> =>
   apiRequest<{ message: string; stage: string; resultId?: string | number }>(
-    { method: "POST", body: JSON.stringify({ id: resultId }) },
+    { method: "POST", body: JSON.stringify({ table: "test_results", id: resultId }) },
     { action: "advanceWorkflow" },
   );
 
