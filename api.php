@@ -25,7 +25,7 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Tok
 header('Access-Control-Expose-Headers: X-Session-Token');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 // Deployment marker: change with each api.php release to confirm what is live.
-header('X-Kindred-API-Version: 2026-12-09-workflow');
+header('X-Kindred-API-Version: 2026-12-09-workflow2');
 
 // Initialize custom session handler. The handler shares the request's single
 // database connection (see db()): opening a second connection per request
@@ -2197,7 +2197,7 @@ try {
         ]);
     }
 
-    if ($action === 'advanceWorkflow') {
+    if ($action === 'advanceworkflow') {
         $user = requireAuth($conn);
         $userId = (int) $_SESSION['user_id'];
         $id = $_GET['id'] ?? $body['id'] ?? null;
