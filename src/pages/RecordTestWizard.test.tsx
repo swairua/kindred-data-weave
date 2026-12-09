@@ -113,7 +113,8 @@ describe("RecordTestWizard selection flow", () => {
 
     expect(await screen.findByRole("heading", { name: "Coring — sample details" })).toBeInTheDocument();
     const sampleReceptionSummary = screen.getByRole("button", { name: "Reception details" });
-    expect(sampleReceptionSummary).toHaveAttribute("aria-expanded", "false");
+    // Wait for the summary to remount collapsed on the next step under parallel load.
+    await waitFor(() => expect(sampleReceptionSummary).toHaveAttribute("aria-expanded", "false"));
     fireEvent.click(sampleReceptionSummary);
     expect(screen.getByText("Sample No.")).toBeInTheDocument();
     expect(screen.getAllByText("26-0434/01").length).toBeGreaterThan(0);
