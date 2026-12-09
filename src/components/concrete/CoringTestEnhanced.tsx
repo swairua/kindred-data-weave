@@ -676,21 +676,13 @@ const handleImageUpload = async (index: number, field: "pileBeforeImage" | "pile
         }
       }
 
-      // Save to localStorage for persistence (can be extended to API)
-      const saveData = {
-        rows,
-        projectDetails,
-        savedAt: new Date().toISOString(),
-        testKey,
-      };
-      
       // Validate data before saving
-      if (!saveData.rows || saveData.rows.length === 0) {
+      if (!rows || rows.length === 0) {
         throw new Error("No test data to save");
       }
-      
-      localStorage.setItem(`coring_test_${testKey || "default"}`, JSON.stringify(saveData));
 
+      // Persistence is remote: saved to the test_results record for this
+      // project when a project is selected. Nothing is kept in localStorage.
       if (projectId) {
         const savedId = await saveTestResult(projectId, recordId, buildCoringRecord("completed"));
         setRecordId(savedId);

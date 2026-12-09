@@ -745,12 +745,12 @@ const RECEPTION_STORAGE_KEY = "cransfield_reception_consignments_v1";
 
 type ConsignmentLegacyFields = { project_id?: number | null; processed_at?: string | null };
 
-export const listReceptionConsignments = async (): Promise<ReceptionConsignmentInput[]> => {
+export const listReceptionConsignments = async (_skipOfflineFlush = false): Promise<ReceptionConsignmentInput[]> => {
   try {
     const stored = await listRecords<{ id?: number; rc_no?: string; job_no?: string; status?: string; project_id?: number | null; payload_json?: unknown; processed_at?: string | null }>("reception_consignments", { limit: 500 });
     const rows = stored.data || [];
+    const consignments: ReceptionConsignmentInput[] = [];
     if (rows.length > 0) {
-      const consignments: ReceptionConsignmentInput[] = [];
       const withMaterials = (c: ReceptionConsignmentInput): ReceptionConsignmentInput => {
         const saved = cleanReceivedMaterials(c.receivedMaterials);
         c.receivedMaterials = saved.length ? saved : deriveReceivedMaterials(c);
@@ -775,8 +775,16 @@ export const listReceptionConsignments = async (): Promise<ReceptionConsignmentI
           consignments.push(withMaterials(c as ReceptionConsignmentInput));
         }
       }
-      if (consignments.length > 0) return consignments;
     }
+
+    // Server reachable. Flush consignments saved offline earlier; reload once.
+    if (!_skipOfflineFlush) {
+      const remoteRcNos = new Set(consignments.map((c) => c.rcNo));
+      const anyFlushed = await flushPendingLocalReception(remoteRcNos);
+      if (anyFlushed) return listReceptionConsignments(true);
+    }
+
+    if (consignments.length > 0) return consignments;
     /* Empty set from the server is legitimate (nothing on file); the caller shows "No consignments yet". */
     return [];
   } catch (err) {
@@ -810,58 +818,109 @@ export const listReceptionConsignments = async (): Promise<ReceptionConsignmentI
   }
 };
 
+/** Create/update one consignment on the remote reception table. Throws when the server can't take it. */
+const pushConsignmentToRemote = async (consignment: ReceptionConsignmentInput): Promise<void> => {
+  const stored = await listRecords<{ id: number; rc_no?: string; payload_json?: unknown }>("reception_consignments", { limit: 500 });
+  const match = (stored.data || []).find((row) => {
+    const payload = row.payload_json;
+    const parsed = typeof payload === "string" ? JSON.parse(payload) as unknown : payload;
+    return (!!parsed && typeof parsed === "object" && (parsed as ReceptionConsignmentInput).rcNo === consignment.rcNo) || row.rc_no === consignment.rcNo;
+  });
+  if (match) {
+    await updateRecord("reception_consignments", match.id, { 
+      rc_no: consignment.rcNo,
+      job_no: consignment.jobNo,
+      status: consignment.status,
+      project_id: consignment.projectId ?? (consignment as ReceptionConsignmentInput & ConsignmentLegacyFields).project_id ?? null,
+      processed_at: consignment.processedAt ?? null,
+      payload_json: JSON.stringify(consignment) 
+    });
+  } else {
+    await createRecord("reception_consignments", {
+      rc_no: consignment.rcNo,
+      job_no: consignment.jobNo,
+      status: consignment.status,
+      project_id: consignment.projectId ?? null,
+      processed_at: consignment.processedAt ?? null,
+      payload_json: JSON.stringify(consignment),
+    });
+  }
+};
+
+const readLocalReceptionConsignments = (): ReceptionConsignmentInput[] => {
+  try {
+    const raw = localStorage.getItem(RECEPTION_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed as ReceptionConsignmentInput[] : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeLocalReceptionConsignments = (list: ReceptionConsignmentInput[]): void => {
+  try {
+    if (list.length === 0) localStorage.removeItem(RECEPTION_STORAGE_KEY);
+    else localStorage.setItem(RECEPTION_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Storage full/blocked: reception still works for the session.
+  }
+};
+
+/** Drop one consignment from any offline pending list. */
+const removeLocalReceptionConsignment = (rcNo: string): void => {
+  const existing = readLocalReceptionConsignments();
+  if (existing.length === 0) return;
+  writeLocalReceptionConsignments(existing.filter((c) => c.rcNo !== rcNo));
+};
+
+/**
+ * Server reachable: flush any consignments saved offline earlier. Consignments
+ * already on the server (same rcNo) are dropped from the pending list; ones
+ * that fail to push stay queued for the next attempt. Returns true if anything
+ * was flushed remotely.
+ */
+const flushPendingLocalReception = async (remoteRcNos: Set<string>): Promise<boolean> => {
+  const pending = readLocalReceptionConsignments();
+  if (pending.length === 0) return false;
+
+  const remaining: ReceptionConsignmentInput[] = [];
+  let flushedAny = false;
+  for (const consignment of pending) {
+    if (remoteRcNos.has(consignment.rcNo)) {
+      flushedAny = true; // already synced; obsolete local copy
+      continue;
+    }
+    if (!Array.isArray(consignment.samples) || consignment.samples.length === 0) {
+      continue; // never push an empty shell; drop it
+    }
+    try {
+      await pushConsignmentToRemote(consignment);
+      flushedAny = true;
+    } catch {
+      remaining.push(consignment); // remote went down; retry next time
+    }
+  }
+  writeLocalReceptionConsignments(remaining);
+  return flushedAny;
+};
+
 export const saveReceptionConsignment = async (consignment: ReceptionConsignmentInput): Promise<void> => {
   // Never persist an empty shell. A consignment without samples cannot be
   // received, processed or reported, and only clutters the "To log" list.
   if (!Array.isArray(consignment.samples) || consignment.samples.length === 0) {
-    throw new Error("A reception consignment needs at least one sample before it can be saved.");
+    throw new Error("A consignment needs at least one sample before it can be saved.");
   }
   try {
-    const stored = await listRecords<{ id: number; rc_no?: string; payload_json?: unknown }>("reception_consignments", { limit: 500 });
-    const match = (stored.data || []).find((row) => {
-      const payload = row.payload_json;
-      const parsed = typeof payload === "string" ? JSON.parse(payload) as unknown : payload;
-      return (!!parsed && typeof parsed === "object" && (parsed as ReceptionConsignmentInput).rcNo === consignment.rcNo) || row.rc_no === consignment.rcNo;
-    });
-    if (match) {
-      await updateRecord("reception_consignments", match.id, { 
-        rc_no: consignment.rcNo,
-        job_no: consignment.jobNo,
-        status: consignment.status,
-        project_id: consignment.projectId ?? (consignment as ReceptionConsignmentInput & ConsignmentLegacyFields).project_id ?? null,
-        processed_at: consignment.processedAt ?? null,
-        payload_json: JSON.stringify(consignment) 
-      });
-    } else {
-      await createRecord("reception_consignments", {
-        rc_no: consignment.rcNo,
-        job_no: consignment.jobNo,
-        status: consignment.status,
-        project_id: consignment.projectId ?? null,
-        processed_at: consignment.processedAt ?? null,
-        payload_json: JSON.stringify(consignment),
-      });
-    }
+    await pushConsignmentToRemote(consignment);
+    removeLocalReceptionConsignment(consignment.rcNo); // clear any offline copy
     return;
   } catch {
-    // Backend table not provisioned yet — persist locally so reception keeps working.
+    // Server unreachable or table not provisioned — keep it queued locally;
+    // listReceptionConsignments flushes pending items once the server answers.
   }
-  let existing: ReceptionConsignmentInput[] = [];
-  try {
-    const raw = localStorage.getItem(RECEPTION_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) existing = parsed as ReceptionConsignmentInput[];
-    }
-  } catch {
-    existing = [];
-  }
-  const next = [...existing.filter((c) => c.rcNo !== consignment.rcNo), consignment];
-  try {
-    localStorage.setItem(RECEPTION_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage full/blocked: reception still works for the session.
-  }
+  const existing = readLocalReceptionConsignments();
+  writeLocalReceptionConsignments([...existing.filter((c) => c.rcNo !== consignment.rcNo), consignment]);
 };
 
 /** Reception custom-field definitions helpers. */
